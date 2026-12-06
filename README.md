@@ -14,7 +14,10 @@ Tout le jeu est en code (projet [Rojo](https://rojo.space)). Il n'y a aucun fich
 Pour tester les sauvegardes dans Studio : *Game Settings → Security → Enable Studio Access to API Services*
 (la place doit être publiée). Sans ça, le jeu marche mais ne sauvegarde pas.
 
-Réglage conseillé dans *Game Settings* : 6 joueurs maximum par serveur (un aquarium chacun).
+Réglage obligatoire dans *Game Settings* : **8 joueurs maximum** par serveur (8 parcelles).
+
+Tester plus vite en Studio : `src/shared/Config/Dev.luau` → `TimeScale = 10` (croissance et éclosions ×10,
+ignoré en jeu publié). Remettre `1` avant de publier.
 
 ## Mise à jour automatique de la place
 
@@ -32,14 +35,16 @@ Réglage, une seule fois :
      → *Copy Universe ID*, et de la place → *Copy Place ID*).
 4. Onglet **Actions** → *Publier sur Roblox* → **Run workflow** pour tester.
 
+Si la publication échoue avec *409 Server is busy* : fermer la place dans Studio, puis relancer le workflow.
+
 Attention : la publication **remplace** la place. Tout ce qui est ajouté à la main dans Studio est écrasé.
 
 ## Organisation du code
 
 | Dossier | Contenu |
 |---|---|
-| `src/shared` → ReplicatedStorage.Shared | `Config` (tout l'équilibrage), `Growth` (croissance calculée depuis des horodatages), `Format` (durées) |
-| `src/server` → ServerScriptService.Server | `Game` (joueurs + demandes validées), `PlayerData` (DataStore + verrou de session), `Economy` (pièces), `Tanks` (aquariums attribués / libérés), `Fish` (achat d'œuf, croissance visible, vente), `Net` (remotes), `SelfCheck` (vérifications en Studio) |
-| `src/client` → StarterPlayerScripts.Client | `State` (dernier état reçu + envoi des demandes), `Hud` (solde, boutique d'œufs, messages), `FishPanel` (clic sur un poisson : fiche + Vendre) |
-
-Pour rééquilibrer le jeu : `src/shared/Config.luau`.
+| `src/shared/Config` | **Tout l'équilibrage** : `Fish` (espèces, stades), `Eggs` (prix, durées, tables de tirage), `Rarities`, `Economy`, `Aquarium`, `Map`, `Net` (anti-spam par remote), `Data` (sauvegarde), `Dev` |
+| `src/shared` | `Growth` (croissance et revenu calculés depuis des horodatages), `Layout` (positions sur l'île), `Net` (remotes centralisés), `Weighted` (tirages pondérés), `Format`, `Util` |
+| `src/server/Services` | `DataService` (ProfileStore, migrations), `MapService` (île), `AquariumService` (parcelles), `ShopService` (achat d'œufs), `EggService` (incubateurs, éclosion), `FishService` (vente, rangement, verrou), `IncomeService` (coffre, hors ligne), `ClockService` (boucle 1 s) |
+| `src/server` | `init.server` (arrivée des joueurs), `SelfCheck` (vérifications en Studio), `Packages/ProfileStore` |
+| `src/client/Controllers` | `State`, `UI`, `Hud`, `Home`, `Shop`, `Incubators`, `Fish` (poissons animés côté client), `Chest`, `Welcome`, `Inventory` |
