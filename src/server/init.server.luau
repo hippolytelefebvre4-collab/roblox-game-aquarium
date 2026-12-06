@@ -7,6 +7,7 @@ local Services = script.Services
 local AquariumService = require(Services.AquariumService)
 local DataService = require(Services.DataService)
 local MapService = require(Services.MapService)
+require(Services.ShopService)
 local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
 
 if RunService:IsStudio() then

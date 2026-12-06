@@ -207,7 +207,14 @@ local function buildHatchery(map: Instance)
 		CanCollide = false, Transparency = 0.25, Parent = f })
 	label(shell, "La Couveuse", 26, 1000)
 	part({ Name = "Floor", Size = Vector3.new(36, 1, 36), Color = Color3.fromRGB(240, 220, 200), CFrame = cf * CFrame.new(0, -0.3, 10), Parent = f })
-	part({ Name = "EggCounter", Size = Vector3.new(16, 3.5, 3), Color = COLORS.wood, CFrame = cf * CFrame.new(0, 1.75, 6), Parent = f })
+	local counter = part({ Name = "EggCounter", Size = Vector3.new(16, 3.5, 3), Color = COLORS.wood, CFrame = cf * CFrame.new(0, 1.75, 6), Parent = f })
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ShopPrompt" -- ouvre la boutique côté client
+	prompt.ActionText = "Acheter des œufs"
+	prompt.ObjectText = "Perla"
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
 	part({ Name = "RestockClock", Size = Vector3.new(6, 6, 0.5), Material = Enum.Material.Neon, Color = COLORS.gold,
 		CFrame = cf * CFrame.new(0, 12, 12), Parent = f })
 	npc("Perla", cf * CFrame.new(0, 0, 10), Color3.fromRGB(255, 150, 200), f)
