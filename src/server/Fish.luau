@@ -88,6 +88,7 @@ local function render(player: Player, id: string)
 		part:SetAttribute("FishId", id)
 		part:SetAttribute("Species", fish.species)
 		part:SetAttribute("OwnerUserId", player.UserId)
+		part:SetAttribute("BornAt", fish.bornAt) -- le client calcule stade et temps restant avec Growth
 		part.Parent = tank.fishFolder
 	end
 	if stage.id == "egg" then

@@ -13,7 +13,7 @@ local Hud = {}
 local FONT = Enum.Font.FredokaOne
 local DARK = Color3.fromRGB(20, 40, 70)
 
-local function make(class: string, props, parent: Instance?)
+function Hud.make(class: string, props, parent: Instance?)
 	local obj = Instance.new(class)
 	for k, v in props do
 		obj[k] = v
@@ -24,9 +24,11 @@ local function make(class: string, props, parent: Instance?)
 	obj.Parent = parent
 	return obj
 end
+local make = Hud.make
 
 local gui = make("ScreenGui", { Name = "Hud", ResetOnSpawn = false, IgnoreGuiInset = false },
 	Players.LocalPlayer:WaitForChild("PlayerGui"))
+Hud.gui = gui
 
 -- Solde et place dans l'aquarium, en haut au centre
 local topBar = make("TextLabel", {
