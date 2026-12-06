@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 
 local Net = require(script.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
+local Tanks = require(script.Parent.Tanks)
 
 local Game = {}
 
@@ -47,6 +48,10 @@ local function onPlayerAdded(player: Player)
 	local away = if data.lastOnline > 0 then os.time() - data.lastOnline else nil
 	print(string.format("[Game] %s chargé : %d pièces, %s", player.Name, data.coins,
 		if away then "dernière visite il y a " .. away .. " s" else "première visite"))
+	if not Tanks.assign(player) then
+		-- ne devrait pas arriver si Game Settings limite le serveur à Config.TankCount joueurs
+		Net.notify(player, "Plus d'aquarium libre sur ce serveur.", "warning")
+	end
 	PlayerData.sync(player)
 end
 
