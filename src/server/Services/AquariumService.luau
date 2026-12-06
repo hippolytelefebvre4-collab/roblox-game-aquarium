@@ -1,0 +1,305 @@
+-- Parcelles du Quartier des Aquariums (section 3.2 B) : construction, attribution, libération, téléportation.
+-- L'état visible de chaque aquarium (poissons, couveuses, coffre) est publié dans ReplicatedStorage.Plots :
+-- le client dessine et anime les poissons à partir de cet état (le serveur n'envoie que l'état).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local AquariumConfig = require(Shared.Config.Aquarium)
+local MapConfig = require(Shared.Config.Map)
+local Layout = require(Shared.Layout)
+local Net = require(Shared.Net)
+local DataService = require(script.Parent.DataService)
+
+local AquariumService = {}
+
+local plots = {} -- [index] = { index, model, sign, chestLabel, state, owner }
+local byPlayer = {} -- [Player] = plot
+
+local function part(props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for k, v in props do
+		p[k] = v
+	end
+	return p
+end
+
+local function billboard(adornee: BasePart, height: number, size: UDim2, maxDistance: number): TextLabel
+	local gui = Instance.new("BillboardGui")
+	gui.Size = size
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.MaxDistance = maxDistance
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextStrokeTransparency = 0.3
+	text.Parent = gui
+	gui.Parent = adornee
+	return text
+end
+
+local function stateFolder(name: string, parent: Instance)
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+-- Construit la parcelle i. Repère local : -Z = entrée (vers le lagon), +Z = fond.
+local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
+	local cf = Layout.plot(i)
+	local half = AquariumConfig.PlotSize / 2
+	local model = Instance.new("Model")
+	model.Name = "Plot" .. i
+
+	part({ Name = "Ground", Size = Vector3.new(AquariumConfig.PlotSize, 1, AquariumConfig.PlotSize), Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(225, 205, 170), CFrame = cf * CFrame.new(0, -0.3, 0), Parent = model })
+	-- Haies de palmiers nains sur les côtés
+	for _, side in { -1, 1 } do
+		part({ Name = "Hedge", Size = Vector3.new(2, 4, AquariumConfig.PlotSize), Color = Color3.fromRGB(70, 160, 80),
+			CFrame = cf * CFrame.new(side * (half + 1), 2, 0), Parent = model })
+	end
+
+	-- Pavillon en verre : structure en bois clair, grandes vitres, ouvert côté entrée
+	local pavilion = Instance.new("Model")
+	pavilion.Name = "Pavilion"
+	local glass = { Material = Enum.Material.Glass, Transparency = 0.7, Color = Color3.fromRGB(200, 235, 255) }
+	local function glassPart(name, size, offset)
+		local p = part({ Name = name, Size = size, CFrame = cf * offset, Parent = pavilion })
+		for k, v in glass do
+			p[k] = v
+		end
+		return p
+	end
+	glassPart("BackWall", Vector3.new(56, 18, 0.5), CFrame.new(0, 9, half - 1))
+	glassPart("LeftWall", Vector3.new(0.5, 18, 36), CFrame.new(-28, 9, half - 19))
+	glassPart("RightWall", Vector3.new(0.5, 18, 36), CFrame.new(28, 9, half - 19))
+	glassPart("Roof", Vector3.new(57, 0.5, 37), CFrame.new(0, 18.25, half - 19))
+	for _, x in { -28, 28 } do
+		for _, z in { half - 1, half - 37 } do
+			part({ Name = "Post", Size = Vector3.new(1, 18, 1), Color = Color3.fromRGB(235, 215, 180), CFrame = cf * CFrame.new(x, 9, z), Parent = pavilion })
+		end
+	end
+	pavilion.Parent = model
+
+	-- Bassin principal (le client y dessine les poissons)
+	local tankCf = Layout.tank(i)
+	local size = AquariumConfig.TankSize
+	part({ Name = "TankStand", Size = Vector3.new(size.X + 1, 3, size.Z + 1), Color = Color3.fromRGB(120, 85, 55),
+		CFrame = tankCf * CFrame.new(0, -size.Y / 2 - 1.5, 0), Parent = model })
+	part({ Name = "TankGlass", Size = size, Material = Enum.Material.Glass, Transparency = 0.75, Color = Color3.fromRGB(120, 200, 255),
+		CFrame = tankCf, Parent = model })
+	part({ Name = "TankSand", Size = Vector3.new(size.X, 0.6, size.Z), Color = Color3.fromRGB(240, 220, 160), Material = Enum.Material.Sand,
+		CFrame = tankCf * CFrame.new(0, -size.Y / 2 + 0.3, 0), CanCollide = false, CanQuery = false, Parent = model })
+
+	-- Couveuses en coquillage : toutes construites, seules celles débloquées sont actives
+	local incubators = Instance.new("Folder")
+	incubators.Name = "Incubators"
+	for slot = 1, AquariumConfig.MaxIncubators do
+		local shell = part({ Name = "Incubator" .. slot, Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 5, 5),
+			Color = Color3.fromRGB(250, 225, 230), Material = Enum.Material.SmoothPlastic,
+			CFrame = Layout.incubator(i, slot) * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Parent = incubators })
+		shell:SetAttribute("Slot", slot)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Couver un œuf"
+		prompt.ObjectText = "Couveuse"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Enabled = false -- activée pour le propriétaire, côté client
+		prompt.Parent = shell
+	end
+	incubators.Parent = model
+
+	-- Coffre collecteur
+	local chest = part({ Name = "Chest", Size = Vector3.new(5, 3.5, 3.5), Color = Color3.fromRGB(240, 190, 60), Material = Enum.Material.Metal,
+		CFrame = Layout.chest(i) * CFrame.new(0, 1.75, 0), Parent = model })
+	local chestLabel = billboard(chest, 4, UDim2.fromOffset(160, 40), 80)
+	chestLabel.Text = "🪙 0"
+
+	-- Arche d'entrée : nom et niveau du propriétaire, bouton cœur (« J'aime » en phase 5)
+	for _, x in { -10, 10 } do
+		part({ Name = "ArchPost", Size = Vector3.new(1.5, 14, 1.5), Color = Color3.fromRGB(235, 215, 180), CFrame = cf * CFrame.new(x, 7, -half + 1), Parent = model })
+	end
+	local beam = part({ Name = "ArchBeam", Size = Vector3.new(22, 2, 2), Color = Color3.fromRGB(255, 140, 120), CFrame = cf * CFrame.new(0, 14, -half + 1), Parent = model })
+	local sign = billboard(beam, 4, UDim2.fromOffset(320, 60), 200)
+	part({ Name = "LikeHeart", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(255, 90, 140), CFrame = cf * CFrame.new(12, 4, -half + 1), Parent = model })
+
+	-- Pad de téléportation vers la place
+	local pad = part({ Name = "TeleportPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 7, 7), Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(80, 220, 255), CFrame = cf * CFrame.new(-18, 0.3, -half + 8) * CFrame.Angles(0, 0, math.rad(90)),
+		CanCollide = false, Parent = model })
+	billboard(pad, 3, UDim2.fromOffset(200, 36), 60).Text = "Retour à la place"
+	local lastTeleport = {}
+	pad.Touched:Connect(function(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		if player and os.clock() - (lastTeleport[player] or 0) > 3 then
+			lastTeleport[player] = os.clock()
+			player.Character:PivotTo(Layout.zone("Spawn") * CFrame.new(0, 4, -20))
+		end
+	end)
+
+	model.Parent = parent
+
+	-- État publié pour les clients
+	local state = stateFolder(tostring(i), statesRoot)
+	stateFolder("Fish", state)
+	stateFolder("Incubators", state)
+
+	return { index = i, model = model, sign = sign, chestLabel = chestLabel, state = state, owner = nil }
+end
+
+local function setFree(plot)
+	plot.owner = nil
+	plot.sign.Text = "Parcelle libre"
+	plot.chestLabel.Text = "🪙 0"
+	plot.state:SetAttribute("OwnerUserId", nil)
+	plot.state:SetAttribute("Incubators", 0)
+	plot.state.Fish:ClearAllChildren()
+	plot.state.Incubators:ClearAllChildren()
+end
+
+function AquariumService.build()
+	local folder = Instance.new("Folder")
+	folder.Name = "Plots"
+	local statesRoot = Instance.new("Folder")
+	statesRoot.Name = "Plots"
+	statesRoot.Parent = ReplicatedStorage
+	for i = 1, #MapConfig.PlotAngles do
+		plots[i] = buildPlot(i, folder, statesRoot)
+		setFree(plots[i])
+	end
+	folder.Parent = workspace
+end
+
+-- Nombre de couveuses et de places de poissons (les améliorations s'ajouteront en phase 4).
+function AquariumService.incubatorCount(_data): number
+	return AquariumConfig.StartIncubators
+end
+
+function AquariumService.fishSlots(_data): number
+	return AquariumConfig.StartFishSlots
+end
+
+function AquariumService.refreshSign(player: Player)
+	local plot = byPlayer[player]
+	local data = DataService.get(player)
+	if plot and data then
+		plot.sign.Text = string.format("Aquarium de %s · Niv. %d", player.DisplayName, data.Level)
+		plot.state:SetAttribute("Incubators", AquariumService.incubatorCount(data))
+	end
+end
+
+-- Donne la première parcelle libre. nil si le serveur est plein.
+function AquariumService.assign(player: Player)
+	for _, plot in plots do
+		if not plot.owner then
+			plot.owner = player
+			byPlayer[player] = plot
+			plot.state:SetAttribute("OwnerUserId", player.UserId)
+			AquariumService.refreshSign(player)
+			return plot
+		end
+	end
+	return nil
+end
+
+function AquariumService.release(player: Player)
+	local plot = byPlayer[player]
+	if plot then
+		byPlayer[player] = nil
+		setFree(plot)
+	end
+end
+
+function AquariumService.get(player: Player)
+	return byPlayer[player]
+end
+
+-- Publication de l'état visible (appelée par FishService, EggService et la boucle du coffre).
+function AquariumService.publishFish(player: Player, uid: string, fish)
+	local plot = byPlayer[player]
+	if not plot then
+		return
+	end
+	local entry = plot.state.Fish:FindFirstChild(uid)
+	if fish == nil or fish.Location ~= "Aquarium" then
+		if entry then
+			entry:Destroy()
+		end
+		return
+	end
+	if not entry then
+		entry = Instance.new("Folder")
+		entry.Name = uid
+	end
+	entry:SetAttribute("Species", fish.Species)
+	entry:SetAttribute("Grown", fish.Grown)
+	entry:SetAttribute("GrowingSince", fish.GrowingSince)
+	entry:SetAttribute("Mutation", fish.Mutation)
+	entry:SetAttribute("Nickname", fish.Nickname)
+	entry.Parent = plot.state.Fish
+end
+
+function AquariumService.publishIncubator(player: Player, slot: string, incubator)
+	local plot = byPlayer[player]
+	if not plot then
+		return
+	end
+	local entry = plot.state.Incubators:FindFirstChild(slot)
+	if incubator == nil then
+		if entry then
+			entry:Destroy()
+		end
+		return
+	end
+	if not entry then
+		entry = Instance.new("Folder")
+		entry.Name = slot
+	end
+	entry:SetAttribute("EggType", incubator.EggType)
+	entry:SetAttribute("StartTime", incubator.StartTime)
+	entry:SetAttribute("HatchTime", incubator.HatchTime)
+	entry.Parent = plot.state.Incubators
+end
+
+function AquariumService.publishChest(player: Player, coins: number)
+	local plot = byPlayer[player]
+	if plot then
+		plot.chestLabel.Text = "🪙 " .. math.floor(coins)
+		plot.state:SetAttribute("ChestCoins", math.floor(coins))
+	end
+end
+
+-- Devant l'entrée de sa parcelle, tourné vers le bassin.
+local function homeCFrame(plot): CFrame
+	return Layout.plot(plot.index) * CFrame.new(0, 4, -AquariumConfig.PlotSize / 2 + 6) * CFrame.Angles(0, math.pi, 0)
+end
+
+function AquariumService.sendHome(player: Player)
+	local plot = byPlayer[player]
+	local character = player.Character
+	if plot and character then
+		character:PivotTo(homeCFrame(plot))
+	end
+end
+
+Net.handle("GoHome", function(player)
+	if not byPlayer[player] then
+		return { ok = false, reason = "Tu n'as pas encore de parcelle." }
+	end
+	AquariumService.sendHome(player)
+	return { ok = true }
+end)
+
+Players.PlayerRemoving:Connect(AquariumService.release)
+
+return AquariumService

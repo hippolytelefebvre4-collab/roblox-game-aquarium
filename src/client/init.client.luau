@@ -3,3 +3,4 @@
 local Controllers = script.Controllers
 
 require(Controllers.Hud)
+require(Controllers.Home)
