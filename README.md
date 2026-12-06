@@ -16,6 +16,24 @@ Pour tester les sauvegardes dans Studio : *Game Settings → Security → Enable
 
 Réglage conseillé dans *Game Settings* : 6 joueurs maximum par serveur (un aquarium chacun).
 
+## Mise à jour automatique de la place
+
+Chaque push sur `main` ou sur une branche `claude/…` reconstruit le jeu et le **publie directement** sur ta place Roblox
+(`.github/workflows/publish.yml`). Dans Studio, il suffit de rouvrir la place pour avoir la dernière version.
+
+Réglage, une seule fois :
+
+1. Dans Studio, ouvrir `GrowAnAquarium.rbxlx` (ou une Baseplate) puis *Fichier → Publier sur Roblox* → **nouvelle expérience**.
+2. [create.roblox.com/credentials](https://create.roblox.com/credentials) → **Create API Key** (ou modifier la clé de Car Wash) :
+   API System **universe-places** → cette expérience → **Write**. Accepted IP : `0.0.0.0/0`. Copier la clé.
+3. Sur GitHub, dans ce dépôt : *Settings → Secrets and variables → Actions* :
+   - onglet **Secrets** : `ROBLOX_API_KEY` = la clé ;
+   - onglet **Variables** : `UNIVERSE_ID` et `PLACE_ID` (sur create.roblox.com, menu « ⋯ » de l'expérience
+     → *Copy Universe ID*, et de la place → *Copy Place ID*).
+4. Onglet **Actions** → *Publier sur Roblox* → **Run workflow** pour tester.
+
+Attention : la publication **remplace** la place. Tout ce qui est ajouté à la main dans Studio est écrasé.
+
 ## Organisation du code
 
 | Dossier | Contenu |

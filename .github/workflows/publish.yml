@@ -1,0 +1,24 @@
+# Publie le jeu sur Roblox à chaque push sur main ou sur une branche claude/… (ou à la main : onglet Actions → Run workflow).
+# Réglages : secret ROBLOX_API_KEY, variables UNIVERSE_ID et PLACE_ID (voir README).
+name: Publier sur Roblox
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    # Rien à faire tant que la place n'est pas configurée.
+    if: ${{ vars.PLACE_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer Rojo
+        run: |
+          curl -sSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip
+          unzip -q rojo.zip && rm rojo.zip
+      - name: Construire et publier
+        run: ./rojo upload --api_key "$ROBLOX_API_KEY" --universe_id "${{ vars.UNIVERSE_ID }}" --asset_id "${{ vars.PLACE_ID }}"
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
