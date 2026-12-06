@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 
+local Fish = require(script.Parent.Fish)
 local Net = require(script.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local Tanks = require(script.Parent.Tanks)
@@ -13,7 +14,10 @@ local Game = {}
 local MIN_GAP = 0.2
 
 -- [nom] = function(player, data, arg) -> { ok = bool, reason = texte? }
-local actions = {}
+local actions = {
+	buyEgg = Fish.buyEgg, -- arg : id d'espèce
+	sellFish = Fish.sellFish, -- arg : id du poisson
+}
 
 local lastRequest = {} -- [Player] = os.clock()
 
@@ -48,7 +52,9 @@ local function onPlayerAdded(player: Player)
 	local away = if data.lastOnline > 0 then os.time() - data.lastOnline else nil
 	print(string.format("[Game] %s chargé : %d pièces, %s", player.Name, data.coins,
 		if away then "dernière visite il y a " .. away .. " s" else "première visite"))
-	if not Tanks.assign(player) then
+	if Tanks.assign(player) then
+		Fish.spawnAll(player, data)
+	else
 		-- ne devrait pas arriver si Game Settings limite le serveur à Config.TankCount joueurs
 		Net.notify(player, "Plus d'aquarium libre sur ce serveur.", "warning")
 	end

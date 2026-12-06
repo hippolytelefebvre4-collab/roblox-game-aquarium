@@ -38,8 +38,8 @@ Attention : la publication **remplace** la place. Tout ce qui est ajouté à la 
 
 | Dossier | Contenu |
 |---|---|
-| `src/shared` → ReplicatedStorage.Shared | `Config` (tout l'équilibrage), `Growth` (croissance calculée depuis des horodatages) |
-| `src/server` → ServerScriptService.Server | `Game` (joueurs + demandes validées), `PlayerData` (DataStore + verrou de session), `Economy` (pièces), `Tanks` (aquariums attribués / libérés), `Net` (remotes), `SelfCheck` (vérifications en Studio) |
-| `src/client` → StarterPlayerScripts.Client | `State` (dernier état reçu + envoi des demandes) |
+| `src/shared` → ReplicatedStorage.Shared | `Config` (tout l'équilibrage), `Growth` (croissance calculée depuis des horodatages), `Format` (durées) |
+| `src/server` → ServerScriptService.Server | `Game` (joueurs + demandes validées), `PlayerData` (DataStore + verrou de session), `Economy` (pièces), `Tanks` (aquariums attribués / libérés), `Fish` (achat d'œuf, croissance visible, vente), `Net` (remotes), `SelfCheck` (vérifications en Studio) |
+| `src/client` → StarterPlayerScripts.Client | `State` (dernier état reçu + envoi des demandes), `Hud` (solde, boutique d'œufs, messages) |
 
 Pour rééquilibrer le jeu : `src/shared/Config.luau`.

@@ -4,7 +4,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
 local Growth = require(ReplicatedStorage.Shared.Growth)
+local Fish = require(script.Parent.Fish)
 local PlayerData = require(script.Parent.PlayerData)
 
 return function()
@@ -39,6 +41,26 @@ return function()
 	assert(not PlayerData.lockedByOther({ jobId = "a", time = 90 }, 100, "a"), "mon propre verrou")
 	assert(PlayerData.lockedByOther({ jobId = "b", time = 90 }, 100, "a"), "verrou d'un autre serveur")
 	assert(not PlayerData.lockedByOther({ jobId = "b", time = 0 }, 1000, "a"), "verrou périmé")
+
+	-- Achat et vente : chaque refus est vérifié côté serveur
+	local data = { coins = 10, fish = {} }
+	assert(Fish.cannotBuy(data, "goldfish", true) == nil, "achat permis (10 pièces pile)")
+	assert(Fish.cannotBuy(data, "guppy", true), "refus : pas assez de pièces")
+	assert(Fish.cannotBuy(data, "requin", true), "refus : espèce inconnue")
+	assert(Fish.cannotBuy(data, 42, true), "refus : id qui n'est pas du texte")
+	assert(Fish.cannotBuy(data, "goldfish", false), "refus : pas d'aquarium")
+	for i = 1, Config.TankCapacity do
+		data.fish[tostring(i)] = { species = "goldfish", bornAt = 1000 }
+	end
+	assert(Fish.cannotBuy(data, "goldfish", true), "refus : aquarium plein")
+	assert(Fish.cannotSell(data, "1", 1060) == nil, "vente permise : adulte")
+	assert(Fish.cannotSell(data, "1", 1059), "refus : pas encore adulte")
+	assert(Fish.cannotSell(data, "99", 1060), "refus : poisson inconnu")
+	assert(Fish.cannotSell(data, 1, 1060), "refus : id qui n'est pas du texte")
+
+	-- Affichage des durées
+	assert(Format.duration(75) == "1 min 15 s" and Format.duration(60) == "1 min", "durée en minutes")
+	assert(Format.duration(0) == "0 s" and Format.duration(3600) == "1 h", "durée nulle et en heures")
 
 	print("[SelfCheck] OK")
 end
