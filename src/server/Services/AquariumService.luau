@@ -108,6 +108,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 			CFrame = Layout.incubator(i, slot) * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Parent = incubators })
 		shell:SetAttribute("Slot", slot)
 		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "IncubatorPrompt"
 		prompt.ActionText = "Couver un œuf"
 		prompt.ObjectText = "Couveuse"
 		prompt.HoldDuration = 0

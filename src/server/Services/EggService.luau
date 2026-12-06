@@ -1,0 +1,102 @@
+-- Couveuses : poser un œuf, éclosion à l'heure prévue (même hors ligne), tirage de l'espèce côté serveur.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local AquariumConfig = require(Shared.Config.Aquarium)
+local Eggs = require(Shared.Config.Eggs)
+local Growth = require(Shared.Growth)
+local Layout = require(Shared.Layout)
+local Net = require(Shared.Net)
+local Util = require(Shared.Util)
+local Weighted = require(Shared.Weighted)
+local AquariumService = require(script.Parent.AquariumService)
+local ClockService = require(script.Parent.ClockService)
+local DataService = require(script.Parent.DataService)
+local FishService = require(script.Parent.FishService)
+
+local EggService = {}
+
+local rng = Random.new() -- aléatoire uniquement côté serveur
+
+Net.handle("PlaceEgg", function(player, slot, eggUid)
+	local data = DataService.get(player)
+	local plot = AquariumService.get(player)
+	if not data or not plot then
+		return { ok = false, reason = "Tu n'as pas de parcelle." }
+	end
+	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > AquariumService.incubatorCount(data) then
+		return { ok = false, reason = "Couveuse indisponible." }
+	end
+	local key = tostring(slot)
+	if data.Incubators[key] then
+		return { ok = false, reason = "Cette couveuse est déjà occupée." }
+	end
+	local egg = type(eggUid) == "string" and data.Eggs[eggUid]
+	if not egg then
+		return { ok = false, reason = "Œuf introuvable." }
+	end
+	if not Util.near(player, Layout.incubator(plot.index, slot).Position, AquariumConfig.InteractDistance) then
+		return { ok = false, reason = "Approche-toi de la couveuse." }
+	end
+	data.Eggs[eggUid] = nil
+	local now = os.time()
+	local incubator = { EggType = egg.EggType, StartTime = now, HatchTime = Growth.hatchTime(egg.EggType, now) }
+	data.Incubators[key] = incubator
+	AquariumService.publishIncubator(player, key, incubator)
+	DataService.changed(player)
+	return { ok = true }
+end)
+
+-- Fait éclore l'œuf de la couveuse key. Renvoie l'espèce obtenue, ou nil s'il n'y a plus de place nulle part
+-- (l'œuf attend alors dans la couveuse, rien n'est perdu).
+local function hatch(player: Player, data, key: string, silent: boolean)
+	local incubator = data.Incubators[key]
+	local location = FishService.freeLocation(data)
+	if not location then
+		if not incubator.Waiting then
+			incubator.Waiting = true
+			Net.notify(player, "Aquarium et inventaire pleins : un œuf attend dans sa couveuse.", "warning")
+		end
+		return nil
+	end
+	local speciesId = Weighted.pick(Eggs.ById[incubator.EggType].weights, rng)
+	local _, isNew = FishService.add(player, speciesId, location, incubator.HatchTime)
+	data.Incubators[key] = nil
+	data.Stats.Hatched += 1
+	AquariumService.publishIncubator(player, key, nil)
+	DataService.changed(player)
+	if not silent then
+		Net.fire("Hatched", player, { Species = speciesId, Slot = tonumber(key), IsNew = isNew, Location = location })
+	end
+	return speciesId
+end
+
+local function hatchReady(player: Player, data, now: number, silent: boolean)
+	local hatched = {}
+	for key, incubator in data.Incubators do
+		if now >= incubator.HatchTime then
+			local speciesId = hatch(player, data, key, silent)
+			if speciesId then
+				table.insert(hatched, speciesId)
+			end
+		end
+	end
+	return hatched
+end
+
+-- À l'arrivée : affiche les couveuses et fait éclore les œufs prêts pendant l'absence.
+-- Renvoie la liste des espèces écloses (pour l'écran « Pendant ton absence… »).
+function EggService.catchUp(player: Player, data): { string }
+	for key, incubator in data.Incubators do
+		incubator.Waiting = nil
+		AquariumService.publishIncubator(player, key, incubator)
+	end
+	return hatchReady(player, data, os.time(), true)
+end
+
+ClockService.onTick(function(player, data, now)
+	hatchReady(player, data, now, false)
+end)
+
+return EggService

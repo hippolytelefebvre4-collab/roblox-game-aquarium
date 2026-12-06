@@ -5,3 +5,4 @@ local Controllers = script.Controllers
 require(Controllers.Hud)
 require(Controllers.Home)
 require(Controllers.Shop)
+require(Controllers.Incubators)
