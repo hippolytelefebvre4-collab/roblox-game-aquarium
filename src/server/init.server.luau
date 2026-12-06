@@ -1,11 +1,24 @@
--- Point d'entrée serveur.
+-- Point d'entrée serveur : démarre les services et gère l'arrivée des joueurs.
 
-local Game = require(script.Game)
-local Tanks = require(script.Tanks)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
-if game:GetService("RunService"):IsStudio() then
+local Services = script.Services
+local DataService = require(Services.DataService)
+
+if RunService:IsStudio() then
 	require(script.SelfCheck)()
 end
 
-Tanks.init()
-Game.start()
+local function onPlayerAdded(player: Player)
+	local data = DataService.load(player)
+	if not data then
+		return
+	end
+	DataService.sync(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end

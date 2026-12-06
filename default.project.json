@@ -2,6 +2,17 @@
   "name": "grow-an-aquarium",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future",
+        "ClockTime": 14
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"
