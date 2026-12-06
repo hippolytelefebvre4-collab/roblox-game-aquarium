@@ -5,10 +5,13 @@ local RunService = game:GetService("RunService")
 
 local Services = script.Services
 local DataService = require(Services.DataService)
+local MapService = require(Services.MapService)
 
 if RunService:IsStudio() then
 	require(script.SelfCheck)()
 end
+
+MapService.build()
 
 local function onPlayerAdded(player: Player)
 	local data = DataService.load(player)
