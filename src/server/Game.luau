@@ -2,6 +2,9 @@
 -- Le client n'envoie que des demandes (Remotes.Request). Chaque action vérifie tout côté serveur.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Growth = require(ReplicatedStorage.Shared.Growth)
 
 local Fish = require(script.Parent.Fish)
 local Net = require(script.Parent.Net)
@@ -59,6 +62,20 @@ local function onPlayerAdded(player: Player)
 		Net.notify(player, "Plus d'aquarium libre sur ce serveur.", "warning")
 	end
 	PlayerData.sync(player)
+
+	-- Retour : la croissance hors ligne est déjà comptée par Growth. On le dit au joueur, ça donne envie de revenir.
+	if data.lastOnline > 0 then
+		local grown = 0
+		for _, fish in data.fish do
+			if Growth.isAdult(fish, os.time()) and not Growth.isAdult(fish, data.lastOnline) then
+				grown += 1
+			end
+		end
+		if grown > 0 then
+			Net.notify(player, string.format("Pendant ton absence, %d poisson%s devenu%s adulte%s !", grown,
+				if grown > 1 then "s sont" else " est", if grown > 1 then "s" else "", if grown > 1 then "s" else ""), "reward")
+		end
+	end
 end
 
 function Game.start()
