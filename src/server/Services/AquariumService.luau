@@ -124,6 +124,13 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 		CFrame = Layout.chest(i) * CFrame.new(0, 1.75, 0), Parent = model })
 	local chestLabel = billboard(chest, 4, UDim2.fromOffset(160, 40), 80)
 	chestLabel.Text = "🪙 0"
+	local chestPrompt = Instance.new("ProximityPrompt")
+	chestPrompt.Name = "ChestPrompt"
+	chestPrompt.ActionText = "Collecter"
+	chestPrompt.ObjectText = "Coffre"
+	chestPrompt.MaxActivationDistance = 12
+	chestPrompt.RequiresLineOfSight = false
+	chestPrompt.Parent = chest
 
 	-- Arche d'entrée : nom et niveau du propriétaire, bouton cœur (« J'aime » en phase 5)
 	for _, x in { -10, 10 } do
@@ -223,6 +230,10 @@ end
 
 function AquariumService.get(player: Player)
 	return byPlayer[player]
+end
+
+function AquariumService.all()
+	return plots
 end
 
 -- Publication de l'état visible (appelée par FishService, EggService et la boucle du coffre).

@@ -9,9 +9,12 @@ local ClockService = require(Services.ClockService)
 local DataService = require(Services.DataService)
 local EggService = require(Services.EggService)
 local FishService = require(Services.FishService)
+local IncomeService = require(Services.IncomeService)
 local MapService = require(Services.MapService)
 require(Services.ShopService)
-local Net = require(game:GetService("ReplicatedStorage").Shared.Net)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Growth = require(Shared.Growth)
+local Net = require(Shared.Net)
 
 if RunService:IsStudio() then
 	require(script.SelfCheck)()
@@ -19,6 +22,25 @@ end
 
 MapService.build()
 AquariumService.build()
+IncomeService.init()
+
+-- Écran « Pendant ton absence… » : ce qui a éclos, grandi et été gagné.
+local function welcome(player: Player, data, hatched: { string }, earned: number)
+	local lastOnline = data.LastOnline
+	if lastOnline <= 0 then
+		return -- première visite
+	end
+	local now = os.time()
+	local grown = 0
+	for _, fish in data.Fish do
+		if Growth.isAdult(fish, now) and not Growth.isAdult(fish, lastOnline) then
+			grown += 1
+		end
+	end
+	if #hatched > 0 or grown > 0 or earned >= 1 then
+		Net.fire("Welcome", player, { Away = now - lastOnline, Hatched = hatched, Grown = grown, Coins = math.floor(earned) })
+	end
+end
 
 local function onPlayerAdded(player: Player)
 	local data = DataService.load(player)
@@ -27,7 +49,9 @@ local function onPlayerAdded(player: Player)
 	end
 	if AquariumService.assign(player) then
 		FishService.publishAll(player, data)
-		EggService.catchUp(player, data)
+		local hatched = EggService.catchUp(player, data)
+		local earned = IncomeService.catchUp(player, data)
+		welcome(player, data, hatched, earned)
 	else
 		-- ne devrait pas arriver si Game Settings limite le serveur à 8 joueurs
 		Net.notify(player, "Plus de parcelle libre sur ce serveur.", "warning")
