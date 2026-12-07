@@ -14,6 +14,7 @@ local MapService = require(Services.MapService)
 require(Services.ShopService)
 require(Services.RewardService)
 local FishingService = require(Services.FishingService)
+local TidePoolService = require(Services.TidePoolService)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
@@ -24,6 +25,7 @@ end
 
 MapService.build()
 AquariumService.build()
+TidePoolService.init()
 IncomeService.init()
 
 -- Écran « Pendant ton absence… » : ce qui a éclos, grandi et été gagné.
