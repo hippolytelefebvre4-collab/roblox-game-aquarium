@@ -31,4 +31,13 @@ return {
 	PlotAngles = { -67, -49, -31, -13, 13, 31, 49, 67 },
 
 	ShopRadius = 35, -- distance max à la Couveuse pour acheter un œuf
+
+	-- Textures de sol (assets/ground/<Matériau>_color.png et _normal.png, envoyées sur Roblox).
+	-- Ex. color = "rbxassetid://123". Vide : matériau Roblox normal. studs = taille d'une répétition de l'image.
+	Ground = {
+		Pavement = { color = "", normal = "", studs = 16 }, -- places pavées
+		Sandstone = { color = "", normal = "", studs = 20 }, -- chemins dallés
+		Sand = { color = "", normal = "", studs = 24 },
+		Grass = { color = "", normal = "", studs = 20 },
+	},
 }

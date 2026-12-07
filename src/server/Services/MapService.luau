@@ -96,6 +96,31 @@ local function disc(center: Vector3, radius: number, material: Enum.Material)
 	workspace.Terrain:FillCylinder(CFrame.new(center.X, G - 2, center.Z), 4, radius, material)
 end
 
+-- Textures de sol maison : une MaterialVariant par matériau dont l'image est renseignée dans MapConfig.Ground.
+local function applyGroundTextures(terrain: Terrain)
+	local MaterialService = game:GetService("MaterialService")
+	for name, tex in MapConfig.Ground do
+		if tex.color ~= "" then
+			local ok, err = pcall(function()
+				local variant = Instance.new("MaterialVariant")
+				variant.Name = "PortCorail" .. name
+				variant.BaseMaterial = M[name]
+				variant.ColorMap = tex.color
+				if tex.normal ~= "" then
+					variant.NormalMap = tex.normal
+				end
+				variant.StudsPerTile = tex.studs
+				variant.Parent = MaterialService
+				MaterialService:SetBaseMaterialOverride(M[name], variant.Name)
+				terrain:SetMaterialColor(M[name], Color3.new(1, 1, 1)) -- l'image porte déjà ses couleurs
+			end)
+			if not ok then
+				warn("Texture de sol " .. name .. " non appliquée : " .. tostring(err))
+			end
+		end
+	end
+end
+
 local function buildTerrain()
 	local terrain = workspace.Terrain
 	-- Océan : plateau peu profond jusqu'à l'horizon, plus profond autour de l'île (épave, plongée)
@@ -166,6 +191,7 @@ local function buildTerrain()
 	terrain:SetMaterialColor(M.Sandstone, Color3.fromRGB(226, 196, 150))
 	terrain:SetMaterialColor(M.Pavement, Color3.fromRGB(214, 206, 192))
 	terrain:SetMaterialColor(M.Rock, Color3.fromRGB(140, 134, 124))
+	applyGroundTextures(terrain)
 	terrain.WaterColor = Color3.fromRGB(40, 200, 210)
 	terrain.WaterTransparency = 0.55
 	terrain.WaterReflectance = 0.5
@@ -192,16 +218,26 @@ end
 
 ---------------------------------------------------------------- Lieux
 
--- Panneau d'affichage en bois : poteaux, petit toit, feuilles épinglées sur les deux faces.
+-- Panneau d'affichage en bois : poteaux, fond en liège encadré, toit à deux pentes, feuilles épinglées sur les deux faces.
 local function noticeBoard(boardCf: CFrame, roofColor: Color3, parent: Instance)
 	for _, x in { -6.5, 6.5 } do
 		P.part({ Name = "Post", Size = Vector3.new(0.9, 10, 0.9), Color = C.wood, CFrame = boardCf * CFrame.new(x, 0, 0), Parent = parent })
 	end
-	P.part({ Name = "Roof", Size = Vector3.new(15, 0.6, 3), Color = roofColor, CFrame = boardCf * CFrame.new(0, 5.3, 0), Parent = parent })
+	P.part({ Name = "Cork", Size = Vector3.new(12.1, 7, 0.6), Color = Color3.fromRGB(196, 150, 104), Material = M.Fabric,
+		CFrame = boardCf * CFrame.new(0, 0, 0), Parent = parent })
+	for _, y in { -3.6, 3.6 } do
+		P.part({ Name = "Frame", Size = Vector3.new(12.1, 0.4, 0.9), Color = C.darkWood, CFrame = boardCf * CFrame.new(0, y, 0), Parent = parent })
+	end
+	for _, z in { -1, 1 } do
+		P.part({ Name = "Roof", Size = Vector3.new(15, 0.5, 2.2), Color = roofColor,
+			CFrame = boardCf * CFrame.new(0, 5.5, z * 0.95) * CFrame.Angles(math.rad(z * 28), 0, 0), Parent = parent })
+	end
+	P.part({ Name = "RoofRidge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(15.2, 0.5, 0.5), Color = C.white,
+		CFrame = boardCf * CFrame.new(0, 6.05, 0), Parent = parent })
 	for k = 1, 6 do
 		local x = -4.5 + ((k - 1) % 3) * 4.5
 		local y = if k <= 3 then 1.6 else -1.6
-		for _, z in { -0.55, 0.55 } do
+		for _, z in { -0.36, 0.36 } do
 			P.part({ Name = "Note", Size = Vector3.new(2.6, 2.4, 0.1), CanCollide = false,
 				Color = if k % 2 == 0 then C.white else Color3.fromRGB(255, 240, 190),
 				CFrame = boardCf * CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad((k % 3 - 1) * 6)), Parent = parent })

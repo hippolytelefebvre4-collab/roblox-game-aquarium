@@ -1,5 +1,6 @@
 -- Petits éléments de décor réutilisables (palmiers, lampadaires, étals, barrières...) pour la carte et les parcelles.
--- Tout est en pièces simples, style cartoon : couleurs vives, SmoothPlastic, peu de pièces par objet.
+-- Tout est en pièces simples, style cartoon : couleurs vives, formes arrondies, détails (anneaux, ferrures, planches).
+-- Aperçu 3D sans Roblox : tools/preview (même géométrie, à garder en phase).
 
 local Props = {}
 
@@ -202,7 +203,7 @@ function Props.npc(name: string, cf: CFrame, color: Color3, parent: Instance, ha
 	return model
 end
 
--- Palmier courbé : tronc en segments, couronne de palmes tombantes, noix de coco.
+-- Palmier courbé : tronc en segments cerclés, couronne de palmes en arc qui retombent, noix de coco.
 function Props.palm(cf: CFrame, height: number, parent: Instance, rng: Random)
 	local model = Props.model("Palm", parent)
 	local lean = math.rad(rng:NextNumber(10, 24)) / 6
@@ -210,16 +211,28 @@ function Props.palm(cf: CFrame, height: number, parent: Instance, rng: Random)
 	local c = cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	for i = 1, 6 do
 		c *= CFrame.Angles(lean, 0, 0)
-		cylinder("Trunk", c * CFrame.new(0, segment / 2, 0), segment + 0.4, 2.4 - i * 0.18,
+		local width = 2.4 - i * 0.18
+		cylinder("Trunk", c * CFrame.new(0, segment / 2, 0), segment + 0.4, width,
 			if i % 2 == 0 then C.trunk else C.trunk:Lerp(C.darkWood, 0.25), model, { Material = Enum.Material.Wood })
+		cylinder("TrunkRing", c * CFrame.new(0, segment * 0.08, 0), 0.35, width + 0.25, C.darkWood, model, { Material = Enum.Material.Wood })
 		c *= CFrame.new(0, segment, 0)
 	end
 	local crown = CFrame.new(c.Position) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+	ball("Crown", crown, Vector3.new(2.2, 1.4, 2.2), C.darkLeaf, model, { CanCollide = false })
+	-- chaque palme : 3 tronçons de plus en plus inclinés et étroits (arc qui retombe)
 	for k = 1, 8 do
-		part({ Name = "Leaf", Size = Vector3.new(2.6, 0.3, 11), CanCollide = false, CastShadow = true,
-			Color = if k % 2 == 0 then C.leaf else C.darkLeaf,
-			CFrame = crown * CFrame.Angles(0, k * math.pi / 4, 0) * CFrame.Angles(math.rad(-22), 0, 0) * CFrame.new(0, 0, -5),
-			Parent = model })
+		local color = if k % 2 == 0 then C.leaf else C.darkLeaf
+		local f = crown * CFrame.Angles(0, k * math.pi / 4 + rng:NextNumber(-0.15, 0.15), 0) * CFrame.Angles(math.rad(rng:NextNumber(10, 24)), 0, 0)
+		for j, seg in { { 4.5, 2.2 }, { 4, 2.6 }, { 3, 1.5 } } do
+			f *= CFrame.Angles(math.rad(-10 * j), 0, 0)
+			part({ Name = "Leaf", Size = Vector3.new(seg[2], 0.3, seg[1]), CanCollide = false, Color = color,
+				CFrame = f * CFrame.new(0, 0, -seg[1] / 2), Parent = model })
+			if j < 3 then
+				part({ Name = "LeafRib", Size = Vector3.new(0.25, 0.4, seg[1]), CanCollide = false, Color = C.darkLeaf:Lerp(C.trunk, 0.3),
+					CFrame = f * CFrame.new(0, 0.05, -seg[1] / 2), Parent = model })
+			end
+			f *= CFrame.new(0, 0, -seg[1] + 0.2)
+		end
 	end
 	for k = 1, 3 do
 		local a = k * math.pi * 2 / 3
@@ -283,14 +296,26 @@ function Props.flowers(cf: CFrame, parent: Instance, rng: Random)
 	return model
 end
 
--- Lampadaire de port : lanterne chaude allumée en permanence (on la remarque surtout la nuit).
+-- Lampadaire de port : socle, fût cerclé, lanterne vitrée à montants, chapeau et pointe dorée. Allumé en permanence.
 function Props.lamp(cf: CFrame, parent: Instance)
 	local model = Props.model("Lamp", parent)
-	cylinder("Base", cf * CFrame.new(0, 0.4, 0), 0.8, 1.8, C.navy, model)
-	cylinder("Pole", cf * CFrame.new(0, 5, 0), 9, 0.6, C.navy, model)
-	local lantern = part({ Name = "Lantern", Size = Vector3.new(1.4, 1.8, 1.4), Material = Enum.Material.Neon,
+	cylinder("Base", cf * CFrame.new(0, 0.3, 0), 0.6, 2.4, C.navy, model)
+	cylinder("Base", cf * CFrame.new(0, 0.9, 0), 0.6, 1.6, C.navy, model)
+	cylinder("Pole", cf * CFrame.new(0, 5, 0), 8.4, 0.6, C.navy, model)
+	for _, y in { 2, 6.5, 8.6 } do
+		cylinder("PoleRing", cf * CFrame.new(0, y, 0), 0.3, 0.95, C.gold, model, { Material = Enum.Material.Metal })
+	end
+	part({ Name = "LanternFloor", Size = Vector3.new(1.8, 0.3, 1.8), Color = C.navy, CFrame = cf * CFrame.new(0, 9.25, 0), Parent = model })
+	local lantern = part({ Name = "Lantern", Size = Vector3.new(1.2, 1.6, 1.2), Material = Enum.Material.Neon,
 		Color = Color3.fromRGB(255, 222, 150), CFrame = cf * CFrame.new(0, 10.2, 0), Parent = model })
-	part({ Name = "Cap", Size = Vector3.new(2, 0.4, 2), Color = C.navy, CFrame = cf * CFrame.new(0, 11.3, 0), Parent = model })
+	for _, x in { -0.75, 0.75 } do
+		for _, z in { -0.75, 0.75 } do
+			part({ Name = "LanternPost", Size = Vector3.new(0.2, 1.8, 0.2), Color = C.navy, CFrame = cf * CFrame.new(x, 10.2, z), Parent = model })
+		end
+	end
+	part({ Name = "Cap", Size = Vector3.new(2.2, 0.35, 2.2), Color = C.navy, CFrame = cf * CFrame.new(0, 11.2, 0), Parent = model })
+	part({ Name = "Cap", Size = Vector3.new(1.4, 0.4, 1.4), Color = C.navy, CFrame = cf * CFrame.new(0, 11.55, 0), Parent = model })
+	ball("Finial", cf * CFrame.new(0, 12, 0), Vector3.new(0.6, 0.6, 0.6), C.gold, model, { Material = Enum.Material.Metal })
 	Props.light(lantern, Color3.fromRGB(255, 210, 150), 20, 1.2)
 	return model
 end
@@ -342,11 +367,20 @@ end
 
 function Props.bench(cf: CFrame, parent: Instance)
 	local model = Props.model("Bench", parent)
-	part({ Name = "Seat", Size = Vector3.new(6, 0.4, 2), Color = C.wood, Material = Enum.Material.WoodPlanks, CFrame = cf * CFrame.new(0, 1.6, 0), Parent = model })
-	part({ Name = "Back", Size = Vector3.new(6, 1.6, 0.3), Color = C.wood, Material = Enum.Material.WoodPlanks,
-		CFrame = cf * CFrame.new(0, 2.8, 0.9) * CFrame.Angles(math.rad(-10), 0, 0), Parent = model })
-	for _, x in { -2.4, 2.4 } do
-		part({ Name = "Leg", Size = Vector3.new(0.4, 1.6, 1.8), Color = C.navy, CFrame = cf * CFrame.new(x, 0.8, 0), Parent = model })
+	-- assise et dossier en lattes, pieds et accoudoirs en fer
+	for k, z in { -0.65, 0, 0.65 } do
+		part({ Name = "Seat", Size = Vector3.new(6, 0.3, 0.55), Color = if k == 2 then C.wood else C.wood:Lerp(C.lightWood, 0.2),
+			Material = Enum.Material.WoodPlanks, CFrame = cf * CFrame.new(0, 1.65, z), Parent = model })
+	end
+	for k, y in { 2.4, 3.2 } do
+		part({ Name = "Back", Size = Vector3.new(6, 0.55, 0.25), Color = if k == 1 then C.wood else C.wood:Lerp(C.lightWood, 0.2),
+			Material = Enum.Material.WoodPlanks, CFrame = cf * CFrame.new(0, y, 1.0 + (y - 2.4) * 0.18) * CFrame.Angles(math.rad(-12), 0, 0), Parent = model })
+	end
+	for _, x in { -2.6, 2.6 } do
+		part({ Name = "Leg", Size = Vector3.new(0.3, 1.5, 0.3), Color = C.navy, CFrame = cf * CFrame.new(x, 0.75, -0.7), Parent = model })
+		part({ Name = "Leg", Size = Vector3.new(0.3, 3.5, 0.3), Color = C.navy, CFrame = cf * CFrame.new(x, 1.75, 0.95) * CFrame.Angles(math.rad(-8), 0, 0), Parent = model })
+		part({ Name = "Armrest", Size = Vector3.new(0.35, 0.3, 2), Color = C.navy, CFrame = cf * CFrame.new(x, 2.5, 0.1), Parent = model })
+		part({ Name = "Leg", Size = Vector3.new(0.3, 0.9, 0.3), Color = C.navy, CFrame = cf * CFrame.new(x, 2.05, -0.75), Parent = model })
 	end
 	return model
 end
@@ -354,16 +388,32 @@ end
 function Props.crate(cf: CFrame, size: number, parent: Instance)
 	local box = part({ Name = "Crate", Size = Vector3.new(size, size, size), Color = C.lightWood, Material = Enum.Material.WoodPlanks,
 		CFrame = cf * CFrame.new(0, size / 2, 0), Parent = parent })
-	part({ Name = "Band", Size = Vector3.new(size + 0.1, size * 0.15, size + 0.1), Color = C.darkWood,
-		CFrame = box.CFrame, Parent = parent })
+	-- cadre sombre sur les 12 arêtes
+	local e, h = size * 0.14, size / 2 - size * 0.06
+	for _, a in { -1, 1 } do
+		for _, b in { -1, 1 } do
+			part({ Name = "Band", Size = Vector3.new(e, size + 0.05, e), Color = C.darkWood, CFrame = box.CFrame * CFrame.new(a * h, 0, b * h), Parent = parent })
+			part({ Name = "Band", Size = Vector3.new(size + 0.05, e, e), Color = C.darkWood, CFrame = box.CFrame * CFrame.new(0, a * h, b * h), Parent = parent })
+			part({ Name = "Band", Size = Vector3.new(e, e, size + 0.05), Color = C.darkWood, CFrame = box.CFrame * CFrame.new(a * h, b * h, 0), Parent = parent })
+		end
+	end
+	-- planche en diagonale sur deux faces
+	for _, z in { -1, 1 } do
+		part({ Name = "Brace", Size = Vector3.new(size * 1.2, e * 0.9, 0.1), Color = C.wood, CFrame = box.CFrame * CFrame.new(0, 0, z * (size / 2 + 0.05)) * CFrame.Angles(0, 0, math.rad(45)),
+			Parent = parent })
+	end
 	return box
 end
 
 function Props.barrel(cf: CFrame, parent: Instance)
-	cylinder("Barrel", cf * CFrame.new(0, 1.6, 0), 3.2, 2.4, C.wood, parent, { Material = Enum.Material.Wood })
-	for _, y in { 0.6, 2.6 } do
-		cylinder("Hoop", cf * CFrame.new(0, y, 0), 0.25, 2.55, C.darkWood, parent)
+	-- ventre bombé : trois tronçons, plus large au milieu ; cercles métalliques et couvercle clair
+	cylinder("Barrel", cf * CFrame.new(0, 0.55, 0), 1.1, 2.3, C.wood, parent, { Material = Enum.Material.Wood })
+	cylinder("Barrel", cf * CFrame.new(0, 1.6, 0), 1.1, 2.6, C.wood, parent, { Material = Enum.Material.Wood })
+	cylinder("Barrel", cf * CFrame.new(0, 2.65, 0), 1.1, 2.3, C.wood, parent, { Material = Enum.Material.Wood })
+	for _, ring in { { 0.35, 2.4 }, { 1.2, 2.7 }, { 2, 2.7 }, { 2.85, 2.4 } } do
+		cylinder("Hoop", cf * CFrame.new(0, ring[1], 0), 0.22, ring[2], C.navy, parent, { Material = Enum.Material.Metal })
 	end
+	cylinder("Lid", cf * CFrame.new(0, 3.22, 0), 0.06, 2.1, C.lightWood, parent, { Material = Enum.Material.WoodPlanks })
 end
 
 -- Barque posée sur l'eau (ou le sable). L'avant regarde -Z.
@@ -383,17 +433,24 @@ function Props.buoy(cf: CFrame, color: Color3, parent: Instance, name: string?)
 	return ball(name or "Buoy", cf, Vector3.new(2, 2, 2), color, parent)
 end
 
--- Poteau indicateur : une planche par destination, tournée vers elle (texte sur les deux faces).
+-- Poteau indicateur : planches en flèche tournées vers chaque destination (texte sur les deux faces), boule au sommet.
 function Props.signpost(cf: CFrame, entries: { { text: string, target: Vector3 } }, parent: Instance)
 	local model = Props.model("Signpost", parent)
-	part({ Name = "Post", Size = Vector3.new(0.8, 4 + #entries * 1.8, 0.8), Color = C.wood, Material = Enum.Material.Wood,
-		CFrame = cf * CFrame.new(0, (4 + #entries * 1.8) / 2, 0), Parent = model })
+	local height = 4 + #entries * 1.8
+	part({ Name = "Post", Size = Vector3.new(0.8, height, 0.8), Color = C.wood, Material = Enum.Material.Wood,
+		CFrame = cf * CFrame.new(0, height / 2, 0), Parent = model })
+	ball("PostCap", cf * CFrame.new(0, height + 0.3, 0), Vector3.new(1.1, 1.1, 1.1), C.gold, model)
+	cylinder("PostFoot", cf * CFrame.new(0, 0.3, 0), 0.6, 1.6, C.darkWood, model)
 	for k, entry in entries do
 		local at = cf.Position + Vector3.new(0, 2.6 + k * 1.8, 0)
 		-- +X de la planche pointe vers la destination
-		local board = part({ Name = "Board", Size = Vector3.new(8, 1.4, 0.3), Color = C.lightWood, Material = Enum.Material.WoodPlanks,
-			CFrame = CFrame.lookAt(at, Vector3.new(entry.target.X, at.Y, entry.target.Z)) * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(3.6, 0, 0),
-			Parent = model })
+		local boardCf = CFrame.lookAt(at, Vector3.new(entry.target.X, at.Y, entry.target.Z)) * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(3.4, 0, 0)
+		local board = part({ Name = "Board", Size = Vector3.new(7.2, 1.4, 0.3), Color = C.lightWood, Material = Enum.Material.WoodPlanks,
+			CFrame = boardCf, Parent = model })
+		-- pointe : carré tourné de 45° dans le plan de la planche
+		part({ Name = "BoardTip", Size = Vector3.new(0.99, 0.99, 0.3), Color = C.lightWood, Material = Enum.Material.WoodPlanks,
+			CFrame = boardCf * CFrame.new(3.6, 0, 0) * CFrame.Angles(0, 0, math.rad(45)), Parent = model })
+		part({ Name = "BoardEdge", Size = Vector3.new(7.2, 0.18, 0.34), Color = C.wood, CFrame = boardCf * CFrame.new(0, -0.62, 0), Parent = model })
 		Props.sign(board, entry.text, Enum.NormalId.Front, C.darkWood)
 		Props.sign(board, entry.text, Enum.NormalId.Back, C.darkWood)
 	end

@@ -14,6 +14,7 @@ local Eggs = require(Shared.Config.Eggs)
 local FishConfig = require(Shared.Config.Fish)
 local Mutations = require(Shared.Config.Mutations)
 local Rarities = require(Shared.Config.Rarities)
+local EggModel = require(Shared.EggModel)
 local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
@@ -118,21 +119,12 @@ local function makeEgg(entry: Folder, plotIndex: number)
 	if not egg then
 		return
 	end
-	local part = Instance.new("Part")
-	part.Name = "Egg"
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.Size = Vector3.new(2, 2.6, 2)
-	part.Color = egg.color
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = part
-	local base = Layout.incubator(plotIndex, tonumber(entry.Name)) * CFrame.new(0, 2.7, 0)
-	part.CFrame = base
+	local base = Layout.incubator(plotIndex, tonumber(entry.Name)) * CFrame.new(0, 2.45, 0)
+	local part = EggModel.build("Egg", base, egg.color)
 	part:SetAttribute("BaseCFrame", base)
 	-- Compte à rebours au-dessus de l'œuf
 	local gui = Instance.new("BillboardGui")
+	gui.Name = "TimerGui"
 	gui.Size = UDim2.fromOffset(110, 28)
 	gui.StudsOffset = Vector3.new(0, 2.2, 0)
 	gui.MaxDistance = 50
@@ -182,7 +174,7 @@ RunService.RenderStepped:Connect(function()
 			local progress = math.clamp((now - start) / math.max(1, hatch - start), 0, 1)
 			local shake = if progress > 0.6 then (progress - 0.6) * 0.5 else 0
 			part.CFrame = part:GetAttribute("BaseCFrame") * CFrame.Angles(0, 0, math.sin(t * 25) * shake)
-			part.Timer.Text = if now >= hatch then "Éclosion…" else Format.duration(hatch - now)
+			part.TimerGui.Timer.Text = if now >= hatch then "Éclosion…" else Format.duration(hatch - now)
 		end
 	end
 end)

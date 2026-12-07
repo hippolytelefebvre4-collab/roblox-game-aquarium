@@ -39,6 +39,16 @@ pas inclus ici, à faire plus tard si les notifications sont activées.
 Tant qu'un id est vide, l'emoji est affiché à la place. Maquettes : fichier Figma « Port Corail — UI ».
 Pour changer une icône : modifier `assets/ui/make_icons.py`, puis `python3 make_icons.py` et `node render_icons.js`.
 
+**Textures du sol** (déjà dessinées) : `assets/ground/<Matériau>_color.png` et `_normal.png` (512 × 512, raccord parfait).
+Même envoi que les icônes, puis coller les ids dans `Ground` (`src/shared/Config/Map.luau`) :
+`Pavement = { color = "rbxassetid://…", normal = "rbxassetid://…", studs = 16 }`. Vide = matériau Roblox normal.
+Si la sortie affiche « Texture de sol … non appliquée », Roblox refuse de créer la texture par script :
+dans Studio, créer à la main une *MaterialVariant* dans *MaterialService* avec ces images.
+Régénérer les textures : `node assets/ground/make_textures.js`.
+
+**Aperçu 3D sans Roblox** : `npm i three` puis `node tools/preview/render.js` → images `apercu-*.png`
+(objets, œufs, coffre et textures de sol). `tools/preview/props.js` est une copie de la géométrie : à garder en phase.
+
 ## 6. Avant d'ouvrir au public
 - `Config/Dev.luau` : `TimeScale = 1`, `SpamTest = false`, `ReceiptTest = false`.
 - `Config/Codes.luau` : vérifier les codes et leurs dates d'expiration.

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Eggs = require(Shared.Config.Eggs)
 local TidePools = require(Shared.Config.TidePools)
+local EggModel = require(Shared.EggModel)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
@@ -34,10 +35,7 @@ end
 
 local function setEgg(pool, eggType: string?)
 	pool.eggType = eggType
-	pool.egg.Transparency = if eggType then 0 else 1
-	if eggType then
-		pool.egg.Color = Eggs.ById[eggType].color
-	end
+	EggModel.paint(pool.egg, if eggType then Eggs.ById[eggType].color else nil, eggType ~= nil)
 	pool.prompt.Enabled = eggType ~= nil
 	pool.prompt.ObjectText = if eggType then Eggs.ById[eggType].name else ""
 	pool.bubbles.Enabled = eggType ~= nil
@@ -95,15 +93,8 @@ function TidePoolService.init()
 	local zone = workspace.Map.TidePools
 	for i = 1, 12 do
 		local part = zone:FindFirstChild("Pool" .. i)
-		local egg = Instance.new("Part")
-		egg.Name = "TideEgg"
-		egg.Shape = Enum.PartType.Ball
-		egg.Size = Vector3.new(1.8, 2.3, 1.8)
-		egg.Anchored = true
-		egg.CanCollide = false
-		egg.Transparency = 1
-		egg.Material = Enum.Material.SmoothPlastic
-		egg.CFrame = CFrame.new(part.Position + Vector3.new(0, 1, 0))
+		local egg = EggModel.build("TideEgg", CFrame.new(part.Position + Vector3.new(0, 0.85, 0)), Color3.new(1, 1, 1), 0.9)
+		EggModel.paint(egg, nil, false)
 		egg.Parent = part
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "TidePrompt"

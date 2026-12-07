@@ -144,9 +144,31 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	incubators.Parent = model
 
 	-- Coffre collecteur
-	local chest = part({ Name = "Chest", Size = Vector3.new(5, 3.5, 3.5), Color = Color3.fromRGB(240, 190, 60), Material = Enum.Material.Metal,
-		CFrame = Layout.chest(i) * CFrame.new(0, 1.75, 0), Parent = model })
-	local chestLabel = billboard(chest, 4, UDim2.fromOffset(160, 40), 80)
+	-- Coffre au trésor : caisse en bois (pièce « Chest », touchée par IncomeService), couvercle bombé, ferrures dorées.
+	local chestCf = Layout.chest(i)
+	local gold, wood, darkWood = Color3.fromRGB(246, 202, 84), Color3.fromRGB(160, 100, 58), Color3.fromRGB(110, 66, 40)
+	local chest = part({ Name = "Chest", Size = Vector3.new(5, 2.4, 3.5), Color = wood, Material = Enum.Material.WoodPlanks,
+		CFrame = chestCf * CFrame.new(0, 1.2, 0), Parent = model })
+	local function chestPiece(name: string, size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?)
+		part({ Name = name, Size = size, CFrame = chestCf * cf, Color = color, Shape = shape or Enum.PartType.Block,
+			Material = if color == gold then Enum.Material.Metal else Enum.Material.Wood, CanCollide = false, Parent = model })
+	end
+	-- couvercle : demi-cylindre couché le long de X
+	chestPiece("ChestLid", Vector3.new(5, 3.5, 3.5), CFrame.new(0, 2.4, 0), darkWood, Enum.PartType.Cylinder)
+	chestPiece("ChestTrim", Vector3.new(5.2, 0.35, 3.7), CFrame.new(0, 0.18, 0), gold)
+	chestPiece("ChestTrim", Vector3.new(5.2, 0.3, 3.7), CFrame.new(0, 2.35, 0), gold)
+	for _, x in { -1.7, 1.7 } do
+		chestPiece("ChestBand", Vector3.new(0.45, 2.45, 3.62), CFrame.new(x, 1.2, 0), gold)
+		chestPiece("ChestBand", Vector3.new(0.45, 3.62, 3.62), CFrame.new(x, 2.4, 0), gold, Enum.PartType.Cylinder)
+	end
+	chestPiece("ChestLock", Vector3.new(0.9, 1.1, 0.3), CFrame.new(0, 2.1, -1.85), gold)
+	chestPiece("ChestKeyhole", Vector3.new(0.2, 0.4, 0.1), CFrame.new(0, 2, -2.02), darkWood)
+	-- pièces qui dépassent du couvercle
+	for k, offset in { Vector3.new(-1, 4.1, -0.6), Vector3.new(-0.2, 4.2, 0.1), Vector3.new(0.8, 4.05, -0.4) } do
+		part({ Name = "ChestCoin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = gold, Material = Enum.Material.Metal,
+			CFrame = chestCf * CFrame.new(offset) * CFrame.Angles(0, k, math.rad(70)), CanCollide = false, Parent = model })
+	end
+	local chestLabel = billboard(chest, 4.8, UDim2.fromOffset(160, 40), 80)
 	chestLabel.Text = "🪙 0"
 	local chestPrompt = Instance.new("ProximityPrompt")
 	chestPrompt.Name = "ChestPrompt"
