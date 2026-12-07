@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage.Shared
 local Eggs = require(Shared.Config.Eggs)
 local FishConfig = require(Shared.Config.Fish)
+local Mutations = require(Shared.Config.Mutations)
 local Rarities = require(Shared.Config.Rarities)
 local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
@@ -213,7 +214,10 @@ Net.on("Hatched", function(info)
 		task.delay(0.7, flash.Destroy, flash)
 	end
 	-- Nom et rareté en grand
-	banner.Text = string.format('%s<br/><font size="30" color="#%s">%s</font>%s', species.name, rarity.color:ToHex(), rarity.name,
+	local mutation = info.Mutation and Mutations.ById[info.Mutation]
+	banner.Text = string.format('%s%s<br/><font size="30" color="#%s">%s</font>%s',
+		if mutation then string.format('<font color="#%s">%s </font>', mutation.color:ToHex(), mutation.name) else "",
+		species.name, rarity.color:ToHex(), rarity.name,
 		if info.IsNew then '<font size="26"> · Nouveau !</font>' else "")
 	banner.TextColor3 = UI.White
 	banner.Visible = true

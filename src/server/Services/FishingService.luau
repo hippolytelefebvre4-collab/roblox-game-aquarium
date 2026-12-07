@@ -12,10 +12,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local FishConfig = require(Shared.Config.Fish)
 local Fishing = require(Shared.Config.Fishing)
+local WorldConfig = require(Shared.Config.World)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Weighted = require(Shared.Weighted)
+local World = require(Shared.World)
 local DataService = require(script.Parent.DataService)
 local RewardService = require(script.Parent.RewardService)
 
@@ -56,13 +58,29 @@ local function lucky(weights, luck: number, plain: { string }?)
 	return result
 end
 
+-- Ajoute les entrées de extra à une copie de weights.
+local function merged(weights, extra)
+	local result = table.clone(weights)
+	for id, weight in extra do
+		result[id] = weight
+	end
+	return result
+end
+
 -- Tire le résultat d'un lancer : liste de récompenses + niveau de difficulté.
-function FishingService.roll(data, extraLuck: number?)
-	local luck = rodOf(data).luck * (extraLuck or 1)
-	local kinds = {}
+-- La nuit ajoute les espèces et œufs nocturnes ; la pluie augmente la chance d'œuf.
+function FishingService.roll(data, now: number)
+	local luck = rodOf(data).luck
+	local night = World.isNight(now)
+	local kinds = { Key = Fishing.KeyWeight * luck }
 	for id, entry in Fishing.Loot do
 		kinds[id] = if entry.lucky then entry.weight * luck else entry.weight
 	end
+	if World.weather() == "Rain" then
+		kinds.Egg *= WorldConfig.RainFishingBonus
+	end
+	local wildFish = if night then merged(Fishing.WildFish, Fishing.NightWildFish) else Fishing.WildFish
+	local eggs = if night then merged(Fishing.Eggs, Fishing.NightEggs) else Fishing.Eggs
 	local kind = Weighted.pick(kinds, rng)
 	if kind == "Coins" then
 		return { { kind = "Coins", amount = rng:NextInteger(Fishing.Coins[1], Fishing.Coins[2]) } }, "Common"
@@ -70,16 +88,18 @@ function FishingService.roll(data, extraLuck: number?)
 		return { { kind = "Pearls", amount = rng:NextInteger(Fishing.Pearls[1], Fishing.Pearls[2]) } }, "Uncommon"
 	elseif kind == "WildFish" then
 		local common = {}
-		for id in Fishing.WildFish do
+		for id in wildFish do
 			if FishConfig.ById[id].rarity == "Common" then
 				table.insert(common, id)
 			end
 		end
-		local species = Weighted.pick(lucky(Fishing.WildFish, luck, common), rng)
+		local species = Weighted.pick(lucky(wildFish, luck, common), rng)
 		return { { kind = "Fish", species = species } }, FishConfig.ById[species].rarity
 	elseif kind == "Egg" then
-		local egg = Weighted.pick(lucky(Fishing.Eggs, luck, { "LagoonEgg" }), rng)
+		local egg = Weighted.pick(lucky(eggs, luck, { "LagoonEgg" }), rng)
 		return { { kind = "Egg", id = egg } }, Fishing.EggTier[egg]
+	elseif kind == "Key" then
+		return { { kind = "Key", amount = 1 } }, "Legendary"
 	else -- Chest
 		local egg = Weighted.pick(Fishing.Chest.eggs, rng)
 		return {
@@ -97,7 +117,7 @@ Net.handle("Cast", function(player, power)
 	if not nearSpot(player) then
 		return { ok = false, reason = "Pêche depuis le Ponton, près d'une bouée." }
 	end
-	local loot, tier = FishingService.roll(data)
+	local loot, tier = FishingService.roll(data, os.time())
 	local difficulty = Fishing.Difficulty[tier]
 	local session = {
 		token = HttpService:GenerateGUID(false),

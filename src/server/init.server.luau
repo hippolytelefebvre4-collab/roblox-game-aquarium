@@ -18,6 +18,7 @@ local TidePoolService = require(Services.TidePoolService)
 require(Services.WheelService)
 require(Services.DailyService)
 require(Services.CodesService)
+require(Services.WorldService)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)

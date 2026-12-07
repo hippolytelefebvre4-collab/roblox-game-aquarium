@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local FishConfig = require(Shared.Config.Fish)
+local Growth = require(Shared.Growth)
 local Rewards = require(Shared.Rewards)
+local AquariumService = require(script.Parent.AquariumService)
 local DataService = require(script.Parent.DataService)
 local FishService = require(script.Parent.FishService)
 local ShopService = require(script.Parent.ShopService)
@@ -38,6 +40,19 @@ function RewardService.grant(player: Player, reward, source: string): string
 		FishService.add(player, reward.species, location, os.time(), grown)
 	elseif kind == "Spins" then
 		data.Daily.ExtraSpins += reward.amount
+	elseif kind == "Key" then
+		data.Wreck.Keys += reward.amount
+	elseif kind == "LuckBoost" then
+		local now = os.time()
+		data.Boosts.LuckUntil = math.max(data.Boosts.LuckUntil, now) + reward.seconds
+	elseif kind == "GrowthBoost" then
+		-- tous les poissons de l'aquarium gagnent ce temps de croissance d'un coup
+		for uid, fish in data.Fish do
+			if fish.GrowingSince then
+				fish.Grown += reward.seconds * Growth.TimeScale
+				AquariumService.publishFish(player, uid, fish)
+			end
+		end
 	else
 		warn("[RewardService] récompense inconnue : " .. tostring(kind))
 		return ""

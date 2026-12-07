@@ -55,10 +55,17 @@ Fishing.WildFish = {
 -- Œufs pêchés. Tous sauf l'Œuf de Lagon sont multipliés par la chance.
 Fishing.Eggs = { LagoonEgg = 60, ReefEgg = 30, OpenSeaEgg = 9, AbyssEgg = 1 }
 
+-- La nuit, ces entrées s'ajoutent (espèces nocturnes).
+Fishing.NightWildFish = { Lanternfish = 6 }
+Fishing.NightEggs = { NightEgg = 10 }
+
+-- Clé du capitaine (épave) : rare, multipliée par la chance.
+Fishing.KeyWeight = 1
+
 -- Coffre : beaucoup de pièces + un œuf.
 Fishing.Chest = { coins = { 300, 1500 }, eggs = { ReefEgg = 70, OpenSeaEgg = 28, AbyssEgg = 2 } }
 
 -- Difficulté des œufs pêchés.
-Fishing.EggTier = { LagoonEgg = "Common", ReefEgg = "Uncommon", OpenSeaEgg = "Rare", AbyssEgg = "Epic" }
+Fishing.EggTier = { LagoonEgg = "Common", ReefEgg = "Uncommon", OpenSeaEgg = "Rare", AbyssEgg = "Epic", NightEgg = "Rare" }
 
 return Fishing

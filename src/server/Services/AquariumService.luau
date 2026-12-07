@@ -257,6 +257,7 @@ function AquariumService.publishFish(player: Player, uid: string, fish)
 	entry:SetAttribute("Grown", fish.Grown)
 	entry:SetAttribute("GrowingSince", fish.GrowingSince)
 	entry:SetAttribute("Mutation", fish.Mutation)
+	entry:SetAttribute("Weight", fish.Weight)
 	entry:SetAttribute("Nickname", fish.Nickname)
 	entry.Parent = plot.state.Fish
 end

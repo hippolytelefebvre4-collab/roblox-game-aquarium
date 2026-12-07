@@ -61,13 +61,15 @@ local function hatch(player: Player, data, key: string, silent: boolean)
 		return nil
 	end
 	local speciesId = incubator.Species or Weighted.pick(Eggs.ById[incubator.EggType].weights, rng)
-	local _, isNew = FishService.add(player, speciesId, location, incubator.HatchTime)
+	local uid, isNew = FishService.add(player, speciesId, location, incubator.HatchTime)
 	data.Incubators[key] = nil
 	data.Stats.Hatched += 1
 	AquariumService.publishIncubator(player, key, nil)
 	DataService.changed(player)
 	if not silent then
-		Net.fire("Hatched", player, { Species = speciesId, Slot = tonumber(key), IsNew = isNew, Location = location })
+		Net.fire("Hatched", player, {
+			Species = speciesId, Slot = tonumber(key), IsNew = isNew, Location = location, Mutation = data.Fish[uid].Mutation,
+		})
 	end
 	return speciesId
 end

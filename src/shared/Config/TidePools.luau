@@ -11,5 +11,6 @@ return {
 	PerPlayerLowTide = 4, -- limite par joueur pendant une marée basse
 
 	Eggs = { LagoonEgg = 70, ReefEgg = 25, OpenSeaEgg = 5 },
+	NightEggs = { NightEgg = 15 }, -- ajoutés la nuit
 	LowTideEggs = { LagoonEgg = 30, ReefEgg = 40, OpenSeaEgg = 24, AbyssEgg = 5, GoldenEgg = 1 },
 }

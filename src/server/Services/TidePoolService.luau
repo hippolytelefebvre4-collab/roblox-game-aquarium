@@ -12,6 +12,7 @@ local Format = require(Shared.Format)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Weighted = require(Shared.Weighted)
+local World = require(Shared.World)
 local ClockService = require(script.Parent.ClockService)
 local DataService = require(script.Parent.DataService)
 local RewardService = require(script.Parent.RewardService)
@@ -43,6 +44,12 @@ local function setEgg(pool, eggType: string?)
 end
 
 local function fill(count: number, weights)
+	if World.isNight(os.time()) then
+		weights = table.clone(weights)
+		for id, weight in TidePools.NightEggs do
+			weights[id] = weight
+		end
+	end
 	local empty = {}
 	for _, pool in pools do
 		if not pool.eggType then

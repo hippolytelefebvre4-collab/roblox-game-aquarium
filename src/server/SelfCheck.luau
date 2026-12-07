@@ -43,6 +43,8 @@ return function()
 			assert(Eggs.ById[reward.id], where .. " : œuf inconnu " .. tostring(reward.id))
 		elseif reward.kind == "Fish" then
 			assert(FishConfig.ById[reward.species], where .. " : espèce inconnue")
+		elseif reward.kind == "LuckBoost" or reward.kind == "GrowthBoost" then
+			assert(reward.seconds > 0, where .. " : durée")
 		else
 			assert(type(reward.amount) == "number" and reward.amount > 0, where .. " : montant")
 		end

@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
 local Eggs = require(Shared.Config.Eggs)
 local FishConfig = require(Shared.Config.Fish)
+local Mutations = require(Shared.Config.Mutations)
 local Rarities = require(Shared.Config.Rarities)
 local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
@@ -92,13 +93,15 @@ local function fishRows(data)
 		end
 		local state = if adult then "Adulte" elseif here then "Adulte dans " .. Format.duration(Growth.remaining(fish, now))
 			else Growth.stage(fish, now).name .. " · croissance en pause"
-		local frame = row(order, species.color,
-			string.format('%s%s  <font color="#%s" size="14">%s</font>', if fish.Locked then "🔒 " else "",
-				fish.Nickname or species.name, rarity.color:ToHex(), rarity.name),
+		local mutation = fish.Mutation and Mutations.ById[fish.Mutation]
+		local frame = row(order, if mutation then mutation.color else species.color,
+			string.format('%s%s  <font color="#%s" size="14">%s</font>%s', if fish.Locked then "🔒 " else "",
+				fish.Nickname or species.name, rarity.color:ToHex(), rarity.name,
+				if mutation then string.format(' <font color="#%s" size="14">%s</font>', mutation.color:ToHex(), mutation.name) else ""),
 			(if here then "Aquarium · " else "Sac · ") .. state)
 
 		local canSell = adult and not fish.Locked
-		action(frame, 1, 90, if canSell then "+" .. Hud.thousands(species.sellPrice) .. " 🪙" else "Vendre",
+		action(frame, 1, 90, if canSell then "+" .. Hud.thousands(Growth.value(fish)) .. " 🪙" else "Vendre",
 			if canSell then UI.Green else UI.Grey, function()
 				local response = Net.request("SellFish", e.uid)
 				UI.feedback(response, if response.ok then species.name .. " vendu : +" .. Hud.thousands(response.amount) .. " 🪙" else nil)

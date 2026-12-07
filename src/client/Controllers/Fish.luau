@@ -1,7 +1,8 @@
 -- Poissons côté client (section 4.7) : dessinés et animés ici à partir de l'état publié par le serveur.
 --   - nage douce (bruit de Perlin) à l'intérieur du bassin, taille selon le stade ;
 --   - au plus MAX_ANIMATED poissons animés, les plus proches de la caméra ; les autres restent immobiles ;
---   - clic ou toucher sur un poisson : fiche détaillée (vendre, ranger, verrouiller).
+--   - mutations visibles (géant, doré, néon, cristal, ombre, arc-en-ciel), traînée de particules des rares ;
+--   - survol : bulle d'info ; clic ou toucher : fiche détaillée (vendre, ranger, verrouiller).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
 local FishConfig = require(Shared.Config.Fish)
+local Mutations = require(Shared.Config.Mutations)
 local Rarities = require(Shared.Config.Rarities)
 local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
@@ -39,8 +41,69 @@ local function read(entry: Folder)
 		Grown = entry:GetAttribute("Grown") or 0,
 		GrowingSince = entry:GetAttribute("GrowingSince"),
 		Mutation = entry:GetAttribute("Mutation"),
+		Weight = entry:GetAttribute("Weight") or 1,
 		Nickname = entry:GetAttribute("Nickname"),
 	}
+end
+
+-- Texte de la mutation et du poids : « Doré · 1,12 kg »
+local function traitsText(fish): string
+	local mutation = fish.Mutation and Mutations.ById[fish.Mutation]
+	local species = FishConfig.ById[fish.Species]
+	local kg = string.format("%.2f kg", species.size * species.size * 0.8 * fish.Weight):gsub("%.", ",")
+	if mutation then
+		return string.format('<font color="#%s">%s ×%s</font> · %s', mutation.color:ToHex(), mutation.name, mutation.multiplier, kg)
+	end
+	return kg
+end
+
+-- Apparence selon la mutation.
+local function applyMutation(info, mutationId: string?)
+	local mutation = mutationId and Mutations.ById[mutationId]
+	if not mutation then
+		return
+	end
+	for _, part in { info.body, info.tail } do
+		if mutationId == "Golden" then
+			part.Color = mutation.color
+			part.Material = Enum.Material.Foil
+			part.Reflectance = 0.3
+		elseif mutationId == "Neon" then
+			part.Color = mutation.color
+			part.Material = Enum.Material.Neon
+		elseif mutationId == "Crystal" then
+			part.Color = mutation.color
+			part.Material = Enum.Material.Glass
+			part.Transparency = 0.35
+			part.Reflectance = 0.2
+		elseif mutationId == "Shadow" then
+			part.Color = Color3.fromRGB(25, 20, 35)
+		end
+	end
+	if mutationId == "Shadow" then
+		local light = Instance.new("PointLight")
+		light.Color = mutation.color
+		light.Range = 6
+		light.Brightness = 2
+		light.Parent = info.body
+	end
+	info.rainbow = info.rainbow or mutationId == "Rainbow"
+end
+
+-- Petite traînée de particules derrière les poissons rares et plus.
+local function addTrail(info, rarity)
+	if rarity.order < 3 then
+		return
+	end
+	local trail = Instance.new("ParticleEmitter")
+	trail.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	trail.Color = ColorSequence.new(rarity.color)
+	trail.LightEmission = 0.8
+	trail.Size = NumberSequence.new(0.25, 0)
+	trail.Lifetime = NumberRange.new(0.6, 1)
+	trail.Speed = NumberRange.new(0)
+	trail.Rate = 4 + rarity.order * 2
+	trail.Parent = info.body
 end
 
 -- Modèle placeholder : corps ovale + queue, à la couleur de l'espèce. La longueur suit l'axe Z.
@@ -114,8 +177,11 @@ local function addFish(entry: Folder, plotIndex: number)
 	-- taille et position tout de suite, pour ne jamais l'afficher au mauvais endroit
 	local stage = Growth.stage(fish, State.now())
 	info.stageId = stage.id
-	info.secret = species.rarity == "Secret"
-	resize(info, species.size * stage.size)
+	info.rainbow = species.rarity == "Secret"
+	info.scale = species.size * (if fish.Mutation and Mutations.ById[fish.Mutation] then Mutations.ById[fish.Mutation].size or 1 else 1)
+	applyMutation(info, fish.Mutation)
+	addTrail(info, Rarities.ById[species.rarity])
+	resize(info, info.scale * stage.size)
 	place(info, os.clock())
 	fishes[entry] = info
 	model.Parent = folder
@@ -148,12 +214,10 @@ plotStates.ChildAdded:Connect(watchPlot)
 local lastSizeUpdate = 0
 local function updateSizes(now: number)
 	for entry, info in fishes do
-		local fish = read(entry)
-		local species = FishConfig.ById[fish.Species]
-		local stage = Growth.stage(fish, now)
+		local stage = Growth.stage(read(entry), now)
 		if stage.id ~= info.stageId then
 			info.stageId = stage.id
-			resize(info, species.size * stage.size)
+			resize(info, info.scale * stage.size)
 		end
 	end
 end
@@ -181,7 +245,7 @@ RunService.RenderStepped:Connect(function()
 		local info = candidate.info
 		if i <= MAX_ANIMATED then
 			place(info, t)
-			if info.secret then
+			if info.rainbow then
 				local color = Color3.fromHSV((t * 0.2 + info.seed / 1000) % 1, 0.7, 1)
 				info.body.Color = color
 				info.tail.Color = color
@@ -249,8 +313,8 @@ local function refresh()
 
 	title.Text = fish.Nickname or species.name
 	title.TextColor3 = rarity.color
-	info.Text = string.format("%s · %s<br/>%s<br/>Revenu : %s 🪙/s",
-		rarity.name, Growth.stage(fish, now).name,
+	info.Text = string.format("%s · %s · %s<br/>%s<br/>Revenu : %s 🪙/s",
+		rarity.name, Growth.stage(fish, now).name, traitsText(fish),
 		if adult then "Adulte !" else "Adulte dans " .. Format.duration(Growth.remaining(fish, now)),
 		string.format("%.4g", Growth.incomeRate(fish, now)))
 	fill.Size = UDim2.fromScale(Growth.progress(fish, now), 1)
@@ -260,7 +324,7 @@ local function refresh()
 	lockButton.Visible = mine ~= nil
 	if mine then
 		local canSell = adult and not mine.Locked
-		sellButton.Text = if canSell then "Vendre  +" .. Hud.thousands(species.sellPrice) .. " 🪙"
+		sellButton.Text = if canSell then "Vendre  +" .. Hud.thousands(Growth.value(mine)) .. " 🪙"
 			elseif mine.Locked then "Verrouillé" else "Pas encore adulte"
 		sellButton.BackgroundColor3 = if canSell then UI.Green else UI.Grey
 		lockButton.Text = if mine.Locked then "🔒 Déverrouiller" else "🔓 Verrouiller"
@@ -312,7 +376,8 @@ State.changed.Event:Connect(function()
 end)
 
 -- Le rayon ne touche que les poissons : il traverse la vitre du bassin.
-local function pick(screenPosition)
+-- Poisson sous un point de l'écran. Le rayon ne touche que les poissons : il traverse la vitre du bassin.
+local function find(screenPosition): Folder?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { folder }
@@ -322,12 +387,44 @@ local function pick(screenPosition)
 	if uid then
 		for entry, fishInfo in fishes do
 			if fishInfo.model.Name == uid then
-				open(entry)
-				return
+				return entry
 			end
 		end
 	end
+	return nil
 end
+
+local function pick(screenPosition)
+	local entry = find(screenPosition)
+	if entry then
+		open(entry)
+	end
+end
+
+-- Bulle d'info au survol (souris) : nom, rareté, mutation, poids, stade, temps restant.
+local bubble = UI.make("TextLabel", {
+	Size = UDim2.fromOffset(240, 66), BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.15, TextSize = 15,
+	TextWrapped = true, RichText = true, Visible = false, ZIndex = 15,
+}, UI.gui)
+UI.make("UICorner", { CornerRadius = UDim.new(0, 10) }, bubble)
+
+UserInputService.InputChanged:Connect(function(input, processedByUI)
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement then
+		return
+	end
+	local entry = not processedByUI and find(input.Position)
+	bubble.Visible = entry ~= nil
+	if entry then
+		local fish = read(entry)
+		local species = FishConfig.ById[fish.Species]
+		local rarity = Rarities.ById[species.rarity]
+		local now = State.now()
+		bubble.Position = UDim2.fromOffset(input.Position.X + 16, input.Position.Y + 8)
+		bubble.Text = string.format('<font color="#%s">%s</font> · %s<br/>%s<br/>%s',
+			rarity.color:ToHex(), fish.Nickname or species.name, rarity.name, traitsText(fish),
+			if Growth.isAdult(fish, now) then "Adulte" else Growth.stage(fish, now).name .. " · adulte dans " .. Format.duration(Growth.remaining(fish, now)))
+	end
+end)
 
 UserInputService.InputBegan:Connect(function(input, processedByUI)
 	if not processedByUI and input.UserInputType == Enum.UserInputType.MouseButton1 then

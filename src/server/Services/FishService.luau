@@ -5,13 +5,40 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
-local FishConfig = require(Shared.Config.Fish)
+local Mutations = require(Shared.Config.Mutations)
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
+local World = require(Shared.World)
 local AquariumService = require(script.Parent.AquariumService)
 local DataService = require(script.Parent.DataService)
 
 local FishService = {}
+
+local rng = Random.new()
+
+-- Chance de mutation du joueur à l'instant now (boost de chance de la roue, etc.).
+function FishService.luck(data, now: number): number
+	return if data.Boosts.LuckUntil > now then Mutations.LuckBoost else 1
+end
+
+-- Tire la mutation (une au plus) et le poids d'un poisson né à l'instant at.
+function FishService.rollTraits(at: number, luck: number): (string?, number)
+	local rainbow = World.weather() == "Rainbow"
+	local roll = rng:NextNumber()
+	local mutation = nil
+	for _, m in Mutations.List do
+		if not m.night or World.isNight(at) then
+			local chance = m.chance * luck * (if rainbow and m.rainbowBonus then m.rainbowBonus else 1)
+			if roll < chance then
+				mutation = m.id
+				break
+			end
+			roll -= chance
+		end
+	end
+	local weight = math.floor(rng:NextNumber(Mutations.Weight[1], Mutations.Weight[2]) * 100 + 0.5) / 100
+	return mutation, weight
+end
 
 -- Nombre de poissons dans l'aquarium et dans l'inventaire.
 function FishService.counts(data): (number, number)
@@ -39,14 +66,21 @@ end
 
 -- Crée un poisson. Dans l'aquarium, il grandit à partir de bornAt (qui peut être dans le passé : éclosion hors ligne).
 -- grown = secondes de croissance déjà acquises (poisson sauvage pêché déjà juvénile).
+-- traits = { Mutation, Weight } imposés (reproduction) ; sinon tirés ici.
 -- Renvoie son uid et vrai si l'espèce est nouvelle dans l'Index.
-function FishService.add(player: Player, speciesId: string, location: string, bornAt: number, grown: number?): (string, boolean)
+function FishService.add(player: Player, speciesId: string, location: string, bornAt: number, grown: number?, traits): (string, boolean)
 	local data = DataService.get(player)
 	local uid = HttpService:GenerateGUID(false)
+	local mutation, weight
+	if traits then
+		mutation, weight = traits.Mutation, traits.Weight
+	else
+		mutation, weight = FishService.rollTraits(bornAt, FishService.luck(data, bornAt))
+	end
 	local fish = {
 		Species = speciesId,
-		Mutation = nil, -- phase 3
-		Weight = 1, -- phase 3
+		Mutation = mutation,
+		Weight = weight,
 		Grown = grown or 0,
 		GrowingSince = if location == "Aquarium" then bornAt else nil,
 		Location = location,
@@ -57,6 +91,9 @@ function FishService.add(player: Player, speciesId: string, location: string, bo
 	local isNew = data.Index[speciesId] == nil
 	if isNew then
 		data.Index[speciesId] = { Discovered = true, Mutations = {} }
+	end
+	if mutation then
+		data.Index[speciesId].Mutations[mutation] = true
 	end
 	AquariumService.publishFish(player, uid, fish)
 	DataService.changed(player)
@@ -85,7 +122,7 @@ Net.handle("SellFish", function(player, uid)
 	elseif not Growth.isAdult(fish, os.time()) then
 		return { ok = false, reason = "Seul un poisson adulte peut être vendu." }
 	end
-	local price = FishConfig.ById[fish.Species].sellPrice
+	local price = Growth.value(fish)
 	data.Fish[uid] = nil
 	data.Stats.Sold += 1
 	AquariumService.publishFish(player, uid, nil)

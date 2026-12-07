@@ -35,6 +35,9 @@ DataService.Template = {
 	Shop = { Cycle = 0, Bought = {} }, -- achats du réassort en cours : [EggType] = quantité
 	Fishing = { Rod = "Bamboo", Baits = {} },
 	Codes = {}, -- [CODE] = horodatage d'utilisation
+	Boosts = { LuckUntil = 0 },
+	Wreck = { OxygenLevel = 1, Keys = 0, ChestCooldowns = {} }, -- [coffre] = horodatage où il revient
+	IndexClaims = {}, -- ["Lagoon:25"] = true : paliers de l'Index déjà récompensés
 	LastOnline = 0,
 	ProcessedReceipts = {},
 	Settings = {},
@@ -49,6 +52,12 @@ local Migrations = {
 	end,
 	[2] = function(_data)
 		-- Phase 2 : seulement de nouveaux champs (Daily, Shop, Fishing, Codes), ajoutés par Reconcile
+	end,
+	[3] = function(data)
+		-- Phase 3 : poids des poissons (les anciens sont de poids moyen)
+		for _, fish in data.Fish or {} do
+			fish.Weight = fish.Weight or 1
+		end
 	end,
 }
 

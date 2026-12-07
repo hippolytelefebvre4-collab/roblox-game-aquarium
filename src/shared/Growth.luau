@@ -12,6 +12,7 @@ local Config = script.Parent.Config
 local Dev = require(Config.Dev)
 local Eggs = require(Config.Eggs)
 local FishConfig = require(Config.Fish)
+local Mutations = require(Config.Mutations)
 
 local Growth = {}
 
@@ -53,12 +54,23 @@ function Growth.remaining(fish, now: number): number
 	return math.max(0, species.growSeconds - Growth.age(fish, now)) / Growth.TimeScale
 end
 
+-- Multiplicateur de la mutation (revenu et valeur).
+function Growth.multiplier(fish): number
+	local mutation = fish.Mutation and Mutations.ById[fish.Mutation]
+	return if mutation then mutation.multiplier else 1
+end
+
+-- Prix de revente d'un adulte : prix de l'espèce × mutation × poids.
+function Growth.value(fish): number
+	return math.floor(FishConfig.ById[fish.Species].sellPrice * Growth.multiplier(fish) * (fish.Weight or 1))
+end
+
 -- Pièces par seconde à l'instant now. Un poisson rangé ne produit rien.
 function Growth.incomeRate(fish, now: number): number
 	if not fish.GrowingSince then
 		return 0
 	end
-	return FishConfig.ById[fish.Species].income * Growth.stage(fish, now).income
+	return FishConfig.ById[fish.Species].income * Growth.stage(fish, now).income * Growth.multiplier(fish)
 end
 
 -- Pièces produites entre t0 et t1, en tenant compte des changements de stade entre les deux.
@@ -83,7 +95,7 @@ function Growth.incomeBetween(fish, t0: number, t1: number): number
 		end
 	end
 	-- l'intervalle est mesuré en âge : on le ramène en secondes réelles
-	return total * species.income / Growth.TimeScale
+	return total * species.income * Growth.multiplier(fish) / Growth.TimeScale
 end
 
 -- Horodatage d'éclosion d'un œuf mis à couver à startTime.
