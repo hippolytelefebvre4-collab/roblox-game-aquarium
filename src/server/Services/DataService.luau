@@ -31,10 +31,14 @@ DataService.Template = {
 	Eggs = {}, -- [uid] = { EggType, Source }
 	Fish = {}, -- [uid] = { Species, Mutation, Weight, Grown, GrowingSince, Location, Locked, Nickname }
 	Index = {}, -- [Species] = { Discovered, Mutations }
+	Daily = { Streak = 0, LastClaimDay = 0, WheelFreeDay = 0, ExtraSpins = 0, FeaturedDay = 0 },
+	Shop = { Cycle = 0, Bought = {} }, -- achats du réassort en cours : [EggType] = quantité
+	Fishing = { Rod = "Bamboo", Baits = {} },
+	Codes = {}, -- [CODE] = horodatage d'utilisation
 	LastOnline = 0,
 	ProcessedReceipts = {},
 	Settings = {},
-	Stats = { EggsBought = 0, Hatched = 0, Sold = 0 },
+	Stats = { EggsBought = 0, Hatched = 0, Sold = 0, Fished = 0, TidePicked = 0, Spins = 0 },
 }
 
 -- Migrations : Migrations[v] transforme un profil de la version v-1 en version v.
@@ -42,6 +46,9 @@ DataService.Template = {
 local Migrations = {
 	[1] = function(_data)
 		-- version de départ : rien à transformer
+	end,
+	[2] = function(_data)
+		-- Phase 2 : seulement de nouveaux champs (Daily, Shop, Fishing, Codes), ajoutés par Reconcile
 	end,
 }
 

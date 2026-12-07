@@ -38,15 +38,16 @@ function FishService.freeLocation(data): string?
 end
 
 -- Crée un poisson. Dans l'aquarium, il grandit à partir de bornAt (qui peut être dans le passé : éclosion hors ligne).
+-- grown = secondes de croissance déjà acquises (poisson sauvage pêché déjà juvénile).
 -- Renvoie son uid et vrai si l'espèce est nouvelle dans l'Index.
-function FishService.add(player: Player, speciesId: string, location: string, bornAt: number): (string, boolean)
+function FishService.add(player: Player, speciesId: string, location: string, bornAt: number, grown: number?): (string, boolean)
 	local data = DataService.get(player)
 	local uid = HttpService:GenerateGUID(false)
 	local fish = {
 		Species = speciesId,
 		Mutation = nil, -- phase 3
 		Weight = 1, -- phase 3
-		Grown = 0,
+		Grown = grown or 0,
 		GrowingSince = if location == "Aquarium" then bornAt else nil,
 		Location = location,
 		Locked = false,

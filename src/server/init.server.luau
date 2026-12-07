@@ -12,6 +12,7 @@ local FishService = require(Services.FishService)
 local IncomeService = require(Services.IncomeService)
 local MapService = require(Services.MapService)
 require(Services.ShopService)
+require(Services.RewardService)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)

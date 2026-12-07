@@ -41,7 +41,7 @@ Net.handle("PlaceEgg", function(player, slot, eggUid)
 	end
 	data.Eggs[eggUid] = nil
 	local now = os.time()
-	local incubator = { EggType = egg.EggType, StartTime = now, HatchTime = Growth.hatchTime(egg.EggType, now) }
+	local incubator = { EggType = egg.EggType, Species = egg.Species, StartTime = now, HatchTime = Growth.hatchTime(egg.EggType, now) }
 	data.Incubators[key] = incubator
 	AquariumService.publishIncubator(player, key, incubator)
 	DataService.changed(player)
@@ -60,7 +60,7 @@ local function hatch(player: Player, data, key: string, silent: boolean)
 		end
 		return nil
 	end
-	local speciesId = Weighted.pick(Eggs.ById[incubator.EggType].weights, rng)
+	local speciesId = incubator.Species or Weighted.pick(Eggs.ById[incubator.EggType].weights, rng)
 	local _, isNew = FishService.add(player, speciesId, location, incubator.HatchTime)
 	data.Incubators[key] = nil
 	data.Stats.Hatched += 1

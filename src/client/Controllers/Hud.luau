@@ -45,4 +45,25 @@ State.watch(function()
 	pearls.Text = "⚪ " .. thousands(State.data.Pearls)
 end)
 
+-- Colonne d'informations à gauche (réassort, marée, cadeaux de temps de jeu...).
+local infos = UI.make("Frame", {
+	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(210, 0),
+	AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+}, UI.gui)
+UI.make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, infos)
+
+function Hud.addInfo(text: string, order: number?)
+	return UI.make("TextLabel", {
+		Size = UDim2.fromOffset(210, 34), BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.25, TextSize = 17,
+		Text = text, LayoutOrder = order or 0,
+	}, infos)
+end
+
+-- Bouton dans la colonne d'informations (ex. : cadeau prêt).
+function Hud.addInfoButton(text: string, order: number?, onClick)
+	return UI.button({
+		Size = UDim2.fromOffset(210, 40), BackgroundColor3 = UI.Green, TextSize = 18, Text = text, LayoutOrder = order or 0,
+	}, infos, onClick)
+end
+
 return Hud
