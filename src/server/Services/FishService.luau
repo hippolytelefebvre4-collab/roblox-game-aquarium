@@ -6,11 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
 local Mutations = require(Shared.Config.Mutations)
+local Upgrades = require(Shared.Config.Upgrades)
+local Bonuses = require(Shared.Bonuses)
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
 local World = require(Shared.World)
 local AquariumService = require(script.Parent.AquariumService)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 
 local FishService = {}
 
@@ -19,6 +22,18 @@ local rng = Random.new()
 -- Chance de mutation du joueur à l'instant now (boost de chance de la roue, etc.).
 function FishService.luck(data, now: number): number
 	return if data.Boosts.LuckUntil > now then Mutations.LuckBoost else 1
+end
+
+-- Le poisson commence (ou recommence) à grandir à l'instant now : vitesse du filtre et nourrissage en cours.
+function FishService.startGrowing(data, fish, now: number)
+	fish.GrowingSince = now
+	fish.Speed = Bonuses.growthSpeed(data)
+	local fedUntil = (data.Aquarium.FedAt or 0) + Upgrades.Feed.seconds
+	if fedUntil > now then
+		fish.FeedFrom, fish.FeedUntil = now, fedUntil
+	else
+		fish.FeedFrom, fish.FeedUntil = nil, nil
+	end
 end
 
 -- Tire la mutation (une au plus) et le poids d'un poisson né à l'instant at.
@@ -82,11 +97,13 @@ function FishService.add(player: Player, speciesId: string, location: string, bo
 		Mutation = mutation,
 		Weight = weight,
 		Grown = grown or 0,
-		GrowingSince = if location == "Aquarium" then bornAt else nil,
 		Location = location,
 		Locked = false,
 		Nickname = nil,
 	}
+	if location == "Aquarium" then
+		FishService.startGrowing(data, fish, bornAt)
+	end
 	data.Fish[uid] = fish
 	local isNew = data.Index[speciesId] == nil
 	if isNew then
@@ -127,6 +144,7 @@ Net.handle("SellFish", function(player, uid)
 	data.Stats.Sold += 1
 	AquariumService.publishFish(player, uid, nil)
 	DataService.addCoins(player, price)
+	ProgressService.add(player, "Sell")
 	return { ok = true, amount = price }
 end)
 
@@ -147,13 +165,13 @@ Net.handle("MoveFish", function(player, uid, location)
 		if aquarium >= AquariumService.fishSlots(data) then
 			return { ok = false, reason = "Ton aquarium est plein." }
 		end
-		fish.GrowingSince = now
+		FishService.startGrowing(data, fish, now)
 	else
 		if inventory >= AquariumConfig.InventorySlots then
 			return { ok = false, reason = "Ton inventaire est plein." }
 		end
 		fish.Grown = Growth.age(fish, now)
-		fish.GrowingSince = nil
+		fish.GrowingSince, fish.Speed, fish.FeedFrom, fish.FeedUntil = nil, nil, nil, nil
 	end
 	fish.Location = location
 	AquariumService.publishFish(player, uid, fish)

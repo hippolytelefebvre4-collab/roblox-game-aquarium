@@ -3,5 +3,9 @@
 return {
 	StartCoins = 150,
 	OfflineIncomeRate = 0.5, -- part du revenu en ligne gagnée hors ligne
-	OfflineIncomeCapSeconds = 8 * 3600, -- plafond du revenu hors ligne (la croissance, elle, n'a pas de limite)
+	-- Plafond du revenu hors ligne : Config/Upgrades.OfflineHours (8 h, améliorable à 12 h puis 24 h).
+
+	-- Renaissance (section 7.5)
+	RebirthCost = 10000000, -- pièces gagnées au total, ×(renaissances + 1)
+	RebirthIncomeBonus = 0.25, -- +25 % de revenu par renaissance
 }

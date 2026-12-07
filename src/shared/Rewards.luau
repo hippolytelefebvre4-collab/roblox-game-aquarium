@@ -33,6 +33,8 @@ function Rewards.describe(reward): string
 		return reward.amount .. " tour" .. (if reward.amount > 1 then "s" else "") .. " de roue"
 	elseif kind == "Key" then
 		return reward.amount .. " clé" .. (if reward.amount > 1 then "s" else "") .. " du capitaine"
+	elseif kind == "XP" then
+		return reward.amount .. " XP"
 	elseif kind == "LuckBoost" then
 		return "Chance ×2 pendant " .. reward.seconds // 60 .. " min"
 	elseif kind == "GrowthBoost" then

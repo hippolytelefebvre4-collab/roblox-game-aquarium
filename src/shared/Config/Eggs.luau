@@ -2,6 +2,7 @@
 -- son temps d'incubation, et s'il est vendu à la Couveuse : son prix et son stock au réassort (section 5.1).
 --   stock = { chance d'être en stock à un réassort, quantité par joueur }
 --   announce = message à tout le serveur quand il arrive en stock
+--   level    = niveau de joueur requis pour l'acheter
 
 local Eggs = {}
 
@@ -51,13 +52,13 @@ Eggs.List = {
 		weights = weights({ { 60, UNCOMMONS }, { 37, RARES }, { 3, EPICS } }),
 	},
 	{
-		id = "AbyssEgg", name = "Œuf Abyssal", price = 25000, incubateSeconds = 1800, tier = "Epic", announce = true,
+		id = "AbyssEgg", name = "Œuf Abyssal", price = 25000, level = 10, incubateSeconds = 1800, tier = "Epic", announce = true,
 		stock = { chance = 0.05, perPlayer = 1 },
 		color = Color3.fromRGB(40, 30, 90),
 		weights = weights({ { 50, RARES }, { 40, EPICS }, { 9.5, LEGENDARIES }, { 0.5, MYTHICS } }),
 	},
 	{
-		id = "GoldenEgg", name = "Œuf Doré", price = 100000, incubateSeconds = 3600, tier = "Legendary", announce = true,
+		id = "GoldenEgg", name = "Œuf Doré", price = 100000, level = 20, incubateSeconds = 3600, tier = "Legendary", announce = true,
 		stock = { chance = 0.01, perPlayer = 1 },
 		color = Color3.fromRGB(255, 200, 60),
 		weights = weights({ { 70, EPICS }, { 28, LEGENDARIES }, { 2, MYTHICS } }),

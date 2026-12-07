@@ -16,6 +16,7 @@ local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local ClockService = require(script.Parent.ClockService)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 
 local ShopService = {}
 
@@ -109,6 +110,9 @@ Net.handle("BuyEgg", function(player, eggType)
 	if problem then
 		return { ok = false, reason = problem }
 	end
+	if data.Level < (egg.level or 1) then
+		return { ok = false, reason = "Débloqué au niveau " .. egg.level .. "." }
+	end
 	local counts = bought(data)
 	if (counts[egg.id] or 0) >= (state:GetAttribute(egg.id) or 0) then
 		return { ok = false, reason = "Plus en stock pour toi : attends le prochain réassort." }
@@ -119,6 +123,7 @@ Net.handle("BuyEgg", function(player, eggType)
 	counts[egg.id] = (counts[egg.id] or 0) + 1
 	ShopService.giveEgg(player, egg.id, "Shop")
 	data.Stats.EggsBought += 1
+	ProgressService.add(player, "BuyEgg")
 	return { ok = true }
 end)
 

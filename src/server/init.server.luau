@@ -21,6 +21,8 @@ require(Services.CodesService)
 require(Services.WorldService)
 require(Services.IndexService)
 local WreckService = require(Services.WreckService)
+require(Services.UpgradeService)
+require(Services.LevelService)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)

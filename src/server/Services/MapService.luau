@@ -227,8 +227,10 @@ local function buildHatchery(map: Instance)
 	part({ Name = "RestockClock", Size = Vector3.new(6, 6, 0.5), Material = Enum.Material.Neon, Color = COLORS.gold,
 		CFrame = cf * CFrame.new(0, 12, 12), Parent = f })
 	npc("Perla", cf * CFrame.new(0, 0, 10), Color3.fromRGB(255, 150, 200), f)
-	part({ Name = "DecorationCorner", Size = Vector3.new(6, 3, 6), Color = COLORS.leaf, CFrame = cf * CFrame.new(-12, 1.5, 18), Parent = f })
-	part({ Name = "UpgradeCorner", Size = Vector3.new(6, 3, 6), Color = COLORS.turquoise, CFrame = cf * CFrame.new(12, 1.5, 18), Parent = f })
+	local decoCorner = part({ Name = "DecorationCorner", Size = Vector3.new(6, 3, 6), Color = COLORS.leaf, CFrame = cf * CFrame.new(-12, 1.5, 18), Parent = f })
+	prompt(decoCorner, "DecoShopPrompt", "Décorations", "Boutique de décorations")
+	local upgradeCorner = part({ Name = "UpgradeCorner", Size = Vector3.new(6, 3, 6), Color = COLORS.turquoise, CFrame = cf * CFrame.new(12, 1.5, 18), Parent = f })
+	prompt(upgradeCorner, "UpgradePrompt", "Améliorations", "Boutique d'améliorations")
 	part({ Name = "RobuxEggShowcase", Size = Vector3.new(6, 5, 3), Material = Enum.Material.Glass, Transparency = 0.4,
 		Color = COLORS.gold, CFrame = cf * CFrame.new(-12, 2.5, 4), Parent = f })
 	return cf

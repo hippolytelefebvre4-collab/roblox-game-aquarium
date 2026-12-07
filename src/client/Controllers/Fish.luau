@@ -42,6 +42,9 @@ local function read(entry: Folder)
 		GrowingSince = entry:GetAttribute("GrowingSince"),
 		Mutation = entry:GetAttribute("Mutation"),
 		Weight = entry:GetAttribute("Weight") or 1,
+		Speed = entry:GetAttribute("Speed"),
+		FeedFrom = entry:GetAttribute("FeedFrom"),
+		FeedUntil = entry:GetAttribute("FeedUntil"),
 		Nickname = entry:GetAttribute("Nickname"),
 	}
 end

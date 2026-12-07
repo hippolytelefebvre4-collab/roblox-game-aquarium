@@ -26,7 +26,10 @@ DataService.Template = {
 	XP = 0,
 	Rebirths = 0,
 	TotalCoinsEarned = 0,
-	Aquarium = { Level = 1, Upgrades = {}, Decorations = {}, ChestCoins = 0 },
+	Aquarium = { Level = 1, Upgrades = {}, Decorations = {}, ChestCoins = 0, FedAt = 0 },
+	DecorationsOwned = {}, -- [id] = nombre en réserve (non posées)
+	Breeding = {}, -- { ParentA, ParentB, Species, ReadyAt, Bonus } pendant une reproduction
+	Quests = { Day = 0, Daily = {}, Week = 0, Weekly = {}, Story = 1, StoryProgress = 0, Achievements = {} },
 	Incubators = {}, -- ["1"] = { EggType, StartTime, HatchTime }
 	Eggs = {}, -- [uid] = { EggType, Source }
 	Fish = {}, -- [uid] = { Species, Mutation, Weight, Grown, GrowingSince, Location, Locked, Nickname }
@@ -41,7 +44,7 @@ DataService.Template = {
 	LastOnline = 0,
 	ProcessedReceipts = {},
 	Settings = {},
-	Stats = { EggsBought = 0, Hatched = 0, Sold = 0, Fished = 0, TidePicked = 0, Spins = 0 },
+	Stats = { EggsBought = 0, Hatched = 0, Sold = 0, Fished = 0, TidePicked = 0, Spins = 0, Legendary = 0, Bred = 0 },
 }
 
 -- Migrations : Migrations[v] transforme un profil de la version v-1 en version v.
@@ -52,6 +55,9 @@ local Migrations = {
 	end,
 	[2] = function(_data)
 		-- Phase 2 : seulement de nouveaux champs (Daily, Shop, Fishing, Codes), ajoutés par Reconcile
+	end,
+	[4] = function(_data)
+		-- Phase 4 : nouveaux champs (décorations, reproduction, quêtes), ajoutés par Reconcile
 	end,
 	[3] = function(data)
 		-- Phase 3 : poids des poissons (les anciens sont de poids moyen)

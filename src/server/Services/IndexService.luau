@@ -8,6 +8,7 @@ local IndexConfig = require(Shared.Config.Index)
 local IndexProgress = require(Shared.IndexProgress)
 local Net = require(Shared.Net)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 local RewardService = require(script.Parent.RewardService)
 
 Net.handle("ClaimIndex", function(player, group, milestone)
@@ -26,6 +27,7 @@ Net.handle("ClaimIndex", function(player, group, milestone)
 		return { ok = false, reason = "Palier pas encore atteint." }
 	end
 	data.IndexClaims[key] = true
+	ProgressService.add(player, "IndexClaim")
 	local rewards = if group == "All" then IndexConfig.All[milestone] else IndexConfig.Habitat[milestone]
 	return { ok = true, text = RewardService.grantAll(player, rewards, "Index") }
 end)

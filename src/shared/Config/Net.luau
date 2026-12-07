@@ -24,7 +24,17 @@ return {
 		Dive = 2,
 		Surface = 1,
 		BuyOxygen = 0.5,
+		-- Phase 4
+		BuyUpgrade = 0.3,
+		FeedAll = 1,
+		BuyDecoration = 0.3,
+		PlaceDecoration = 0.3,
+		RemoveDecoration = 0.3,
+		StartBreeding = 1,
+		CollectBreeding = 1,
+		Rebirth = 3,
+		ClaimQuest = 0.5,
 	},
 	-- Serveur -> client (RemoteEvent)
-	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState" },
+	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState", "LevelUp" },
 }

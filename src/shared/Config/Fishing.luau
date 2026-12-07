@@ -21,11 +21,11 @@ Fishing.Difficulty = {
 
 -- Cannes (Papy Ancre). luck multiplie les chances des résultats rares ; ease élargit la zone du mini-jeu.
 Fishing.Rods = {
-	{ id = "Bamboo", name = "Canne en Bambou", price = 0, luck = 1, ease = 0, color = Color3.fromRGB(200, 170, 100) },
-	{ id = "Fiber", name = "Canne en Fibre", price = 5000, luck = 1.3, ease = 0.04, color = Color3.fromRGB(80, 160, 220) },
-	{ id = "Coral", name = "Canne de Corail", price = 50000, luck = 1.7, ease = 0.08, color = Color3.fromRGB(255, 120, 100) },
-	{ id = "Golden", name = "Canne Dorée", price = 400000, luck = 2.3, ease = 0.12, color = Color3.fromRGB(255, 200, 60) },
-	{ id = "Legendary", name = "Canne Légendaire", price = 3000000, luck = 3, ease = 0.16, color = Color3.fromRGB(170, 90, 255) },
+	{ id = "Bamboo", level = 1, name = "Canne en Bambou", price = 0, luck = 1, ease = 0, color = Color3.fromRGB(200, 170, 100) },
+	{ id = "Fiber", level = 3, name = "Canne en Fibre", price = 5000, luck = 1.3, ease = 0.04, color = Color3.fromRGB(80, 160, 220) },
+	{ id = "Coral", level = 8, name = "Canne de Corail", price = 50000, luck = 1.7, ease = 0.08, color = Color3.fromRGB(255, 120, 100) },
+	{ id = "Golden", level = 15, name = "Canne Dorée", price = 400000, luck = 2.3, ease = 0.12, color = Color3.fromRGB(255, 200, 60) },
+	{ id = "Legendary", level = 25, name = "Canne Légendaire", price = 3000000, luck = 3, ease = 0.16, color = Color3.fromRGB(170, 90, 255) },
 }
 Fishing.RodsById = {}
 for order, rod in Fishing.Rods do

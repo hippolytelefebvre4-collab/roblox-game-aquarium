@@ -15,6 +15,7 @@ local Weighted = require(Shared.Weighted)
 local World = require(Shared.World)
 local ClockService = require(script.Parent.ClockService)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 local RewardService = require(script.Parent.RewardService)
 
 local TidePoolService = {}
@@ -85,6 +86,7 @@ local function onTriggered(pool, player: Player)
 	local eggType = pool.eggType
 	setEgg(pool, nil)
 	DataService.get(player).Stats.TidePicked += 1
+	ProgressService.add(player, "TidePick")
 	Net.notify(player, "Tu as trouvé : " .. RewardService.grant(player, { kind = "Egg", id = eggType }, "TidePool") .. " !", "reward")
 end
 

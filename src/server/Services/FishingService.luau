@@ -19,6 +19,7 @@ local Util = require(Shared.Util)
 local Weighted = require(Shared.Weighted)
 local World = require(Shared.World)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 local RewardService = require(script.Parent.RewardService)
 
 local FishingService = {}
@@ -156,6 +157,7 @@ Net.handle("Reel", function(player, token, success)
 	local data = DataService.get(player)
 	data.Stats.Fished += 1
 	local text = RewardService.grantAll(player, session.loot, "Fishing")
+	ProgressService.add(player, "Fish")
 	return { ok = true, caught = true, text = text, tier = session.tier }
 end)
 
@@ -169,6 +171,9 @@ Net.handle("BuyRod", function(player, rodId)
 	end
 	if not Util.near(player, Layout.zone("Pier").Position, 120) then
 		return { ok = false, reason = "Va voir Papy Ancre au Ponton." }
+	end
+	if data.Level < rod.level then
+		return { ok = false, reason = "Débloquée au niveau " .. rod.level .. "." }
 	end
 	if rod.order <= rodOf(data).order then
 		return { ok = false, reason = "Tu as déjà une canne aussi bonne." }

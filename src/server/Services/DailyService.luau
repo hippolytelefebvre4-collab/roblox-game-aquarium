@@ -9,6 +9,7 @@ local Daily = require(Shared.Config.Daily)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 local RewardService = require(script.Parent.RewardService)
 
 local DailyService = {}
@@ -39,6 +40,7 @@ Net.handle("ClaimDaily", function(player)
 	end
 	local text = RewardService.grantAll(player, rewards, "Daily")
 	DataService.saveNow(player)
+	ProgressService.add(player, "DailyClaim")
 	return { ok = true, text = text, streak = streak }
 end)
 

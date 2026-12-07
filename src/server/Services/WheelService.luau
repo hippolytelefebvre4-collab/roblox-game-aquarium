@@ -10,6 +10,7 @@ local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Weighted = require(Shared.Weighted)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 local RewardService = require(script.Parent.RewardService)
 
 local rng = Random.new()
@@ -36,6 +37,7 @@ Net.handle("SpinWheel", function(player)
 		return { ok = false, reason = "Plus de tour aujourd'hui : reviens demain !" }
 	end
 	data.Stats.Spins += 1
+	ProgressService.add(player, "Spin")
 	local index = tonumber(Weighted.pick(weights, rng))
 	local text = RewardService.grant(player, Wheel.Segments[index].reward, "Wheel")
 	return { ok = true, index = index, text = text }

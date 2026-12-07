@@ -265,6 +265,9 @@ State.watch(function()
 		if rod.order <= current.order then
 			button.Text = if rod == current then "Équipée" else "Dépassée"
 			button.BackgroundColor3 = UI.Grey
+		elseif State.data.Level < rod.level then
+			button.Text = "🔒 Niveau " .. rod.level
+			button.BackgroundColor3 = UI.Grey
 		else
 			button.Text = Hud.thousands(rod.price) .. " 🪙"
 			button.BackgroundColor3 = if State.data.Coins >= rod.price then UI.Green else UI.Grey

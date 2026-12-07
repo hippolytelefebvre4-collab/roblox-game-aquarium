@@ -1,10 +1,11 @@
 -- Croissance et revenu des poissons, calculés à partir d'horodatages (os.time()). Aucune boucle par poisson.
 -- Partagé : le serveur décide, le client affiche avec exactement les mêmes formules.
 --
--- Un poisson stocke { Species, Grown, GrowingSince } :
+-- Un poisson stocke { Species, Grown, GrowingSince, Speed?, FeedFrom?, FeedUntil? } :
 --   Grown        = secondes de croissance déjà acquises
 --   GrowingSince = horodatage depuis lequel il grandit (dans l'aquarium), nil s'il est rangé (inventaire)
--- Ce format permet de mettre la croissance en pause (section 6.1) et d'ajouter plus tard des boosts.
+--   Speed        = vitesse depuis GrowingSince (filtre) ; FeedFrom/FeedUntil = fenêtre de nourrissage (×2)
+-- Quand la vitesse change, le serveur « fige » l'âge acquis (Growth.settle) puis repart de maintenant.
 
 local RunService = game:GetService("RunService")
 
@@ -13,6 +14,7 @@ local Dev = require(Config.Dev)
 local Eggs = require(Config.Eggs)
 local FishConfig = require(Config.Fish)
 local Mutations = require(Config.Mutations)
+local Upgrades = require(Config.Upgrades)
 
 local Growth = {}
 
@@ -22,10 +24,25 @@ Growth.TimeScale = if RunService:IsStudio() then Dev.TimeScale else 1
 -- Secondes de croissance acquises à l'instant now.
 function Growth.age(fish, now: number): number
 	local age = fish.Grown
-	if fish.GrowingSince then
-		age += math.max(0, now - fish.GrowingSince) * Growth.TimeScale
+	local since = fish.GrowingSince
+	if since and now > since then
+		local seconds = now - since
+		-- nourrissage : le temps passé dans la fenêtre compte double
+		if fish.FeedUntil then
+			local overlap = math.min(now, fish.FeedUntil) - math.max(since, fish.FeedFrom)
+			if overlap > 0 then
+				seconds += overlap * (Upgrades.Feed.multiplier - 1)
+			end
+		end
+		age += seconds * Growth.TimeScale * (fish.Speed or 1)
 	end
 	return age
+end
+
+-- Fige l'âge acquis : à appeler avant de changer Speed ou la fenêtre de nourrissage.
+function Growth.settle(fish, now: number)
+	fish.Grown = Growth.age(fish, now)
+	fish.GrowingSince = now
 end
 
 function Growth.progress(fish, now: number): number
@@ -48,10 +65,12 @@ function Growth.isAdult(fish, now: number): boolean
 	return Growth.progress(fish, now) >= 1
 end
 
--- Secondes réelles avant l'âge adulte (si le poisson grandit).
+-- Secondes réelles avant l'âge adulte (si le poisson grandit), à la vitesse actuelle.
 function Growth.remaining(fish, now: number): number
 	local species = FishConfig.ById[fish.Species]
-	return math.max(0, species.growSeconds - Growth.age(fish, now)) / Growth.TimeScale
+	local fed = fish.FeedUntil and now < fish.FeedUntil
+	local speed = Growth.TimeScale * (fish.Speed or 1) * (if fed then Upgrades.Feed.multiplier else 1)
+	return math.max(0, species.growSeconds - Growth.age(fish, now)) / speed
 end
 
 -- Multiplicateur de la mutation (revenu et valeur).
@@ -94,13 +113,13 @@ function Growth.incomeBetween(fish, t0: number, t1: number): number
 			total += overlap * stage.income
 		end
 	end
-	-- l'intervalle est mesuré en âge : on le ramène en secondes réelles
-	return total * species.income * Growth.multiplier(fish) / Growth.TimeScale
+	-- l'intervalle est mesuré en âge : on le ramène en secondes réelles (vitesse moyenne sur l'intervalle)
+	return total * species.income * Growth.multiplier(fish) * (t1 - t0) / (a1 - a0)
 end
 
--- Horodatage d'éclosion d'un œuf mis à couver à startTime.
-function Growth.hatchTime(eggType: string, startTime: number): number
-	return startTime + math.ceil(Eggs.ById[eggType].incubateSeconds / Growth.TimeScale)
+-- Horodatage d'éclosion d'un œuf mis à couver à startTime (speed = couveuse chauffante).
+function Growth.hatchTime(eggType: string, startTime: number, speed: number?): number
+	return startTime + math.ceil(Eggs.ById[eggType].incubateSeconds / (Growth.TimeScale * (speed or 1)))
 end
 
 return Growth

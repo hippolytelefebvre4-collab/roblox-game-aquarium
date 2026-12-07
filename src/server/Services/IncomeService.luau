@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
 local Economy = require(Shared.Config.Economy)
+local Upgrades = require(Shared.Config.Upgrades)
+local Bonuses = require(Shared.Bonuses)
 local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
@@ -14,18 +16,19 @@ local Util = require(Shared.Util)
 local AquariumService = require(script.Parent.AquariumService)
 local ClockService = require(script.Parent.ClockService)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 
 local IncomeService = {}
 
 local lastTick = {} -- [Player] = os.time() du dernier passage de la boucle
 
--- Pièces produites par tous les poissons de l'aquarium entre t0 et t1.
+-- Pièces produites par tous les poissons de l'aquarium entre t0 et t1 (lampe, beauté, renaissances compris).
 function IncomeService.produced(data, t0: number, t1: number): number
 	local total = 0
 	for _, fish in data.Fish do
 		total += Growth.incomeBetween(fish, t0, t1)
 	end
-	return total
+	return total * Bonuses.incomeMultiplier(data)
 end
 
 ClockService.onTick(function(player, data, now)
@@ -35,6 +38,14 @@ ClockService.onTick(function(player, data, now)
 		data.Aquarium.ChestCoins += IncomeService.produced(data, from, now)
 		AquariumService.publishChest(player, data.Aquarium.ChestCoins)
 	end
+	-- collecteur automatique : vide le coffre dans la bourse toutes les 30 s
+	if Bonuses.level(data, "AutoCollect") > 0 and now % Upgrades.AutoCollectEvery == 0 and data.Aquarium.ChestCoins >= 1 then
+		local amount = math.floor(data.Aquarium.ChestCoins)
+		data.Aquarium.ChestCoins -= amount
+		DataService.addCoins(player, amount)
+		AquariumService.publishChest(player, data.Aquarium.ChestCoins)
+		ProgressService.add(player, "Collect", amount)
+	end
 end)
 
 -- À l'arrivée : revenu hors ligne dans le coffre. Renvoie les pièces gagnées pendant l'absence.
@@ -42,7 +53,7 @@ function IncomeService.catchUp(player: Player, data): number
 	local now = os.time()
 	local earned = 0
 	if data.LastOnline > 0 and now > data.LastOnline then
-		local until_ = math.min(now, data.LastOnline + Economy.OfflineIncomeCapSeconds)
+		local until_ = math.min(now, data.LastOnline + Bonuses.offlineCap(data))
 		earned = IncomeService.produced(data, data.LastOnline, until_) * Economy.OfflineIncomeRate
 		data.Aquarium.ChestCoins += earned
 	end
@@ -68,6 +79,7 @@ local function collect(player: Player)
 	DataService.addCoins(player, amount)
 	AquariumService.publishChest(player, data.Aquarium.ChestCoins)
 	Net.fire("Collected", player, amount)
+	ProgressService.add(player, "Collect", amount)
 	return { ok = true, amount = amount }
 end
 

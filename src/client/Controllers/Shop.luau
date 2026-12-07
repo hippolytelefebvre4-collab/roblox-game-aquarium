@@ -112,7 +112,10 @@ local function refresh()
 		local left = (shop:GetAttribute(id) or 0) - (if sameCycle then State.data.Shop.Bought[id] or 0 else 0)
 		r.stock.Text = if left > 0 then "En stock : ×" .. left else "Rupture"
 		r.stock.TextColor3 = if left > 0 then Color3.fromRGB(160, 255, 170) else Color3.fromRGB(255, 160, 140)
-		r.button.BackgroundColor3 = if left > 0 and coins >= Eggs.ById[id].price then UI.Green else UI.Grey
+		local egg = Eggs.ById[id]
+		local locked = State.data.Level < (egg.level or 1)
+		r.button.Text = if locked then "🔒 Niveau " .. egg.level else Hud.thousands(egg.price) .. " 🪙"
+		r.button.BackgroundColor3 = if not locked and left > 0 and coins >= egg.price then UI.Green else UI.Grey
 	end
 
 	local species, price = featuredPrice()

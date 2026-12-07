@@ -16,6 +16,7 @@ local Util = require(Shared.Util)
 local Weighted = require(Shared.Weighted)
 local ClockService = require(script.Parent.ClockService)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 local RewardService = require(script.Parent.RewardService)
 
 local WreckService = {}
@@ -62,6 +63,7 @@ Net.handle("Dive", function(player)
 	local wreck = Layout.zone("Wreck").Position
 	teleport(player, CFrame.new(wreck.X + 10, MapConfig.SeaLevel - 8, wreck.Z))
 	Net.fire("DiveState", player, endsAt)
+	ProgressService.add(player, "Dive")
 	return { ok = true }
 end)
 
@@ -122,6 +124,7 @@ local function openChest(player: Player, index: number, part: BasePart)
 	else
 		table.insert(rewards, { kind = "Egg", id = Weighted.pick(Wreck.ChestEggs, rng) })
 	end
+	ProgressService.add(player, "DiveChest")
 	Net.notify(player, "🧰 Coffre : " .. RewardService.grantAll(player, rewards, "Wreck") .. " !", "reward")
 end
 

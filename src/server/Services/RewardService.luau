@@ -10,6 +10,7 @@ local Growth = require(Shared.Growth)
 local Rewards = require(Shared.Rewards)
 local AquariumService = require(script.Parent.AquariumService)
 local DataService = require(script.Parent.DataService)
+local LevelService = require(script.Parent.LevelService)
 local FishService = require(script.Parent.FishService)
 local ShopService = require(script.Parent.ShopService)
 
@@ -40,6 +41,8 @@ function RewardService.grant(player: Player, reward, source: string): string
 		FishService.add(player, reward.species, location, os.time(), grown)
 	elseif kind == "Spins" then
 		data.Daily.ExtraSpins += reward.amount
+	elseif kind == "XP" then
+		LevelService.addXP(player, reward.amount)
 	elseif kind == "Key" then
 		data.Wreck.Keys += reward.amount
 	elseif kind == "LuckBoost" then

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
+local Bonuses = require(Shared.Bonuses)
 local Eggs = require(Shared.Config.Eggs)
 local FishConfig = require(Shared.Config.Fish)
 local Mutations = require(Shared.Config.Mutations)
@@ -113,7 +114,7 @@ local function fishRows(data)
 			UI.feedback(Net.request("LockFish", e.uid, not fish.Locked))
 		end)
 	end
-	header.Text = string.format("Aquarium %d/%d · Sac %d/%d", inAquarium, AquariumConfig.StartFishSlots,
+	header.Text = string.format("Aquarium %d/%d · Sac %d/%d", inAquarium, Bonuses.fishSlots(data),
 		#entries - inAquarium, AquariumConfig.InventorySlots)
 	return #entries
 end

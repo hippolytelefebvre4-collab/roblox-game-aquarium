@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
+local Bonuses = require(Shared.Bonuses)
 local MapConfig = require(Shared.Config.Map)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
@@ -189,12 +190,12 @@ function AquariumService.build()
 end
 
 -- Nombre de couveuses et de places de poissons (les améliorations s'ajouteront en phase 4).
-function AquariumService.incubatorCount(_data): number
-	return AquariumConfig.StartIncubators
+function AquariumService.incubatorCount(data): number
+	return Bonuses.incubators(data)
 end
 
-function AquariumService.fishSlots(_data): number
-	return AquariumConfig.StartFishSlots
+function AquariumService.fishSlots(data): number
+	return Bonuses.fishSlots(data)
 end
 
 function AquariumService.refreshSign(player: Player)
@@ -258,6 +259,9 @@ function AquariumService.publishFish(player: Player, uid: string, fish)
 	entry:SetAttribute("GrowingSince", fish.GrowingSince)
 	entry:SetAttribute("Mutation", fish.Mutation)
 	entry:SetAttribute("Weight", fish.Weight)
+	entry:SetAttribute("Speed", fish.Speed)
+	entry:SetAttribute("FeedFrom", fish.FeedFrom)
+	entry:SetAttribute("FeedUntil", fish.FeedUntil)
 	entry:SetAttribute("Nickname", fish.Nickname)
 	entry.Parent = plot.state.Fish
 end

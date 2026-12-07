@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
 local Eggs = require(Shared.Config.Eggs)
+local FishConfig = require(Shared.Config.Fish)
+local Bonuses = require(Shared.Bonuses)
 local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
@@ -13,6 +15,7 @@ local Weighted = require(Shared.Weighted)
 local AquariumService = require(script.Parent.AquariumService)
 local ClockService = require(script.Parent.ClockService)
 local DataService = require(script.Parent.DataService)
+local ProgressService = require(script.Parent.ProgressService)
 local FishService = require(script.Parent.FishService)
 
 local EggService = {}
@@ -41,10 +44,11 @@ Net.handle("PlaceEgg", function(player, slot, eggUid)
 	end
 	data.Eggs[eggUid] = nil
 	local now = os.time()
-	local incubator = { EggType = egg.EggType, Species = egg.Species, StartTime = now, HatchTime = Growth.hatchTime(egg.EggType, now) }
+	local incubator = { EggType = egg.EggType, Species = egg.Species, StartTime = now, HatchTime = Growth.hatchTime(egg.EggType, now, Bonuses.incubateSpeed(data)) }
 	data.Incubators[key] = incubator
 	AquariumService.publishIncubator(player, key, incubator)
 	DataService.changed(player)
+	ProgressService.add(player, "PlaceEgg")
 	return { ok = true }
 end)
 
@@ -66,6 +70,11 @@ local function hatch(player: Player, data, key: string, silent: boolean)
 	data.Stats.Hatched += 1
 	AquariumService.publishIncubator(player, key, nil)
 	DataService.changed(player)
+	local rarity = FishConfig.ById[speciesId].rarity
+	if table.find({ "Legendary", "Mythic", "Secret" }, rarity) then
+		data.Stats.Legendary += 1
+	end
+	ProgressService.add(player, "Hatch", 1, rarity)
 	if not silent then
 		Net.fire("Hatched", player, {
 			Species = speciesId, Slot = tonumber(key), IsNew = isNew, Location = location, Mutation = data.Fish[uid].Mutation,
