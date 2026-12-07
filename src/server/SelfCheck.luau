@@ -6,7 +6,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Eggs = require(Shared.Config.Eggs)
 local FishConfig = require(Shared.Config.Fish)
+local Codes = require(Shared.Config.Codes)
+local Daily = require(Shared.Config.Daily)
+local Fishing = require(Shared.Config.Fishing)
 local Rarities = require(Shared.Config.Rarities)
+local TidePools = require(Shared.Config.TidePools)
+local Wheel = require(Shared.Config.Wheel)
 local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
 local Weighted = require(Shared.Weighted)
@@ -26,9 +31,51 @@ return function()
 	-- Œufs : chaque espèce citée existe
 	for _, egg in Eggs.List do
 		assert(egg.incubateSeconds > 0, egg.id .. " : incubation > 0")
+		assert(egg.id == "FeaturedEgg" or next(egg.weights), egg.id .. " : table de probabilités vide")
 		for speciesId in egg.weights do
 			assert(FishConfig.ById[speciesId], egg.id .. " : espèce inconnue " .. speciesId)
 		end
+	end
+
+	-- Récompenses : chaque œuf / espèce cité dans les configurations existe
+	local function checkReward(reward, where: string)
+		if reward.kind == "Egg" then
+			assert(Eggs.ById[reward.id], where .. " : œuf inconnu " .. tostring(reward.id))
+		elseif reward.kind == "Fish" then
+			assert(FishConfig.ById[reward.species], where .. " : espèce inconnue")
+		else
+			assert(type(reward.amount) == "number" and reward.amount > 0, where .. " : montant")
+		end
+	end
+	for i, segment in Wheel.Segments do
+		checkReward(segment.reward, "Roue " .. i)
+	end
+	for i, day in Daily.Calendar do
+		for _, reward in day do
+			checkReward(reward, "Calendrier " .. i)
+		end
+	end
+	for _, gift in Daily.PlayTime do
+		for _, reward in gift.rewards do
+			checkReward(reward, "Temps de jeu")
+		end
+	end
+	for code, entry in Codes do
+		assert(code == code:upper(), "code en majuscules : " .. code)
+		for _, reward in entry.rewards do
+			checkReward(reward, "Code " .. code)
+		end
+	end
+	for _, table_ in { Fishing.Eggs, Fishing.Chest.eggs, TidePools.Eggs, TidePools.LowTideEggs } do
+		for id in table_ do
+			assert(Eggs.ById[id], "œuf inconnu : " .. id)
+		end
+	end
+	for id in Fishing.WildFish do
+		assert(FishConfig.ById[id], "poisson sauvage inconnu : " .. id)
+	end
+	for id in Fishing.Eggs do
+		assert(Fishing.EggTier[id], "difficulté manquante pour " .. id)
 	end
 
 	-- Croissance (calculée en temps réel : on neutralise l'accélérateur de Studio le temps du test)
