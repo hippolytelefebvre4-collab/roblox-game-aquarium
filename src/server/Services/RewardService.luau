@@ -41,6 +41,8 @@ function RewardService.grant(player: Player, reward, source: string): string
 		FishService.add(player, reward.species, location, os.time(), grown)
 	elseif kind == "Spins" then
 		data.Daily.ExtraSpins += reward.amount
+	elseif kind == "Decoration" then
+		data.DecorationsOwned[reward.id] = (data.DecorationsOwned[reward.id] or 0) + 1
 	elseif kind == "XP" then
 		LevelService.addXP(player, reward.amount)
 	elseif kind == "Key" then

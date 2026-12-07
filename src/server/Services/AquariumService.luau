@@ -174,6 +174,10 @@ local function setFree(plot)
 	plot.state:SetAttribute("Incubators", 0)
 	plot.state.Fish:ClearAllChildren()
 	plot.state.Incubators:ClearAllChildren()
+	local decorations = plot.model:FindFirstChild("Decorations")
+	if decorations then
+		decorations:ClearAllChildren()
+	end
 end
 
 function AquariumService.build()
@@ -202,7 +206,7 @@ function AquariumService.refreshSign(player: Player)
 	local plot = byPlayer[player]
 	local data = DataService.get(player)
 	if plot and data then
-		plot.sign.Text = string.format("Aquarium de %s · Niv. %d", player.DisplayName, data.Level)
+		plot.sign.Text = string.format("Aquarium de %s · Niv. %d · Beauté %d", player.DisplayName, data.Level, Bonuses.beauty(data))
 		plot.state:SetAttribute("Incubators", AquariumService.incubatorCount(data))
 	end
 end

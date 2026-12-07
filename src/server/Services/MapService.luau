@@ -198,6 +198,7 @@ local function buildSpawn(map: Instance)
 	local board = part({ Name = "QuestBoard", Size = Vector3.new(12, 8, 1), Color = Color3.fromRGB(190, 150, 100),
 		CFrame = cf * CFrame.new(-28, 5, 0) * CFrame.Angles(0, math.rad(90), 0), Parent = f })
 	label(board, "Tableau des Quêtes", 6, 80)
+	prompt(board, "QuestPrompt", "Voir les quêtes", "Capitaine Marlin")
 	npc("Capitaine Marlin", cf * CFrame.new(-24, 0, 6), Color3.fromRGB(40, 60, 110), f)
 	local calendar = part({ Name = "TideCalendar", Size = Vector3.new(12, 8, 1), Color = COLORS.turquoise,
 		CFrame = cf * CFrame.new(28, 5, 0) * CFrame.Angles(0, math.rad(-90), 0), Parent = f })
@@ -351,8 +352,12 @@ local function buildPublicAquarium(map: Instance)
 	local wall = part({ Name = "IndexWall", Size = Vector3.new(30, 14, 1), Color = COLORS.turquoise, CFrame = cf * CFrame.new(0, 8, 20), Parent = f })
 	label(wall, "L'Index", 9, 80)
 	prompt(wall, "IndexPrompt", "Voir l'Index", "Professeur Nacre", 16)
-	cylinder("BreedingPool", cf * CFrame.new(-16, 1.5, 0), 1, 14, COLORS.turquoise, f, { Material = Enum.Material.Glass, Transparency = 0.3 })
-	part({ Name = "RebirthDesk", Size = Vector3.new(8, 3.5, 3), Color = COLORS.pearl, CFrame = cf * CFrame.new(16, 1.75, 0), Parent = f })
+	local pool = cylinder("BreedingPool", cf * CFrame.new(-16, 1.5, 0), 1, 14, COLORS.turquoise, f, { Material = Enum.Material.Glass, Transparency = 0.3 })
+	label(pool, "Bassin de Reproduction", 5, 60)
+	prompt(pool, "BreedingPrompt", "Reproduire", "Bassin de Reproduction", 14)
+	local desk = part({ Name = "RebirthDesk", Size = Vector3.new(8, 3.5, 3), Color = COLORS.pearl, CFrame = cf * CFrame.new(16, 1.75, 0), Parent = f })
+	label(desk, "Renaissance", 5, 60)
+	prompt(desk, "RebirthPrompt", "Renaissance", "Bureau de Renaissance")
 	npc("Professeur Nacre", cf * CFrame.new(0, 0, 4), Color3.new(1, 1, 1), f)
 end
 

@@ -8,6 +8,10 @@ local Eggs = require(Shared.Config.Eggs)
 local FishConfig = require(Shared.Config.Fish)
 local Codes = require(Shared.Config.Codes)
 local Daily = require(Shared.Config.Daily)
+local Decorations = require(Shared.Config.Decorations)
+local Breeding = require(Shared.Config.Breeding)
+local MapConfig = require(Shared.Config.Map)
+local Quests = require(Shared.Config.Quests)
 local Fishing = require(Shared.Config.Fishing)
 local Rarities = require(Shared.Config.Rarities)
 local TidePools = require(Shared.Config.TidePools)
@@ -34,7 +38,7 @@ return function()
 	-- Œufs : chaque espèce citée existe
 	for _, egg in Eggs.List do
 		assert(egg.incubateSeconds > 0, egg.id .. " : incubation > 0")
-		assert(egg.id == "FeaturedEgg" or next(egg.weights), egg.id .. " : table de probabilités vide")
+		assert(egg.id == "FeaturedEgg" or egg.id == "BreedEgg" or next(egg.weights), egg.id .. " : table de probabilités vide")
 		for speciesId in egg.weights do
 			assert(FishConfig.ById[speciesId], egg.id .. " : espèce inconnue " .. speciesId)
 		end
@@ -46,6 +50,8 @@ return function()
 			assert(Eggs.ById[reward.id], where .. " : œuf inconnu " .. tostring(reward.id))
 		elseif reward.kind == "Fish" then
 			assert(FishConfig.ById[reward.species], where .. " : espèce inconnue")
+		elseif reward.kind == "Decoration" then
+			assert(Decorations.ById[reward.id], where .. " : décoration inconnue")
 		elseif reward.kind == "LuckBoost" or reward.kind == "GrowthBoost" then
 			assert(reward.seconds > 0, where .. " : durée")
 		else
@@ -59,6 +65,32 @@ return function()
 		for _, reward in day do
 			checkReward(reward, "Calendrier " .. i)
 		end
+	end
+	for streak, rewards in Daily.Streaks do
+		for _, reward in rewards do
+			checkReward(reward, "Série " .. streak)
+		end
+	end
+	-- Quêtes : récompenses, zones des étapes « Va à… », tirages possibles
+	for _, list in { Quests.Daily, Quests.Weekly, Quests.Story, Quests.Achievements } do
+		for i, quest in list do
+			assert(quest.goal > 0, "quête " .. (quest.id or i) .. " : objectif")
+			for _, reward in quest.rewards do
+				checkReward(reward, "Quête " .. (quest.id or i))
+			end
+		end
+	end
+	for i, step in Quests.Story do
+		for _, zone in { step.target, if step.stat == "Visit" then step.extra else nil } do
+			assert(zone == "Home" or MapConfig.Zones[zone], "Histoire " .. i .. " : zone inconnue " .. tostring(zone))
+		end
+	end
+	assert(#Quests.Daily >= Quests.DailyCount and #Quests.Weekly >= Quests.WeeklyCount, "assez de quêtes à tirer")
+	for _, cross in Breeding.Secrets do
+		assert(FishConfig.ById[cross.a] and FishConfig.ById[cross.b] and FishConfig.ById[cross.result], "croisement secret inconnu")
+	end
+	for _, rarity in Rarities.List do
+		assert(Breeding.Seconds[rarity.id], "délai de reproduction manquant : " .. rarity.id)
 	end
 	for _, gift in Daily.PlayTime do
 		for _, reward in gift.rewards do

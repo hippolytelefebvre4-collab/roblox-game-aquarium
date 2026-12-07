@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
 local Eggs = require(Shared.Config.Eggs)
 local FishConfig = require(Shared.Config.Fish)
+local Quests = require(Shared.Config.Quests)
 local Bonuses = require(Shared.Bonuses)
 local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
@@ -44,7 +45,8 @@ Net.handle("PlaceEgg", function(player, slot, eggUid)
 	end
 	data.Eggs[eggUid] = nil
 	local now = os.time()
-	local incubator = { EggType = egg.EggType, Species = egg.Species, StartTime = now, HatchTime = Growth.hatchTime(egg.EggType, now, Bonuses.incubateSpeed(data)) }
+	local hatchTime = if egg.Source == "Starter" then now + Quests.StarterHatchSeconds else Growth.hatchTime(egg.EggType, now, Bonuses.incubateSpeed(data))
+	local incubator = { EggType = egg.EggType, Species = egg.Species, Bonus = egg.Bonus, StartTime = now, HatchTime = hatchTime }
 	data.Incubators[key] = incubator
 	AquariumService.publishIncubator(player, key, incubator)
 	DataService.changed(player)
@@ -65,7 +67,14 @@ local function hatch(player: Player, data, key: string, silent: boolean)
 		return nil
 	end
 	local speciesId = incubator.Species or Weighted.pick(Eggs.ById[incubator.EggType].weights, rng)
-	local uid, isNew = FishService.add(player, speciesId, location, incubator.HatchTime)
+	-- Œuf de reproduction : chance d'hériter de la mutation des parents (sinon tirage normal).
+	local traits = nil
+	local bonus = incubator.Bonus
+	if bonus and rng:NextNumber() < bonus.Chance then
+		local _, weight = FishService.rollTraits(incubator.HatchTime, 1)
+		traits = { Mutation = bonus.Mutation, Weight = weight }
+	end
+	local uid, isNew = FishService.add(player, speciesId, location, incubator.HatchTime, nil, traits)
 	data.Incubators[key] = nil
 	data.Stats.Hatched += 1
 	AquariumService.publishIncubator(player, key, nil)

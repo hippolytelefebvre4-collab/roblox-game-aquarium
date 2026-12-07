@@ -48,4 +48,10 @@ function Layout.chest(i: number): CFrame
 	return Layout.plot(i) * CFrame.new(18, 0, -14)
 end
 
+-- Emplacement de décoration n° slot (1 à 12) : 6 de chaque côté de la parcelle.
+function Layout.decoration(plotIndex: number, slot: number): CFrame
+	local side = if slot <= 6 then -1 else 1
+	return Layout.plot(plotIndex) * CFrame.new(side * 24, 0, -20 + ((slot - 1) % 6) * 8)
+end
+
 return Layout

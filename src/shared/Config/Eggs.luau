@@ -96,6 +96,12 @@ Eggs.List = {
 		color = Color3.fromRGB(255, 240, 150),
 		weights = {}, -- remplacé par l'espèce de l'œuf
 	},
+	-- Œuf du Bassin de Reproduction : espèce et bonus de mutation stockés dans l'œuf.
+	{
+		id = "BreedEgg", name = "Œuf du Bassin", incubateSeconds = 300, tier = "Rare",
+		color = Color3.fromRGB(150, 230, 200),
+		weights = {}, -- remplacé par l'espèce de l'œuf
+	},
 }
 
 -- Espèce vedette : tirée chaque jour parmi ces raretés, une fois par joueur et par jour, prix selon la rareté.

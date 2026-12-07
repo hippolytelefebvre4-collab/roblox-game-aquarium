@@ -2,11 +2,13 @@
 --   { kind = "Coins", amount = 500 }        { kind = "Pearls", amount = 5 }     { kind = "Shells", amount = 3 }
 --   { kind = "Egg", id = "ReefEgg", count = 1 }                                   { kind = "Fish", species = "Guppy" }
 --   { kind = "Spins", amount = 1 }          { kind = "Key", amount = 1 }
+--   { kind = "Decoration", id = "Coral" }  { kind = "XP", amount = 50 }
 --   { kind = "LuckBoost", seconds = 600 }   { kind = "GrowthBoost", seconds = 600 } (avance la croissance de l'aquarium)
 -- Le serveur les donne avec RewardService.grant ; le client les décrit avec Rewards.describe.
 
 local Config = script.Parent.Config
 local Eggs = require(Config.Eggs)
+local Decorations = require(Config.Decorations)
 local FishConfig = require(Config.Fish)
 
 local Rewards = {}
@@ -33,6 +35,8 @@ function Rewards.describe(reward): string
 		return reward.amount .. " tour" .. (if reward.amount > 1 then "s" else "") .. " de roue"
 	elseif kind == "Key" then
 		return reward.amount .. " clé" .. (if reward.amount > 1 then "s" else "") .. " du capitaine"
+	elseif kind == "Decoration" then
+		return "Décoration : " .. Decorations.ById[reward.id].name
 	elseif kind == "XP" then
 		return reward.amount .. " XP"
 	elseif kind == "LuckBoost" then

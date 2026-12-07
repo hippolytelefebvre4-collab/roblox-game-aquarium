@@ -11,9 +11,9 @@ return {
 		{ { kind = "Egg", id = "OpenSeaEgg" } },
 		{ { kind = "Egg", id = "LegendaryEgg" } }, -- jour 7 : œuf légendaire garanti
 	},
-	-- Séries longues : bonus en plus du jour du cycle (décorations et titres exclusifs ajoutés en Phase 4-5).
+	-- Séries longues : bonus en plus du jour du cycle (décoration exclusive, titres en Phase 5).
 	Streaks = {
-		[14] = { { kind = "Pearls", amount = 50 }, { kind = "Egg", id = "AbyssEgg" } },
+		[14] = { { kind = "Pearls", amount = 50 }, { kind = "Egg", id = "AbyssEgg" }, { kind = "Decoration", id = "TideBanner" } },
 		[30] = { { kind = "Pearls", amount = 150 }, { kind = "Egg", id = "GoldenEgg" } },
 		[60] = { { kind = "Pearls", amount = 400 }, { kind = "Egg", id = "MythicEgg" } },
 	},

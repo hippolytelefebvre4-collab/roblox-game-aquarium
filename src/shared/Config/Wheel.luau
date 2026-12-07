@@ -14,6 +14,7 @@ return {
 		{ weight = 6, color = Color3.fromRGB(150, 230, 120), reward = { kind = "GrowthBoost", seconds = 600 } },
 		{ weight = 4, color = Color3.fromRGB(200, 140, 255), reward = { kind = "LuckBoost", seconds = 900 } },
 		{ weight = 2, color = Color3.fromRGB(180, 140, 90), reward = { kind = "Key", amount = 1 } },
+		{ weight = 1, color = Color3.fromRGB(255, 150, 220), reward = { kind = "Decoration", id = "RainbowShell" } },
 		{ weight = 4.5, color = Color3.fromRGB(40, 30, 90), reward = { kind = "Egg", id = "AbyssEgg" } },
 		{ weight = 0.4, color = Color3.fromRGB(255, 170, 40), reward = { kind = "Egg", id = "LegendaryEgg" } },
 		{ weight = 0.1, color = Color3.fromRGB(255, 80, 140), reward = { kind = "Egg", id = "MythicEgg" } },

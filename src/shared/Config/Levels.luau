@@ -10,6 +10,8 @@ Levels.XP = {
 	TidePick = 5,
 	DiveChest = 10,
 	Breed = 40,
+	Quest = 30,
+	Dive = 10,
 }
 
 -- XP pour passer du niveau n au niveau n+1.
