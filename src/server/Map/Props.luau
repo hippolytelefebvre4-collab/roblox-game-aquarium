@@ -1,0 +1,446 @@
+-- Petits éléments de décor réutilisables (palmiers, lampadaires, étals, barrières...) pour la carte et les parcelles.
+-- Tout est en pièces simples, style cartoon : couleurs vives, SmoothPlastic, peu de pièces par objet.
+
+local Props = {}
+
+Props.Colors = {
+	wood = Color3.fromRGB(160, 110, 70),
+	lightWood = Color3.fromRGB(222, 188, 140),
+	darkWood = Color3.fromRGB(105, 72, 48),
+	white = Color3.fromRGB(250, 247, 238),
+	sand = Color3.fromRGB(240, 222, 170),
+	stone = Color3.fromRGB(232, 226, 212),
+	rock = Color3.fromRGB(128, 124, 116),
+	coral = Color3.fromRGB(255, 118, 98),
+	pink = Color3.fromRGB(255, 170, 195),
+	turquoise = Color3.fromRGB(64, 202, 205),
+	sea = Color3.fromRGB(40, 150, 200),
+	navy = Color3.fromRGB(38, 64, 110),
+	gold = Color3.fromRGB(246, 202, 84),
+	pearl = Color3.fromRGB(248, 238, 244),
+	leaf = Color3.fromRGB(82, 178, 88),
+	darkLeaf = Color3.fromRGB(48, 138, 72),
+	trunk = Color3.fromRGB(150, 112, 74),
+}
+local C = Props.Colors
+
+function Props.part(props, className: string?)
+	local p = Instance.new(className or "Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	for k, v in props do
+		p[k] = v
+	end
+	return p
+end
+local part = Props.part
+
+-- Cylindre debout (l'axe d'un Part cylindre est X : on le fait pivoter).
+function Props.cylinder(name: string, cf: CFrame, height: number, diameter: number, color: Color3, parent: Instance, extra)
+	local p = part({
+		Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(height, diameter, diameter),
+		CFrame = cf * CFrame.Angles(0, 0, math.rad(90)), Color = color, Parent = parent,
+	})
+	for k, v in extra or {} do
+		p[k] = v
+	end
+	return p
+end
+local cylinder = Props.cylinder
+
+-- Boule ; si la taille n'est pas uniforme, ellipsoïde (bloc + SpecialMesh sphère : une Part boule reste ronde).
+function Props.ball(name: string, cf: CFrame, size: Vector3, color: Color3, parent: Instance, extra)
+	local uniform = size.X == size.Y and size.Y == size.Z
+	local p = part({ Name = name, Shape = if uniform then Enum.PartType.Ball else Enum.PartType.Block, Size = size, CFrame = cf,
+		Color = color, Parent = parent })
+	if not uniform then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
+	for k, v in extra or {} do
+		p[k] = v
+	end
+	return p
+end
+local ball = Props.ball
+
+function Props.folder(name: string, parent: Instance)
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+function Props.model(name: string, parent: Instance)
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = parent
+	return m
+end
+
+function Props.light(adornee: BasePart, color: Color3, range: number, brightness: number)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Shadows = false
+	light.Parent = adornee
+	return light
+end
+
+-- Texte flottant au-dessus d'un élément.
+function Props.label(adornee: BasePart, text: string, height: number, maxDistance: number?)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(300, 50)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.MaxDistance = maxDistance or 150
+	gui.LightInfluence = 0
+	gui.Adornee = adornee
+	local text_ = Instance.new("TextLabel")
+	text_.Size = UDim2.fromScale(1, 1)
+	text_.BackgroundTransparency = 1
+	text_.Font = Enum.Font.FredokaOne
+	text_.TextScaled = true
+	text_.TextColor3 = Color3.new(1, 1, 1)
+	text_.TextStrokeTransparency = 0.3
+	text_.Text = text
+	text_.Parent = gui
+	gui.Parent = adornee
+	return gui
+end
+
+-- Grand panneau de lieu, lisible de toute l'île : pastille sombre, icône et nom.
+function Props.marker(adornee: BasePart, icon: string, title: string, height: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "ZoneMarker"
+	gui.Size = UDim2.fromOffset(250, 56)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.MaxDistance = 1500
+	gui.LightInfluence = 0
+	gui.Adornee = adornee
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Color3.fromRGB(18, 52, 86)
+	frame.BackgroundTransparency = 0.2
+	frame.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.new(1, 1, 1)
+	stroke.Thickness = 2
+	stroke.Transparency = 0.3
+	stroke.Parent = frame
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.new(1, -20, 1, -10)
+	text.Position = UDim2.fromOffset(10, 5)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Text = icon .. " " .. title
+	text.Parent = frame
+	gui.Parent = adornee
+	return gui
+end
+
+-- Texte peint sur une face (panneaux, enseignes).
+function Props.sign(surfacePart: BasePart, text: string, face: Enum.NormalId?, color: Color3?)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face or Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.LightInfluence = 0.3
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color or C.white
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = surfacePart
+	return gui
+end
+
+-- Prompt « E » sur un élément : le client écoute son nom (ShopPrompt, WheelPrompt...).
+function Props.prompt(parent: Instance, name: string, action: string, object: string, distance: number?)
+	local p = Instance.new("ProximityPrompt")
+	p.Name = name
+	p.ActionText = action
+	p.ObjectText = object
+	p.MaxActivationDistance = distance or 12
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
+end
+
+-- PNJ : jambes, corps (PrimaryPart « Body »), bras, tête avec yeux, chapeau optionnel. L'avant regarde -Z.
+function Props.npc(name: string, cf: CFrame, color: Color3, parent: Instance, hatColor: Color3?)
+	local model = Instance.new("Model")
+	model.Name = "NPC_" .. name:gsub("%s", "")
+	local skin = Color3.fromRGB(255, 218, 178)
+	for _, x in { -0.5, 0.5 } do
+		part({ Name = "Leg", Size = Vector3.new(0.9, 2, 0.9), CFrame = cf * CFrame.new(x, 1, 0), Color = C.navy, Parent = model })
+		part({ Name = "Arm", Size = Vector3.new(0.7, 2.2, 0.7), CFrame = cf * CFrame.new(x * 2.8, 3.1, 0), Color = color, Parent = model })
+	end
+	local body = part({ Name = "Body", Size = Vector3.new(2, 2.4, 1.2), CFrame = cf * CFrame.new(0, 3.2, 0), Color = color, Parent = model })
+	ball("Head", cf * CFrame.new(0, 5.3, 0), Vector3.new(1.9, 1.9, 1.9), skin, model)
+	for _, x in { -0.35, 0.35 } do
+		ball("Eye", cf * CFrame.new(x, 5.45, -0.85), Vector3.new(0.3, 0.4, 0.2), Color3.fromRGB(30, 30, 40), model, { CanCollide = false })
+	end
+	if hatColor then
+		cylinder("HatBrim", cf * CFrame.new(0, 6.1, 0), 0.25, 2.8, hatColor, model)
+		cylinder("Hat", cf * CFrame.new(0, 6.6, 0), 1, 1.9, hatColor, model)
+	end
+	model.PrimaryPart = body
+	Props.label(body, name, 5, 60)
+	model.Parent = parent
+	return model
+end
+
+-- Palmier courbé : tronc en segments, couronne de palmes tombantes, noix de coco.
+function Props.palm(cf: CFrame, height: number, parent: Instance, rng: Random)
+	local model = Props.model("Palm", parent)
+	local lean = math.rad(rng:NextNumber(10, 24)) / 6
+	local segment = height / 6
+	local c = cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	for i = 1, 6 do
+		c *= CFrame.Angles(lean, 0, 0)
+		cylinder("Trunk", c * CFrame.new(0, segment / 2, 0), segment + 0.4, 2.4 - i * 0.18,
+			if i % 2 == 0 then C.trunk else C.trunk:Lerp(C.darkWood, 0.25), model, { Material = Enum.Material.Wood })
+		c *= CFrame.new(0, segment, 0)
+	end
+	local crown = CFrame.new(c.Position) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+	for k = 1, 8 do
+		part({ Name = "Leaf", Size = Vector3.new(2.6, 0.3, 11), CanCollide = false, CastShadow = true,
+			Color = if k % 2 == 0 then C.leaf else C.darkLeaf,
+			CFrame = crown * CFrame.Angles(0, k * math.pi / 4, 0) * CFrame.Angles(math.rad(-22), 0, 0) * CFrame.new(0, 0, -5),
+			Parent = model })
+	end
+	for k = 1, 3 do
+		local a = k * math.pi * 2 / 3
+		ball("Coconut", crown * CFrame.new(math.cos(a) * 0.9, -0.9, math.sin(a) * 0.9), Vector3.new(1.2, 1.2, 1.2), C.darkWood, model)
+	end
+	return model
+end
+
+-- Arbre rond (feuillu) pour les collines.
+function Props.tree(cf: CFrame, size: number, parent: Instance, rng: Random)
+	local model = Props.model("Tree", parent)
+	cylinder("Trunk", cf * CFrame.new(0, size * 0.5, 0), size, size * 0.18, C.trunk, model, { Material = Enum.Material.Wood })
+	for k = 1, 3 do
+		local s = size * rng:NextNumber(0.7, 1)
+		ball("Foliage", cf * CFrame.new(rng:NextNumber(-0.3, 0.3) * size, size * (0.95 + k * 0.12), rng:NextNumber(-0.3, 0.3) * size),
+			Vector3.new(s, s * 0.85, s), if k == 2 then C.darkLeaf else C.leaf, model, { CanCollide = false })
+	end
+	return model
+end
+
+function Props.bush(cf: CFrame, size: number, parent: Instance, rng: Random, color: Color3?)
+	local model = Props.model("Bush", parent)
+	for _ = 1, 3 do
+		local s = size * rng:NextNumber(0.6, 1)
+		ball("Leaves", cf * CFrame.new(rng:NextNumber(-0.4, 0.4) * size, s * 0.3, rng:NextNumber(-0.4, 0.4) * size),
+			Vector3.new(s, s * 0.8, s), color or (if rng:NextNumber() < 0.5 then C.leaf else C.darkLeaf), model)
+	end
+	-- quelques fleurs posées dessus
+	if rng:NextNumber() < 0.5 then
+		local flower = ({ C.pink, C.gold, C.coral, C.white })[rng:NextInteger(1, 4)]
+		for _ = 1, 3 do
+			ball("Flower", cf * CFrame.new(rng:NextNumber(-0.4, 0.4) * size, size * 0.6, rng:NextNumber(-0.4, 0.4) * size),
+				Vector3.new(0.8, 0.8, 0.8), flower, model, { CanCollide = false })
+		end
+	end
+	return model
+end
+
+function Props.rock(cf: CFrame, size: number, parent: Instance, rng: Random)
+	local model = Props.model("Rock", parent)
+	for _ = 1, 2 do
+		local s = size * rng:NextNumber(0.6, 1)
+		part({ Name = "Stone", Material = Enum.Material.Rock, Size = Vector3.new(s, s * 0.7, s * 0.9),
+			Color = C.rock:Lerp(Color3.fromRGB(170, 160, 140), rng:NextNumber()),
+			CFrame = cf * CFrame.new(rng:NextNumber(-0.3, 0.3) * size, s * 0.2, rng:NextNumber(-0.3, 0.3) * size)
+				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, math.pi), rng:NextNumber(-0.4, 0.4)),
+			Parent = model })
+	end
+	return model
+end
+
+function Props.flowers(cf: CFrame, parent: Instance, rng: Random)
+	local model = Props.model("Flowers", parent)
+	local color = ({ C.pink, C.gold, C.coral, C.white, Color3.fromRGB(170, 120, 255) })[rng:NextInteger(1, 5)]
+	for _ = 1, 5 do
+		local p = cf * CFrame.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2))
+		part({ Name = "Stem", Size = Vector3.new(0.2, 1.2, 0.2), CFrame = p * CFrame.new(0, 0.6, 0), Color = C.darkLeaf,
+			CanCollide = false, Parent = model })
+		ball("Petals", p * CFrame.new(0, 1.3, 0), Vector3.new(0.9, 0.6, 0.9), color, model, { CanCollide = false })
+	end
+	return model
+end
+
+-- Lampadaire de port : lanterne chaude allumée en permanence (on la remarque surtout la nuit).
+function Props.lamp(cf: CFrame, parent: Instance)
+	local model = Props.model("Lamp", parent)
+	cylinder("Base", cf * CFrame.new(0, 0.4, 0), 0.8, 1.8, C.navy, model)
+	cylinder("Pole", cf * CFrame.new(0, 5, 0), 9, 0.6, C.navy, model)
+	local lantern = part({ Name = "Lantern", Size = Vector3.new(1.4, 1.8, 1.4), Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(255, 222, 150), CFrame = cf * CFrame.new(0, 10.2, 0), Parent = model })
+	part({ Name = "Cap", Size = Vector3.new(2, 0.4, 2), Color = C.navy, CFrame = cf * CFrame.new(0, 11.3, 0), Parent = model })
+	Props.light(lantern, Color3.fromRGB(255, 210, 150), 20, 1.2)
+	return model
+end
+
+-- Auvent rayé incliné (largeur le long de X, profondeur le long de Z) ; tilt = pente en degrés, l'avant (-Z) plus bas.
+function Props.awning(cf: CFrame, width: number, depth: number, colorA: Color3, colorB: Color3, parent: Instance, tilt: number?)
+	local slope = math.rad(tilt or 14)
+	local count = math.max(2, math.floor(width / 2.2))
+	local stripe = width / count
+	for k = 0, count - 1 do
+		part({ Name = "Awning", Size = Vector3.new(stripe, 0.3, depth), Color = if k % 2 == 0 then colorA else colorB,
+			CFrame = cf * CFrame.new(-width / 2 + stripe * (k + 0.5), 0, 0) * CFrame.Angles(-slope, 0, 0), Parent = parent })
+	end
+	-- petits festons sur l'avant
+	for k = 0, count - 1 do
+		ball("Scallop", cf * CFrame.new(-width / 2 + stripe * (k + 0.5), -depth / 2 * math.sin(slope) - 0.2, -depth / 2 * math.cos(slope)),
+			Vector3.new(stripe * 0.9, 0.8, 0.3), if k % 2 == 0 then colorA else colorB, parent, { CanCollide = false })
+	end
+end
+
+-- Étal de marché : comptoir nommé (porte les prompts), poteaux et auvent rayé. L'avant regarde -Z.
+function Props.stall(cf: CFrame, counterName: string, colorA: Color3, colorB: Color3, parent: Instance, width: number?)
+	local w = width or 8
+	local counter = part({ Name = counterName, Size = Vector3.new(w, 3.5, 3), Color = C.lightWood, Material = Enum.Material.WoodPlanks,
+		CFrame = cf * CFrame.new(0, 1.75, 0), Parent = parent })
+	part({ Name = "CounterTop", Size = Vector3.new(w + 0.6, 0.4, 3.6), Color = C.wood, CFrame = cf * CFrame.new(0, 3.7, 0), Parent = parent })
+	for _, x in { -w / 2, w / 2 } do
+		part({ Name = "Post", Size = Vector3.new(0.6, 8, 0.6), Color = C.white, CFrame = cf * CFrame.new(x, 4, 1.5), Parent = parent })
+	end
+	Props.awning(cf * CFrame.new(0, 8.2, 0), w + 1.5, 5, colorA, colorB, parent)
+	return counter
+end
+
+-- Barrière à piquets blancs entre deux points au sol.
+function Props.fence(from: Vector3, to: Vector3, parent: Instance, color: Color3?)
+	local length = (to - from).Magnitude
+	if length < 1 then
+		return
+	end
+	local base = CFrame.lookAt(from, to)
+	local tint = color or C.white
+	for _, y in { 1.2, 2.6 } do
+		part({ Name = "Rail", Size = Vector3.new(0.3, 0.4, length), Color = tint, CFrame = base * CFrame.new(0, y, -length / 2), Parent = parent })
+	end
+	for k = 0, math.floor(length / 2.5) do
+		part({ Name = "Picket", Size = Vector3.new(0.5, 3.4, 0.5), Color = tint, CFrame = base * CFrame.new(0, 1.7, -math.min(k * 2.5, length)), Parent = parent })
+	end
+end
+
+function Props.bench(cf: CFrame, parent: Instance)
+	local model = Props.model("Bench", parent)
+	part({ Name = "Seat", Size = Vector3.new(6, 0.4, 2), Color = C.wood, Material = Enum.Material.WoodPlanks, CFrame = cf * CFrame.new(0, 1.6, 0), Parent = model })
+	part({ Name = "Back", Size = Vector3.new(6, 1.6, 0.3), Color = C.wood, Material = Enum.Material.WoodPlanks,
+		CFrame = cf * CFrame.new(0, 2.8, 0.9) * CFrame.Angles(math.rad(-10), 0, 0), Parent = model })
+	for _, x in { -2.4, 2.4 } do
+		part({ Name = "Leg", Size = Vector3.new(0.4, 1.6, 1.8), Color = C.navy, CFrame = cf * CFrame.new(x, 0.8, 0), Parent = model })
+	end
+	return model
+end
+
+function Props.crate(cf: CFrame, size: number, parent: Instance)
+	local box = part({ Name = "Crate", Size = Vector3.new(size, size, size), Color = C.lightWood, Material = Enum.Material.WoodPlanks,
+		CFrame = cf * CFrame.new(0, size / 2, 0), Parent = parent })
+	part({ Name = "Band", Size = Vector3.new(size + 0.1, size * 0.15, size + 0.1), Color = C.darkWood,
+		CFrame = box.CFrame, Parent = parent })
+	return box
+end
+
+function Props.barrel(cf: CFrame, parent: Instance)
+	cylinder("Barrel", cf * CFrame.new(0, 1.6, 0), 3.2, 2.4, C.wood, parent, { Material = Enum.Material.Wood })
+	for _, y in { 0.6, 2.6 } do
+		cylinder("Hoop", cf * CFrame.new(0, y, 0), 0.25, 2.55, C.darkWood, parent)
+	end
+end
+
+-- Barque posée sur l'eau (ou le sable). L'avant regarde -Z.
+function Props.boat(cf: CFrame, color: Color3, parent: Instance)
+	local model = Props.model("Boat", parent)
+	part({ Name = "Hull", Size = Vector3.new(5, 1.6, 10), Color = color, CFrame = cf * CFrame.new(0, 0.8, 1), Parent = model })
+	-- proue en pointe : un carré tourné de 45°
+	part({ Name = "Bow", Size = Vector3.new(3.54, 1.6, 3.54), Color = color, CFrame = cf * CFrame.new(0, 0.8, -4) * CFrame.Angles(0, math.rad(45), 0),
+		Parent = model })
+	part({ Name = "Rim", Size = Vector3.new(5.4, 0.3, 10.4), Color = C.white, CFrame = cf * CFrame.new(0, 1.7, 1), Parent = model })
+	part({ Name = "Floor", Size = Vector3.new(4, 0.2, 9), Color = C.lightWood, CFrame = cf * CFrame.new(0, 1.65, 1), Parent = model })
+	part({ Name = "Seat", Size = Vector3.new(4, 0.4, 1.2), Color = C.wood, CFrame = cf * CFrame.new(0, 2, 2), Parent = model })
+	return model
+end
+
+function Props.buoy(cf: CFrame, color: Color3, parent: Instance, name: string?)
+	return ball(name or "Buoy", cf, Vector3.new(2, 2, 2), color, parent)
+end
+
+-- Poteau indicateur : une planche par destination, tournée vers elle (texte sur les deux faces).
+function Props.signpost(cf: CFrame, entries: { { text: string, target: Vector3 } }, parent: Instance)
+	local model = Props.model("Signpost", parent)
+	part({ Name = "Post", Size = Vector3.new(0.8, 4 + #entries * 1.8, 0.8), Color = C.wood, Material = Enum.Material.Wood,
+		CFrame = cf * CFrame.new(0, (4 + #entries * 1.8) / 2, 0), Parent = model })
+	for k, entry in entries do
+		local at = cf.Position + Vector3.new(0, 2.6 + k * 1.8, 0)
+		-- +X de la planche pointe vers la destination
+		local board = part({ Name = "Board", Size = Vector3.new(8, 1.4, 0.3), Color = C.lightWood, Material = Enum.Material.WoodPlanks,
+			CFrame = CFrame.lookAt(at, Vector3.new(entry.target.X, at.Y, entry.target.Z)) * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(3.6, 0, 0),
+			Parent = model })
+		Props.sign(board, entry.text, Enum.NormalId.Front, C.darkWood)
+		Props.sign(board, entry.text, Enum.NormalId.Back, C.darkWood)
+	end
+	return model
+end
+
+-- Guirlande de fanions entre deux points (légère courbe).
+function Props.bunting(from: Vector3, to: Vector3, parent: Instance)
+	local colors = { C.coral, C.gold, C.turquoise, C.white, C.pink }
+	local length = (to - from).Magnitude
+	local count = math.floor(length / 2.5)
+	for k = 1, count - 1 do
+		local t = k / count
+		local p = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * length * 0.06, 0)
+		-- fanion en losange, dans le plan vertical de la guirlande
+		part({ Name = "Flag", Size = Vector3.new(0.1, 1.1, 1.1), Color = colors[k % #colors + 1], CanCollide = false, CanQuery = false,
+			CFrame = CFrame.lookAt(p, p + (to - from)) * CFrame.new(0, -0.75, 0) * CFrame.Angles(math.rad(45), 0, 0),
+			Parent = parent })
+	end
+end
+
+function Props.seaweed(cf: CFrame, parent: Instance, rng: Random)
+	for _ = 1, 3 do
+		local h = rng:NextNumber(3, 7)
+		part({ Name = "Seaweed", Size = Vector3.new(0.4, h, 0.4), Color = Color3.fromRGB(60, 150, 90), CanCollide = false,
+			CFrame = cf * CFrame.new(rng:NextNumber(-1, 1), h / 2, rng:NextNumber(-1, 1)) * CFrame.Angles(rng:NextNumber(-0.2, 0.2), 0, rng:NextNumber(-0.2, 0.2)),
+			Parent = parent })
+	end
+end
+
+function Props.starfish(cf: CFrame, color: Color3, parent: Instance)
+	for k = 1, 5 do
+		part({ Name = "Starfish", Size = Vector3.new(0.5, 0.25, 1.4), Color = color, CanCollide = false,
+			CFrame = cf * CFrame.Angles(0, k * math.pi * 2 / 5, 0) * CFrame.new(0, 0.12, -0.6), Parent = parent })
+	end
+end
+
+-- Corail : quelques boules et branches colorées.
+function Props.coral(cf: CFrame, parent: Instance, rng: Random)
+	local color = ({ C.coral, C.pink, Color3.fromRGB(170, 120, 255), C.gold })[rng:NextInteger(1, 4)]
+	for _ = 1, 4 do
+		local h = rng:NextNumber(1.5, 4)
+		part({ Name = "Coral", Size = Vector3.new(0.8, h, 0.8), Color = color, CanCollide = false,
+			CFrame = cf * CFrame.new(rng:NextNumber(-1.5, 1.5), h / 2, rng:NextNumber(-1.5, 1.5)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4)),
+			Parent = parent })
+	end
+	ball("CoralBall", cf * CFrame.new(0, 1, 0), Vector3.new(3, 2, 3), color:Lerp(C.white, 0.2), parent, { CanCollide = false })
+end
+
+return Props

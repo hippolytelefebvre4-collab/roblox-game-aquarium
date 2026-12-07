@@ -24,6 +24,8 @@ function UI.make(class: string, props, parent: Instance?)
 		obj.Font = UI.Font
 		obj.TextColor3 = UI.White
 		obj.TextScaled = false
+		obj.TextStrokeColor3 = Color3.fromRGB(10, 30, 50)
+		obj.TextStrokeTransparency = 0.75 -- léger contour : texte lisible sur fond clair comme foncé
 	end
 	for key, value in props do
 		obj[key] = value
@@ -32,6 +34,19 @@ function UI.make(class: string, props, parent: Instance?)
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 12)
 		corner.Parent = obj
+	end
+	if obj:IsA("TextButton") and obj.BackgroundTransparency < 1 then
+		-- relief : haut plus clair que le bas, liseré sombre discret
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 205, 215))
+		gradient.Rotation = 90
+		gradient.Parent = obj
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = Color3.fromRGB(10, 30, 50)
+		stroke.Transparency = 0.7
+		stroke.Thickness = 2
+		stroke.Parent = obj
 	end
 	obj.Parent = parent
 	return obj
@@ -72,6 +87,9 @@ function UI.window(title: string, size: UDim2)
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = size,
 		BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.05, Visible = false,
 	}, UI.gui)
+	UI.make("UIStroke", { Color = Color3.fromRGB(110, 210, 235), Thickness = 3, Transparency = 0.15 }, frame)
+	UI.make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 180, 200)), Rotation = 90 }, frame)
+	UI.make("UIScale", { Name = "Pop" }, frame)
 	UI.make("TextLabel", {
 		Size = UDim2.new(1, -60, 0, 46), Position = UDim2.fromOffset(14, 4), BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 28, Text = title, Name = "Title",
@@ -90,6 +108,11 @@ function UI.open(frame: Frame)
 		openWindow.Visible = false
 	end
 	openWindow = frame
+	local pop = frame:FindFirstChild("Pop")
+	if pop and not frame.Visible then
+		pop.Scale = 0.85
+		TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
 	frame.Visible = true
 end
 
@@ -115,6 +138,7 @@ local toast = UI.make("TextLabel", {
 	ZIndex = 20,
 }, UI.gui)
 UI.make("UICorner", { CornerRadius = UDim.new(0, 12) }, toast)
+UI.make("UIStroke", { Color = Color3.fromRGB(110, 210, 235), Thickness = 2, Transparency = 0.3 }, toast)
 local toastId = 0
 local KIND_COLORS = { warning = Color3.fromRGB(255, 200, 80), reward = Color3.fromRGB(255, 230, 120), success = Color3.fromRGB(140, 255, 160) }
 

@@ -12,6 +12,7 @@ local MapConfig = require(Shared.Config.Map)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local DataService = require(script.Parent.DataService)
+local P = require(script.Parent.Parent.Map.Props)
 
 local AquariumService = {}
 
@@ -46,6 +47,12 @@ local function billboard(adornee: BasePart, height: number, size: UDim2, maxDist
 	return text
 end
 
+-- Couleur d'accent de chaque parcelle (arche, bordure du toit) : on reconnaît la sienne de loin.
+local ACCENTS = {
+	Color3.fromRGB(255, 118, 98), Color3.fromRGB(64, 202, 205), Color3.fromRGB(246, 202, 84), Color3.fromRGB(255, 170, 195),
+	Color3.fromRGB(170, 130, 255), Color3.fromRGB(110, 220, 170), Color3.fromRGB(100, 170, 255), Color3.fromRGB(255, 160, 80),
+}
+
 local function stateFolder(name: string, parent: Instance)
 	local f = Instance.new("Folder")
 	f.Name = name
@@ -62,10 +69,23 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 
 	part({ Name = "Ground", Size = Vector3.new(AquariumConfig.PlotSize, 1, AquariumConfig.PlotSize), Material = Enum.Material.WoodPlanks,
 		Color = Color3.fromRGB(225, 205, 170), CFrame = cf * CFrame.new(0, -0.3, 0), Parent = model })
-	-- Haies de palmiers nains sur les côtés
-	for _, side in { -1, 1 } do
-		part({ Name = "Hedge", Size = Vector3.new(2, 4, AquariumConfig.PlotSize), Color = Color3.fromRGB(70, 160, 80),
-			CFrame = cf * CFrame.new(side * (half + 1), 2, 0), Parent = model })
+	local accent = ACCENTS[(i - 1) % #ACCENTS + 1]
+	local rng = Random.new(i) -- décor identique à chaque démarrage
+	-- Barrière blanche sur les côtés et devant (portail ouvert au milieu), allée pavée, buissons, fleurs, lampadaires
+	local function at(x: number, z: number): Vector3
+		return (cf * CFrame.new(x, 0, z)).Position
+	end
+	local edge = half - 0.5
+	P.fence(at(-edge, -edge), at(-edge, half - 37), model)
+	P.fence(at(edge, -edge), at(edge, half - 37), model)
+	P.fence(at(-edge, -edge), at(-11, -edge), model)
+	P.fence(at(edge, -edge), at(11, -edge), model)
+	part({ Name = "Walkway", Size = Vector3.new(7, 0.2, 14), Material = Enum.Material.Pavement, Color = Color3.fromRGB(236, 230, 218),
+		CFrame = cf * CFrame.new(0, 0.3, -half + 7), Parent = model })
+	for _, x in { -1, 1 } do
+		P.lamp(cf * CFrame.new(x * 26, 0.2, -half + 3), model)
+		P.bush(cf * CFrame.new(x * 15, 0.2, -half + 3), 3.5, model, rng)
+		P.flowers(cf * CFrame.new(x * 6, 0.2, -half + 9), model, rng)
 	end
 
 	-- Pavillon en verre : structure en bois clair, grandes vitres, ouvert côté entrée
@@ -87,6 +107,9 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 		for _, z in { half - 1, half - 37 } do
 			part({ Name = "Post", Size = Vector3.new(1, 18, 1), Color = Color3.fromRGB(235, 215, 180), CFrame = cf * CFrame.new(x, 9, z), Parent = pavilion })
 		end
+	end
+	for _, trim in { { 0, half - 1, 57.5, 1 }, { 0, half - 37, 57.5, 1 }, { -28, half - 19, 1, 37 }, { 28, half - 19, 1, 37 } } do
+		part({ Name = "RoofTrim", Size = Vector3.new(trim[3], 1, trim[4]), Color = accent, CFrame = cf * CFrame.new(trim[1], 18.8, trim[2]), Parent = pavilion })
 	end
 	pavilion.Parent = model
 
@@ -137,7 +160,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	for _, x in { -10, 10 } do
 		part({ Name = "ArchPost", Size = Vector3.new(1.5, 14, 1.5), Color = Color3.fromRGB(235, 215, 180), CFrame = cf * CFrame.new(x, 7, -half + 1), Parent = model })
 	end
-	local beam = part({ Name = "ArchBeam", Size = Vector3.new(22, 2, 2), Color = Color3.fromRGB(255, 140, 120), CFrame = cf * CFrame.new(0, 14, -half + 1), Parent = model })
+	local beam = part({ Name = "ArchBeam", Size = Vector3.new(22, 2, 2), Color = accent, CFrame = cf * CFrame.new(0, 14, -half + 1), Parent = model })
 	local sign = billboard(beam, 4, UDim2.fromOffset(320, 60), 200)
 	local heart = part({ Name = "LikeHeart", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Material = Enum.Material.Neon,
 		Color = Color3.fromRGB(255, 90, 140), CFrame = cf * CFrame.new(12, 4, -half + 1), Parent = model })
