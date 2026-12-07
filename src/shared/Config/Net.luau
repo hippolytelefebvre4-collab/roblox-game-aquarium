@@ -19,7 +19,12 @@ return {
 		ClaimDaily = 1,
 		ClaimPlaytime = 1,
 		RedeemCode = 2,
+		-- Phase 3
+		ClaimIndex = 0.5,
+		Dive = 2,
+		Surface = 1,
+		BuyOxygen = 0.5,
 	},
 	-- Serveur -> client (RemoteEvent)
-	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected" },
+	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState" },
 }

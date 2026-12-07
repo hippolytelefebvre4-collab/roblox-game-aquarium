@@ -16,6 +16,10 @@ Fish.Stages = {
 
 -- Habitats (section 4.2)
 Fish.Habitats = { "Lagoon", "Reef", "OpenSea", "Abyss", "Wreck", "Night", "Event" }
+Fish.HabitatNames = {
+	Lagoon = "Lagon", Reef = "Récif", OpenSea = "Grand Large", Abyss = "Abysses",
+	Wreck = "Épave", Night = "Nuit", Event = "Événement",
+}
 
 local function c(r, g, b)
 	return Color3.fromRGB(r, g, b)

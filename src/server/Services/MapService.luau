@@ -276,12 +276,62 @@ local function buildWreck(map: Instance)
 	local cabin = part({ Name = "DiveCabin", Size = Vector3.new(12, 8, 10), Color = Color3.fromRGB(90, 160, 200),
 		CFrame = dock * CFrame.new(0, 4, 4), Parent = f })
 	label(cabin, "Quai de Plongée", 8, 300)
-	npc("Marina la plongeuse", dock * CFrame.new(0, 0, -4), Color3.fromRGB(40, 180, 200), f)
-	-- Galion englouti : la coque sous l'eau, le mât et le drapeau déchiré dépassent
+	local marina = npc("Marina la plongeuse", dock * CFrame.new(0, 0, -4), Color3.fromRGB(40, 180, 200), f)
+	prompt(marina.PrimaryPart, "DivePrompt", "Plonger", "Marina la plongeuse")
+	-- Galion englouti : coque ouverte posée sur le fond, cales avec coffres, salle du capitaine fermée.
+	-- Le mât et le drapeau déchiré dépassent de l'eau.
 	local wreck = Layout.zone("Wreck")
 	local sea = MapConfig.SeaLevel
-	part({ Name = "Hull", Size = Vector3.new(20, 14, 60), Color = Color3.fromRGB(90, 70, 50), Material = Enum.Material.Wood,
-		CFrame = CFrame.new(wreck.Position.X, sea - 16, wreck.Position.Z) * CFrame.Angles(0, math.rad(30), math.rad(15)), Parent = f })
+	local base = CFrame.new(wreck.Position.X, sea - 23.5, wreck.Position.Z) * CFrame.Angles(0, math.rad(30), 0)
+	local wood = Color3.fromRGB(90, 70, 50)
+	local hull = folder("Hull", f)
+	part({ Name = "Deck", Size = Vector3.new(26, 1, 70), Color = wood, Material = Enum.Material.Wood, CFrame = base, Parent = hull })
+	-- flancs éventrés (trous pour entrer à la nage)
+	for _, side in { -1, 1 } do
+		for _, seg in { { -26, 18 }, { 4, 14 }, { 24, 10 } } do
+			part({ Name = "Side", Size = Vector3.new(1, 10, seg[2]), Color = wood, Material = Enum.Material.Wood,
+				CFrame = base * CFrame.new(side * 13, 5, seg[1]) * CFrame.Angles(0, 0, math.rad(side * 8)), Parent = hull })
+		end
+	end
+	for z = -30, 30, 12 do
+		part({ Name = "Rib", Size = Vector3.new(26, 1, 1), Color = Color3.fromRGB(70, 55, 40), Material = Enum.Material.Wood,
+			CFrame = base * CFrame.new(0, 10, z), Parent = hull })
+	end
+	-- lumière bleu-vert et particules en suspension
+	local glow = part({ Name = "WreckLight", Size = Vector3.new(1, 1, 1), Transparency = 1, CanCollide = false,
+		CFrame = base * CFrame.new(0, 8, 0), Parent = hull })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(80, 220, 200)
+	light.Range = 45
+	light.Brightness = 1.5
+	light.Parent = glow
+	local motes = Instance.new("ParticleEmitter")
+	motes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	motes.Color = ColorSequence.new(Color3.fromRGB(180, 255, 240))
+	motes.Size = NumberSequence.new(0.2)
+	motes.Speed = NumberRange.new(0.3, 1)
+	motes.SpreadAngle = Vector2.new(180, 180)
+	motes.Lifetime = NumberRange.new(4, 8)
+	motes.Rate = 8
+	motes.Parent = glow
+	-- coffres de cale (gérés par WreckService)
+	local chests = folder("Chests", f)
+	for i = 1, 8 do
+		local z = -26 + (i - 1) // 2 * 12
+		local x = if i % 2 == 0 then 7 else -7
+		part({ Name = "Chest" .. i, Size = Vector3.new(3, 2.4, 2), Color = Color3.fromRGB(150, 100, 50), Material = Enum.Material.Wood,
+			CFrame = base * CFrame.new(x, 1.7, z), Parent = chests })
+	end
+	-- salle du capitaine à la poupe, porte fermée à clé
+	local room = base * CFrame.new(0, 6, 40)
+	part({ Name = "CaptainRoom", Size = Vector3.new(24, 12, 14), Color = Color3.fromRGB(110, 80, 55), Material = Enum.Material.Wood,
+		CFrame = room, Parent = hull })
+	local door = part({ Name = "CaptainDoor", Size = Vector3.new(5, 8, 0.6), Color = COLORS.gold, Material = Enum.Material.Metal,
+		CFrame = room * CFrame.new(0, -2, -7.3), Parent = hull })
+	label(door, "Salle du capitaine", 6, 40)
+	local doorPrompt = prompt(door, "CaptainPrompt", "Ouvrir (1 clé)", "Coffre du capitaine", 12)
+	doorPrompt.HoldDuration = 1
+	-- le mât et le drapeau dépassent de l'eau
 	local mast = part({ Name = "Mast", Size = Vector3.new(2, 40, 2), Color = Color3.fromRGB(110, 85, 60),
 		CFrame = CFrame.new(wreck.Position.X, sea + 6, wreck.Position.Z) * CFrame.Angles(0, 0, math.rad(12)), Parent = f })
 	part({ Name = "Flag", Size = Vector3.new(0.2, 6, 9), Color = COLORS.gold,
@@ -296,7 +346,9 @@ local function buildPublicAquarium(map: Instance)
 	local dome = part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.new(70, 70, 70), Material = Enum.Material.Glass,
 		Transparency = 0.55, Color = Color3.fromRGB(180, 230, 255), CFrame = cf * CFrame.new(0, 1, 0), CanCollide = false, Parent = f })
 	label(dome, "Grand Aquarium Public", 40, 1000)
-	part({ Name = "IndexWall", Size = Vector3.new(30, 14, 1), Color = COLORS.turquoise, CFrame = cf * CFrame.new(0, 8, 20), Parent = f })
+	local wall = part({ Name = "IndexWall", Size = Vector3.new(30, 14, 1), Color = COLORS.turquoise, CFrame = cf * CFrame.new(0, 8, 20), Parent = f })
+	label(wall, "L'Index", 9, 80)
+	prompt(wall, "IndexPrompt", "Voir l'Index", "Professeur Nacre", 16)
 	cylinder("BreedingPool", cf * CFrame.new(-16, 1.5, 0), 1, 14, COLORS.turquoise, f, { Material = Enum.Material.Glass, Transparency = 0.3 })
 	part({ Name = "RebirthDesk", Size = Vector3.new(8, 3.5, 3), Color = COLORS.pearl, CFrame = cf * CFrame.new(16, 1.75, 0), Parent = f })
 	npc("Professeur Nacre", cf * CFrame.new(0, 0, 4), Color3.new(1, 1, 1), f)

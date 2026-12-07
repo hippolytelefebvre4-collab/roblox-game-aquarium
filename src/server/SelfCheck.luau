@@ -12,10 +12,13 @@ local Fishing = require(Shared.Config.Fishing)
 local Rarities = require(Shared.Config.Rarities)
 local TidePools = require(Shared.Config.TidePools)
 local Wheel = require(Shared.Config.Wheel)
+local Mutations = require(Shared.Config.Mutations)
+local NetConfig = require(Shared.Config.Net)
 local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
 local Weighted = require(Shared.Weighted)
 local DataService = require(script.Parent.Services.DataService)
+local FishService = require(script.Parent.Services.FishService)
 
 return function()
 	-- Espèces
@@ -112,6 +115,48 @@ return function()
 	assert(old.SchemaVersion == DataService.Template.SchemaVersion, "migration jusqu'à la version actuelle")
 
 	assert(Format.duration(75) == "1 min 15 s" and Format.duration(3600) == "1 h", "format des durées")
+
+	-- Remotes : une demande et un événement ne peuvent pas porter le même nom
+	for _, name in NetConfig.Events do
+		assert(not NetConfig.Requests[name], "remote en double : " .. name)
+	end
+
+	-- Validation Phase 3 : 10 000 tirages simulés par œuf, comparés à la configuration.
+	-- Écart toléré : 4 écarts-types (une vraie erreur de tirage le dépasse largement).
+	local N = 10000
+	local simRng = Random.new(2026)
+	for _, egg in Eggs.List do
+		if next(egg.weights) then
+			local observed = {}
+			for _ = 1, N do
+				local id = Weighted.pick(egg.weights, simRng)
+				observed[id] = (observed[id] or 0) + 1
+			end
+			for id, p in Weighted.chances(egg.weights) do
+				local q = (observed[id] or 0) / N
+				local tolerance = 4 * math.sqrt(p * (1 - p) / N) + 0.001
+				assert(math.abs(q - p) <= tolerance,
+					string.format("%s / %s : %.4f observé pour %.4f attendu", egg.id, id, q, p))
+			end
+		end
+	end
+	-- Mutations : 200 000 éclosions simulées de jour, sans bonus
+	local M = 200000
+	local counts = {}
+	local day = 0 -- t = 0 : début du jour du cycle
+	for _ = 1, M do
+		local mutation = FishService.rollTraits(day, 1)
+		if mutation then
+			counts[mutation] = (counts[mutation] or 0) + 1
+		end
+	end
+	for _, m in Mutations.List do
+		local p = if m.night then 0 else m.chance
+		local q = (counts[m.id] or 0) / M
+		assert(math.abs(q - p) <= 4 * math.sqrt(p * (1 - p) / M) + 0.0002,
+			string.format("mutation %s : %.4f observé pour %.4f attendu", m.id, q, p))
+	end
+	print(string.format("[SelfCheck] Tirages simulés conformes (%d œufs × %d, %d mutations)", #Eggs.List - 1, N, M))
 
 	print("[SelfCheck] OK")
 end

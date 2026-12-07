@@ -19,6 +19,8 @@ require(Services.WheelService)
 require(Services.DailyService)
 require(Services.CodesService)
 require(Services.WorldService)
+require(Services.IndexService)
+local WreckService = require(Services.WreckService)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
@@ -30,6 +32,7 @@ end
 MapService.build()
 AquariumService.build()
 TidePoolService.init()
+WreckService.init()
 IncomeService.init()
 
 -- Écran « Pendant ton absence… » : ce qui a éclos, grandi et été gagné.
