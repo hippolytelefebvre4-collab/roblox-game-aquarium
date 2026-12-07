@@ -39,7 +39,7 @@ ClockService.onTick(function(player, data, now)
 		AquariumService.publishChest(player, data.Aquarium.ChestCoins)
 	end
 	-- collecteur automatique : vide le coffre dans la bourse toutes les 30 s
-	if Bonuses.level(data, "AutoCollect") > 0 and now % Upgrades.AutoCollectEvery == 0 and data.Aquarium.ChestCoins >= 1 then
+	if Bonuses.autoCollect(data) and now % Upgrades.AutoCollectEvery == 0 and data.Aquarium.ChestCoins >= 1 then
 		local amount = math.floor(data.Aquarium.ChestCoins)
 		data.Aquarium.ChestCoins -= amount
 		DataService.addCoins(player, amount)

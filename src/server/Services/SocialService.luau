@@ -198,7 +198,7 @@ local function overhead(player: Player)
 	local title, color = titleOf(data)
 	gui.PlayerName.Text = player.DisplayName
 	gui.PlayerName.TextColor3 = color
-	gui.Title.Text = title .. " · Niv. " .. data.Level
+	gui.Title.Text = (if data.Passes.VIP then "👑 VIP · " else "") .. title .. " · Niv. " .. data.Level
 	gui.Title.TextColor3 = Color3.fromRGB(255, 230, 150)
 end
 

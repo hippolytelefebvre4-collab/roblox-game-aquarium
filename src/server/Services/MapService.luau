@@ -388,6 +388,17 @@ local function buildLagoon(map: Instance)
 	part({ Name = "Rock", Size = Vector3.new(6, 4, 5), Color = COLORS.rock, Material = Enum.Material.Rock,
 		CFrame = CFrame.new(6, G + 1, 4), Parent = f })
 	label(trunk, "Lagon des Événements", 14, 300)
+	local stall = part({ Name = "ShellShop", Size = Vector3.new(6, 3, 3), Color = COLORS.coral, CFrame = CFrame.new(-6, G + 1.5, -5), Parent = f })
+	label(stall, "Boutique des coquillages", 4, 60)
+	prompt(stall, "EventShopPrompt", "Boutique", "Coquillages")
+	-- Salon VIP : la porte ne laisse passer que les VIP (collision coupée côté client, voir Store.luau)
+	local lounge = part({ Name = "VIPLounge", Size = Vector3.new(10, 0.6, 10), Color = COLORS.gold, Material = Enum.Material.Neon,
+		CFrame = CFrame.new(6, G + 0.6, -6), Parent = f })
+	label(lounge, "👑 Salon VIP", 5, 60)
+	for i, offset in { Vector3.new(0, 3, 5), Vector3.new(0, 3, -5), Vector3.new(5, 3, 0), Vector3.new(-5, 3, 0) } do
+		part({ Name = "VIPDoor" .. i, Size = if offset.X == 0 then Vector3.new(10, 6, 0.4) else Vector3.new(0.4, 6, 10),
+			Transparency = 0.6, Color = COLORS.gold, Material = Enum.Material.ForceField, CFrame = lounge.CFrame * CFrame.new(offset), Parent = f })
+	end
 end
 
 local function buildLighting()

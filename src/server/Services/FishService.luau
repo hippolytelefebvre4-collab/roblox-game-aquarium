@@ -5,9 +5,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AquariumConfig = require(Shared.Config.Aquarium)
+local Events = require(Shared.Config.Events)
+local Monetization = require(Shared.Config.Monetization)
 local Mutations = require(Shared.Config.Mutations)
 local Upgrades = require(Shared.Config.Upgrades)
 local Bonuses = require(Shared.Bonuses)
+local EventClock = require(Shared.EventClock)
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
 local World = require(Shared.World)
@@ -19,9 +22,21 @@ local FishService = {}
 
 local rng = Random.new()
 
--- Chance de mutation du joueur à l'instant now (boost de chance de la roue, etc.).
+-- Chance de mutation du joueur à l'instant now : boost de la roue, pass Chance ×2,
+-- boost acheté pour tout le serveur, week-end « Mutations ».
 function FishService.luck(data, now: number): number
-	return if data.Boosts.LuckUntil > now then Mutations.LuckBoost else 1
+	local luck = if data.Boosts.LuckUntil > now then Mutations.LuckBoost else 1
+	if Bonuses.hasPass(data, "DoubleLuck") then
+		luck *= 2
+	end
+	if (ReplicatedStorage:GetAttribute("ServerLuckUntil") or 0) > now then
+		luck *= Monetization.ServerLuckMultiplier
+	end
+	local weekend = EventClock.weekend(now)
+	if weekend and weekend.id == "Mutations" then
+		luck *= 2
+	end
+	return luck
 end
 
 -- Le poisson commence (ou recommence) à grandir à l'instant now : vitesse du filtre et nourrissage en cours.
@@ -44,6 +59,9 @@ function FishService.rollTraits(at: number, luck: number): (string?, number)
 	for _, m in Mutations.List do
 		if not m.night or World.isNight(at) then
 			local chance = m.chance * luck * (if rainbow and m.rainbowBonus then m.rainbowBonus else 1)
+			if m.id == "Golden" and ReplicatedStorage:GetAttribute("Event") == "GoldenSchool" then
+				chance *= Events.ById.GoldenSchool.goldenMultiplier -- événement « Banc doré »
+			end
 			if roll < chance then
 				mutation = m.id
 				break
@@ -73,7 +91,7 @@ function FishService.freeLocation(data): string?
 	local aquarium, inventory = FishService.counts(data)
 	if aquarium < AquariumService.fishSlots(data) then
 		return "Aquarium"
-	elseif inventory < AquariumConfig.InventorySlots then
+	elseif inventory < Bonuses.inventorySlots(data) then
 		return "Inventory"
 	end
 	return nil
@@ -167,7 +185,7 @@ Net.handle("MoveFish", function(player, uid, location)
 		end
 		FishService.startGrowing(data, fish, now)
 	else
-		if inventory >= AquariumConfig.InventorySlots then
+		if inventory >= Bonuses.inventorySlots(data) then
 			return { ok = false, reason = "Ton inventaire est plein." }
 		end
 		fish.Grown = Growth.age(fish, now)

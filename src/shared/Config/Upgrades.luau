@@ -9,7 +9,7 @@ Upgrades.List = {
 	{ id = "Lamp", name = "Lampe", text = "Revenu +5 % par niveau", max = 20, basePrice = 800, priceGrowth = 1.6, level = 1 },
 	{ id = "Heater", name = "Couveuse chauffante", text = "Incubation 10 % plus rapide par niveau", max = 10, basePrice = 1000, priceGrowth = 1.8, level = 3 },
 	{ id = "Expansion", name = "Agrandissement", text = "+5 places de poissons", max = 18, basePrice = 1500, priceGrowth = 1.7, level = 2 },
-	{ id = "Incubators", name = "Couveuse supplémentaire", text = "+1 couveuse (12 au maximum)", max = 9, basePrice = 2000, priceGrowth = 2, level = 2 },
+	{ id = "Incubators", name = "Couveuse supplémentaire", text = "+1 couveuse (12 au maximum, 15 avec le pass VIP)", max = 9, basePrice = 2000, priceGrowth = 2, level = 2 },
 	{ id = "OfflineCap", name = "Coffre au long cours", text = "Revenu hors ligne : 8 h → 12 h → 24 h", max = 2, basePrice = 50000, priceGrowth = 10, level = 8 },
 	{ id = "AutoCollect", name = "Collecteur automatique", text = "Ton coffre se vide tout seul dans ta bourse", max = 1, basePrice = 250000, priceGrowth = 1, level = 15 },
 }

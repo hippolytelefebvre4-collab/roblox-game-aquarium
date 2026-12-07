@@ -10,6 +10,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local EventClock = require(Shared.EventClock)
 local FishConfig = require(Shared.Config.Fish)
 local Fishing = require(Shared.Config.Fishing)
 local WorldConfig = require(Shared.Config.World)
@@ -156,7 +157,13 @@ Net.handle("Reel", function(player, token, success)
 	end
 	local data = DataService.get(player)
 	data.Stats.Fished += 1
-	local text = RewardService.grantAll(player, session.loot, "Fishing")
+	local loot = session.loot
+	local weekend = EventClock.weekend(os.time())
+	if weekend and weekend.id == "Fishing" then
+		loot = table.clone(loot)
+		table.move(session.loot, 1, #session.loot, #loot + 1, loot) -- week-end : prise ×2
+	end
+	local text = RewardService.grantAll(player, loot, "Fishing")
 	ProgressService.add(player, "Fish")
 	return { ok = true, caught = true, text = text, tier = session.tier }
 end)

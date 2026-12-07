@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Levels = require(Shared.Config.Levels)
+local EventClock = require(Shared.EventClock)
 local Net = require(Shared.Net)
 local Rewards = require(Shared.Rewards)
 local AquariumService = require(script.Parent.AquariumService)
@@ -16,6 +17,10 @@ function LevelService.addXP(player: Player, amount: number)
 	local data = DataService.get(player)
 	if not data or amount <= 0 then
 		return
+	end
+	local weekend = EventClock.weekend(os.time())
+	if weekend and weekend.id == "XP" then
+		amount *= 2
 	end
 	data.XP += math.floor(amount)
 	while data.Level < Levels.Max and data.XP >= Levels.xpToNext(data.Level) do

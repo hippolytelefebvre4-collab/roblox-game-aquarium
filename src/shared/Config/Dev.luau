@@ -5,4 +5,6 @@ return {
 	TimeScale = 1,
 	-- Envoie chaque remote 30 fois d'un coup au démarrage et affiche le résultat dans Output.
 	SpamTest = false,
+	-- Rejoue deux fois un faux reçu Robux (+100 perles) à l'arrivée : vérifie qu'il n'est donné qu'une fois.
+	ReceiptTest = false,
 }

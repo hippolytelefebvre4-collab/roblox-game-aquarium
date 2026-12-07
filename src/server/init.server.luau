@@ -30,7 +30,11 @@ local QuestService = require(Services.QuestService)
 local SocialService = require(Services.SocialService)
 require(Services.TradeService)
 local LeaderboardService = require(Services.LeaderboardService)
+local EventService = require(Services.EventService)
+local MonetizationService = require(Services.MonetizationService)
+require(Services.AnalyticsService)
 local Shared = game:GetService("ReplicatedStorage").Shared
+local Dev = require(Shared.Config.Dev)
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
 
@@ -45,6 +49,7 @@ WreckService.init()
 IncomeService.init()
 SocialService.init()
 LeaderboardService.init()
+EventService.init()
 
 -- Écran « Pendant ton absence… » : ce qui a éclos, grandi et été gagné.
 local function welcome(player: Player, data, hatched: { string }, earned: number)
@@ -74,6 +79,10 @@ local function onPlayerAdded(player: Player)
 		DecorationService.render(player)
 		QuestService.onLoaded(player, data)
 		SocialService.onLoaded(player)
+		MonetizationService.onLoaded(player, data)
+		if RunService:IsStudio() and Dev.ReceiptTest then
+			MonetizationService.receiptTest(player)
+		end
 		local hatched = EggService.catchUp(player, data)
 		local earned = IncomeService.catchUp(player, data)
 		welcome(player, data, hatched, earned)

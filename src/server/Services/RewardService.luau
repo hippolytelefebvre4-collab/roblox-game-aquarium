@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage.Shared
 local FishConfig = require(Shared.Config.Fish)
 local Growth = require(Shared.Growth)
 local Rewards = require(Shared.Rewards)
+local AnalyticsService = require(script.Parent.AnalyticsService)
 local AquariumService = require(script.Parent.AquariumService)
 local DataService = require(script.Parent.DataService)
 local LevelService = require(script.Parent.LevelService)
@@ -27,8 +28,10 @@ function RewardService.grant(player: Player, reward, source: string): string
 		DataService.addCoins(player, reward.amount)
 	elseif kind == "Pearls" then
 		data.Pearls += reward.amount
+		AnalyticsService.economy(player, "Source", "Pearls", reward.amount, data.Pearls, "Gameplay", source)
 	elseif kind == "Shells" then
 		data.Shells += reward.amount
+		AnalyticsService.economy(player, "Source", "Shells", reward.amount, data.Shells, "Gameplay", source)
 	elseif kind == "Egg" then
 		for _ = 1, reward.count or 1 do
 			ShopService.giveEgg(player, reward.id, source, true)

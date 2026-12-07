@@ -13,6 +13,7 @@ local DataConfig = require(Shared.Config.Data)
 local Economy = require(Shared.Config.Economy)
 local Net = require(Shared.Net)
 local ProfileStore = require(script.Parent.Parent.Packages.ProfileStore)
+local AnalyticsService = require(script.Parent.AnalyticsService)
 
 local DataService = {}
 
@@ -41,6 +42,7 @@ DataService.Template = {
 	Boosts = { LuckUntil = 0 },
 	Wreck = { OxygenLevel = 1, Keys = 0, ChestCooldowns = {} }, -- [coffre] = horodatage où il revient
 	Social = { Likes = {}, Visits = {}, LikesWeek = 0, LikesWeekId = 0, LikesTotal = 0 }, -- [UserId] = jour du dernier like / visite
+	Passes = {}, -- [id du pass] = true
 	Pet = "", -- uid du poisson porté en compagnon ("" = aucun)
 	IndexClaims = {}, -- ["Lagoon:25"] = true : paliers de l'Index déjà récompensés
 	LastOnline = 0,
@@ -191,6 +193,7 @@ function DataService.addCoins(player: Player, amount: number)
 	amount = math.floor(amount)
 	data.Coins += amount
 	data.TotalCoinsEarned += amount
+	AnalyticsService.economy(player, "Source", "Coins", amount, data.Coins, "Gameplay")
 	DataService.changed(player)
 end
 
@@ -201,6 +204,7 @@ function DataService.spendCoins(player: Player, amount: number): boolean
 		return false
 	end
 	data.Coins -= amount
+	AnalyticsService.economy(player, "Sink", "Coins", amount, data.Coins, "Shop")
 	DataService.changed(player)
 	return true
 end

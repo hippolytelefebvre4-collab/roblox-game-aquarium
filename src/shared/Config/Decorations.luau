@@ -24,6 +24,9 @@ Decorations.List = {
 	-- Exclusives (calendrier, roue, événements) : pas en boutique
 	{ id = "TideBanner", name = "Bannière des Marées", beauty = 10, color = c(60, 200, 200), size = Vector3.new(4, 8, 0.5), shape = "Block" },
 	{ id = "RainbowShell", name = "Coquillage arc-en-ciel", beauty = 18, color = c(255, 150, 220), size = Vector3.new(4, 3, 4), shape = "Ball", light = true },
+	-- Saisonnières (boutique de coquillages, voir Config/Events)
+	{ id = "SnowGlobe", name = "Boule à neige", beauty = 12, color = c(220, 240, 255), size = Vector3.new(4, 4, 4), shape = "Ball", light = true },
+	{ id = "BeachUmbrella", name = "Parasol de plage", beauty = 12, color = c(255, 110, 90), size = Vector3.new(1, 7, 1), shape = "Cylinder" },
 }
 
 Decorations.ById = {}

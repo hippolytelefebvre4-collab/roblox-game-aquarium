@@ -12,6 +12,8 @@ local Decorations = require(Shared.Config.Decorations)
 local Breeding = require(Shared.Config.Breeding)
 local MapConfig = require(Shared.Config.Map)
 local Quests = require(Shared.Config.Quests)
+local Events = require(Shared.Config.Events)
+local Monetization = require(Shared.Config.Monetization)
 local Fishing = require(Shared.Config.Fishing)
 local Rarities = require(Shared.Config.Rarities)
 local TidePools = require(Shared.Config.TidePools)
@@ -91,6 +93,31 @@ return function()
 	end
 	for _, rarity in Rarities.List do
 		assert(Breeding.Seconds[rarity.id], "délai de reproduction manquant : " .. rarity.id)
+	end
+	-- Événements et boutique de coquillages
+	for _, item in Events.Shop do
+		checkReward(item.reward, "Boutique coquillages")
+	end
+	for _, season in Events.Seasons do
+		assert(season.from < season.to, season.id .. " : dates")
+		for _, item in season.shop do
+			checkReward(item.reward, "Saison " .. season.id)
+			assert(item.price > 0, season.id .. " : prix")
+		end
+	end
+	for _, event in Events.List do
+		for _, reward in event.rewards or {} do
+			checkReward(reward, "Événement " .. event.id)
+		end
+		assert(not event.egg or Eggs.ById[event.egg], event.id .. " : œuf inconnu")
+	end
+	-- Robux : chaque produit a un effet connu, chaque œuf premium existe, ids Roblox uniques
+	local robloxIds = {}
+	for _, product in Monetization.Products do
+		assert(table.find({ "Pearls", "Egg", "Gift", "ServerLuck", "Restock", "InstantHatch", "Spins" }, product.kind), product.id .. " : type inconnu")
+		assert(not product.egg or Eggs.ById[product.egg], product.id .. " : œuf inconnu")
+		assert(product.productId == 0 or not robloxIds[product.productId], product.id .. " : id Roblox en double")
+		robloxIds[product.productId] = true
 	end
 	for _, gift in Daily.PlayTime do
 		for _, reward in gift.rewards do

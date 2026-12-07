@@ -6,7 +6,7 @@ return {
 	TankSize = Vector3.new(28, 11, 12), -- bassin principal (largeur, hauteur, profondeur)
 
 	StartIncubators = 3,
-	MaxIncubators = 12,
+	MaxIncubators = 15, -- 12 par amélioration + 3 avec le pass Couveuses VIP
 	StartFishSlots = 10, -- poissons dans l'aquarium
 	InventorySlots = 50, -- poissons rangés (ne grandissent pas, ne produisent pas)
 	EggSlots = 50, -- œufs en attente

@@ -129,6 +129,7 @@ Net.handle("ClaimQuest", function(player, kind, key)
 		if not step or q.StoryProgress < step.goal then
 			return { ok = false, reason = "Étape pas encore terminée." }
 		end
+		ProgressService.add(player, "StoryStep", q.Story, step.text) -- entonnoir du tutoriel (AnalyticsService)
 		q.Story += 1
 		q.StoryProgress = 0
 		return claim(player, step.rewards, "Story")

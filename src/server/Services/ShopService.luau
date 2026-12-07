@@ -57,18 +57,47 @@ function ShopService.featured(day: number): string
 	return pool[Random.new(day):NextInteger(1, #pool)]
 end
 
+-- Stock d'un réassort, tiré un cycle à l'avance (les VIP voient le prochain).
+local function roll()
+	local stock = {}
+	for _, egg in Eggs.List do
+		if egg.stock then
+			stock[egg.id] = if rng:NextNumber() < egg.stock.chance then egg.stock.perPlayer else 0
+		end
+	end
+	return stock
+end
+local nextStock = roll()
+
+-- Prochain réassort (pour les VIP) : [EggType] = quantité par joueur.
+function ShopService.preview()
+	return nextStock
+end
+
+-- Envoie l'aperçu du prochain réassort aux joueurs VIP.
+function ShopService.sendPreview(player: Player)
+	local data = DataService.get(player)
+	if data and data.Passes.VIP then
+		Net.fire("ShopPreview", player, nextStock, (state:GetAttribute("EndsAt") or 0))
+	end
+end
+
 local function restock(cycle: number)
 	state:SetAttribute("Cycle", cycle)
 	state:SetAttribute("EndsAt", (cycle + 1) * Eggs.RestockSeconds)
 	state:SetAttribute("Featured", ShopService.featured(Util.day(cycle * Eggs.RestockSeconds)))
+	local stock = nextStock
+	nextStock = roll()
 	for _, egg in Eggs.List do
 		if egg.stock then
-			local inStock = rng:NextNumber() < egg.stock.chance
-			state:SetAttribute(egg.id, if inStock then egg.stock.perPlayer else 0)
-			if inStock and egg.announce then
+			state:SetAttribute(egg.id, stock[egg.id])
+			if stock[egg.id] > 0 and egg.announce then
 				Net.fireAll("Notify", "✨ Un " .. egg.name .. " vient d'arriver à la Couveuse !", "reward")
 			end
 		end
+	end
+	for player in DataService.players() do
+		ShopService.sendPreview(player)
 	end
 end
 

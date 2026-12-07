@@ -9,6 +9,7 @@ local MapConfig = require(Shared.Config.Map)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
+local AnalyticsService = require(script.Parent.AnalyticsService)
 local AquariumService = require(script.Parent.AquariumService)
 local DataService = require(script.Parent.DataService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -68,6 +69,7 @@ Net.handle("BuyDecoration", function(player, id)
 			return { ok = false, reason = "Pas assez de perles." }
 		end
 		data.Pearls -= deco.price
+		AnalyticsService.economy(player, "Sink", "Pearls", deco.price, data.Pearls, "Shop", deco.id)
 		DataService.changed(player)
 	elseif not DataService.spendCoins(player, deco.price) then
 		return { ok = false, reason = "Pas assez de pièces." }

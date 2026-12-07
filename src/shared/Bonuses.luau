@@ -6,6 +6,7 @@ local AquariumConfig = require(Config.Aquarium)
 local Decorations = require(Config.Decorations)
 local Economy = require(Config.Economy)
 local FishConfig = require(Config.Fish)
+local Monetization = require(Config.Monetization)
 local Upgrades = require(Config.Upgrades)
 
 local Bonuses = {}
@@ -14,9 +15,14 @@ function Bonuses.level(data, id: string): number
 	return data.Aquarium.Upgrades[id] or 0
 end
 
+-- Game pass possédé (enregistré dans le profil par MonetizationService).
+function Bonuses.hasPass(data, id: string): boolean
+	return data.Passes[id] == true
+end
+
 -- Vitesse de croissance des poissons de l'aquarium (filtre). Le nourrissage s'ajoute par poisson.
 function Bonuses.growthSpeed(data): number
-	return 1 + Upgrades.FilterBonus * Bonuses.level(data, "Filter")
+	return (1 + Upgrades.FilterBonus * Bonuses.level(data, "Filter")) * (if Bonuses.hasPass(data, "DoubleGrowth") then 2 else 1)
 end
 
 function Bonuses.incubateSpeed(data): number
@@ -28,7 +34,16 @@ function Bonuses.fishSlots(data): number
 end
 
 function Bonuses.incubators(data): number
-	return math.min(AquariumConfig.MaxIncubators, AquariumConfig.StartIncubators + Bonuses.level(data, "Incubators"))
+	local vip = if Bonuses.hasPass(data, "VIPIncubators") then Monetization.VIPIncubators else 0
+	return math.min(AquariumConfig.MaxIncubators, AquariumConfig.StartIncubators + Bonuses.level(data, "Incubators") + vip)
+end
+
+function Bonuses.inventorySlots(data): number
+	return AquariumConfig.InventorySlots + (if Bonuses.hasPass(data, "GiantInventory") then Monetization.GiantInventorySlots else 0)
+end
+
+function Bonuses.autoCollect(data): boolean
+	return Bonuses.level(data, "AutoCollect") > 0 or Bonuses.hasPass(data, "AutoCollect")
 end
 
 function Bonuses.offlineCap(data): number
@@ -54,11 +69,11 @@ function Bonuses.beautyBonus(data): number
 	return math.min(Decorations.MaxBonus, Bonuses.beauty(data) * Decorations.BonusPerBeauty)
 end
 
--- Multiplicateur du revenu passif : lampe × beauté × renaissances × game pass.
+-- Multiplicateur du revenu passif : lampe × beauté × renaissances × VIP.
 function Bonuses.incomeMultiplier(data): number
 	local lamp = 1 + Upgrades.LampBonus * Bonuses.level(data, "Lamp")
 	local rebirth = 1 + Economy.RebirthIncomeBonus * data.Rebirths
-	local pass = if data.Passes and data.Passes.DoubleIncome then 2 else 1
+	local pass = if Bonuses.hasPass(data, "VIP") then Monetization.VIPIncome else 1
 	return lamp * (1 + Bonuses.beautyBonus(data)) * rebirth * pass
 end
 

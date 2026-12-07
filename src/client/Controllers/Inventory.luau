@@ -148,7 +148,7 @@ local function fishRows(data)
 		end)
 	end
 	header.Text = string.format("Aquarium %d/%d · Sac %d/%d", inAquarium, Bonuses.fishSlots(data),
-		#entries - inAquarium, AquariumConfig.InventorySlots)
+		#entries - inAquarium, Bonuses.inventorySlots(data))
 	return #entries
 end
 

@@ -18,7 +18,7 @@ local ProgressService = require(script.Parent.ProgressService)
 local UpgradeService = {}
 
 -- Applique un nouveau réglage de croissance à tous les poissons de l'aquarium (âge acquis figé d'abord).
-local function regrow(player: Player, data, now: number, change)
+function UpgradeService.regrow(player: Player, data, now: number, change)
 	for uid, fish in data.Fish do
 		if fish.Location == "Aquarium" and fish.GrowingSince then
 			Growth.settle(fish, now)
@@ -47,7 +47,7 @@ Net.handle("BuyUpgrade", function(player, id)
 	data.Aquarium.Upgrades[id] = level + 1
 	if id == "Filter" then
 		local speed = Bonuses.growthSpeed(data)
-		regrow(player, data, os.time(), function(fish)
+		UpgradeService.regrow(player, data, os.time(), function(fish)
 			fish.Speed = speed
 		end)
 	end
@@ -71,7 +71,7 @@ Net.handle("FeedAll", function(player)
 		return { ok = false, reason = "Ils n'ont plus faim. Reviens dans " .. math.ceil((ready - now) / 60) .. " min." }
 	end
 	data.Aquarium.FedAt = now
-	regrow(player, data, now, function(fish)
+	UpgradeService.regrow(player, data, now, function(fish)
 		fish.FeedFrom, fish.FeedUntil = now, now + Upgrades.Feed.seconds
 	end)
 	DataService.changed(player)

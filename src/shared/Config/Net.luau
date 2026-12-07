@@ -44,7 +44,10 @@ return {
 		TradeReady = 0.5,
 		TradeConfirm = 0.5,
 		TradeCancel = 0.5,
+		-- Phase 6
+		SetGiftTarget = 0.5,
+		BuyEventItem = 0.3,
 	},
 	-- Serveur -> client (RemoteEvent)
-	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState", "LevelUp", "Announce", "TradeInvited", "TradeState" },
+	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState", "LevelUp", "Announce", "TradeInvited", "TradeState", "ShopPreview" },
 }
