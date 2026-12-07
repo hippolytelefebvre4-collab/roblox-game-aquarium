@@ -13,6 +13,7 @@ local IncomeService = require(Services.IncomeService)
 local MapService = require(Services.MapService)
 require(Services.ShopService)
 require(Services.RewardService)
+local FishingService = require(Services.FishingService)
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
@@ -57,6 +58,7 @@ local function onPlayerAdded(player: Player)
 		-- ne devrait pas arriver si Game Settings limite le serveur à 8 joueurs
 		Net.notify(player, "Plus de parcelle libre sur ce serveur.", "warning")
 	end
+	FishingService.giveRod(player)
 	DataService.sync(player)
 end
 

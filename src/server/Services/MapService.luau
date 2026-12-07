@@ -80,6 +80,18 @@ local function npc(name: string, cf: CFrame, color: Color3, parent: Instance)
 	return model
 end
 
+-- Prompt « E » sur un élément : le client écoute son nom (ShopPrompt, WheelPrompt...).
+local function prompt(parent: Instance, name: string, action: string, object: string, distance: number?)
+	local p = Instance.new("ProximityPrompt")
+	p.Name = name
+	p.ActionText = action
+	p.ObjectText = object
+	p.MaxActivationDistance = distance or 12
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
+end
+
 local function folder(name: string, parent: Instance)
 	local f = Instance.new("Folder")
 	f.Name = name
@@ -181,7 +193,8 @@ local function buildSpawn(map: Instance)
 	label(lamp, "Le Phare", 8, 1000)
 
 	-- Roue de la Fortune (Phase 2), Tableau des Quêtes, Calendrier des Marées, bouteille des codes, classements
-	cylinder("FortuneWheel", lighthouse * CFrame.new(-16, 9, -6) * CFrame.Angles(0, 0, math.rad(90)), 1.5, 16, COLORS.gold, f)
+	local wheel = cylinder("FortuneWheel", lighthouse * CFrame.new(-16, 9, -6) * CFrame.Angles(0, 0, math.rad(90)), 1.5, 16, COLORS.gold, f)
+	prompt(wheel, "WheelPrompt", "Tourner la roue", "Roue du Phare", 16)
 	local board = part({ Name = "QuestBoard", Size = Vector3.new(12, 8, 1), Color = Color3.fromRGB(190, 150, 100),
 		CFrame = cf * CFrame.new(-28, 5, 0) * CFrame.Angles(0, math.rad(90), 0), Parent = f })
 	label(board, "Tableau des Quêtes", 6, 80)
@@ -189,9 +202,11 @@ local function buildSpawn(map: Instance)
 	local calendar = part({ Name = "TideCalendar", Size = Vector3.new(12, 8, 1), Color = COLORS.turquoise,
 		CFrame = cf * CFrame.new(28, 5, 0) * CFrame.Angles(0, math.rad(-90), 0), Parent = f })
 	label(calendar, "Calendrier des Marées", 6, 80)
+	prompt(calendar, "CalendarPrompt", "Voir", "Calendrier des Marées")
 	local bottle = cylinder("CodesBottle", cf * CFrame.new(20, 4, 22) * CFrame.Angles(math.rad(20), 0, 0), 8, 3.5,
 		Color3.fromRGB(120, 200, 150), f, { Material = Enum.Material.Glass, Transparency = 0.3 })
 	label(bottle, "Codes", 5, 60)
+	prompt(bottle, "CodesPrompt", "Entrer un code", "Bouteille à la mer")
 	for i, title in { "Plus riches", "Plus grande collection", "Aquarium le plus aimé" } do
 		local lb = part({ Name = "Leaderboard" .. i, Size = Vector3.new(14, 10, 1), Material = Enum.Material.Neon,
 			Color = Color3.fromRGB(30, 60, 110), CFrame = cf * CFrame.new((i - 2) * 18, 7, 34), Parent = f })
@@ -208,13 +223,7 @@ local function buildHatchery(map: Instance)
 	label(shell, "La Couveuse", 26, 1000)
 	part({ Name = "Floor", Size = Vector3.new(36, 1, 36), Color = Color3.fromRGB(240, 220, 200), CFrame = cf * CFrame.new(0, -0.3, 10), Parent = f })
 	local counter = part({ Name = "EggCounter", Size = Vector3.new(16, 3.5, 3), Color = COLORS.wood, CFrame = cf * CFrame.new(0, 1.75, 6), Parent = f })
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "ShopPrompt" -- ouvre la boutique côté client
-	prompt.ActionText = "Acheter des œufs"
-	prompt.ObjectText = "Perla"
-	prompt.MaxActivationDistance = 14
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = counter
+	prompt(counter, "ShopPrompt", "Acheter des œufs", "Perla", 14)
 	part({ Name = "RestockClock", Size = Vector3.new(6, 6, 0.5), Material = Enum.Material.Neon, Color = COLORS.gold,
 		CFrame = cf * CFrame.new(0, 12, 12), Parent = f })
 	npc("Perla", cf * CFrame.new(0, 0, 10), Color3.fromRGB(255, 150, 200), f)
@@ -243,7 +252,8 @@ local function buildPier(map: Instance)
 			Color = if i % 2 == 0 then Color3.new(1, 1, 1) else Color3.fromRGB(230, 60, 60),
 			CFrame = cf * CFrame.new(side * 8, MapConfig.SeaLevel - G + 0.5, z), Parent = f })
 	end
-	npc("Papy Ancre", CFrame.lookAt(start, finish) * CFrame.new(3, 1, 6), Color3.fromRGB(60, 90, 140), f)
+	local papy = npc("Papy Ancre", CFrame.lookAt(start, finish) * CFrame.new(3, 1, 6), Color3.fromRGB(60, 90, 140), f)
+	prompt(papy.PrimaryPart, "RodShopPrompt", "Cannes à pêche", "Papy Ancre")
 end
 
 local function buildTidePools(map: Instance)
