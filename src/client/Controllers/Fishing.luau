@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage.Shared
 local Fishing = require(Shared.Config.Fishing)
 local MapConfig = require(Shared.Config.Map)
 local Net = require(Shared.Net)
+local FX = require(script.Parent.FX)
 local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
@@ -85,6 +86,8 @@ local function finish(success: boolean)
 		UI.feedback(response)
 	elseif response.caught then
 		UI.toast("🎣 Tu as pêché : " .. response.text .. " !", "reward")
+		FX.sound("splash", 0.6)
+		FX.vibrate(0.8, 0.25)
 	else
 		UI.toast("Le poisson s'est échappé…", "warning")
 	end

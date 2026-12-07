@@ -1,0 +1,95 @@
+-- Écran de chargement (ReplicatedFirst : s'affiche avant tout le reste).
+-- Reste jusqu'au chargement du jeu et à la réception des données du joueur (remote Sync), 20 s au plus.
+
+local Players = game:GetService("Players")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+ReplicatedFirst:RemoveDefaultLoadingScreen()
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Loading"
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 100
+gui.ResetOnSpawn = false
+
+local background = Instance.new("Frame")
+background.Size = UDim2.fromScale(1, 1)
+background.BackgroundColor3 = Color3.fromRGB(18, 52, 86)
+background.Parent = gui
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new(Color3.fromRGB(40, 150, 200), Color3.fromRGB(15, 40, 80))
+gradient.Rotation = 90
+gradient.Parent = background
+
+local function text(content: string, y: number, size: number)
+	local label = Instance.new("TextLabel")
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, y)
+	label.Size = UDim2.new(0.9, 0, 0, size + 10)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.5
+	label.Text = content
+	label.Parent = background
+	return label
+end
+
+text("Grow an Aquarium", 0.38, 64)
+text("Port Corail", 0.48, 30)
+local tip = text("Les poissons grandissent même quand tu n'es pas là !", 0.75, 20)
+local fish = text("🐠", 0.6, 48)
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local tips = {
+	"Les poissons grandissent même quand tu n'es pas là !",
+	"La Couveuse se réassortit toutes les 5 minutes.",
+	"À marée basse, les bassins cachent des œufs rares.",
+	"La nuit, certaines mutations n'apparaissent qu'à cette heure-là…",
+	"Deux parents dorés : 20 % de chance d'un bébé doré !",
+}
+local running = true
+task.spawn(function()
+	local i = 1
+	while running do
+		fish.Rotation = math.sin(os.clock() * 3) * 15
+		if os.clock() % 4 < 0.05 then
+			i = i % #tips + 1
+			tip.Text = tips[i]
+		end
+		task.wait(0.03)
+	end
+end)
+
+-- Attend le jeu chargé et les premières données (ou 20 s, pour ne jamais bloquer).
+local start = os.clock()
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+local synced = false
+task.spawn(function()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes", 20)
+	local sync = remotes and remotes:WaitForChild("Sync", 20)
+	if sync then
+		sync.OnClientEvent:Once(function()
+			synced = true
+		end)
+	end
+end)
+while not synced and os.clock() - start < 20 do
+	task.wait(0.1)
+end
+
+running = false
+local fade = TweenInfo.new(0.6)
+TweenService:Create(background, fade, { BackgroundTransparency = 1 }):Play()
+for _, child in background:GetChildren() do
+	if child:IsA("TextLabel") then
+		TweenService:Create(child, fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end
+end
+task.wait(0.6)
+gui:Destroy()

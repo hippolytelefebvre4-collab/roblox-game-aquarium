@@ -1,21 +1,23 @@
--- Effets côté client : sons courts et confettis. Sons intégrés à Roblox en attendant de vrais sons (Phase 7).
+-- Effets côté client : sons courts, confettis, pièces qui volent, vibration. Sons : Config/Audio.
 
+local HapticService = game:GetService("HapticService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local Audio = require(game:GetService("ReplicatedStorage").Shared.Config.Audio)
 local UI = require(script.Parent.UI)
 
 local FX = {}
 
-local SOUNDS = {
-	click = "rbxasset://sounds/clickfast.wav",
-	pop = "rbxasset://sounds/electronicpingshort.wav",
-	swoosh = "rbxasset://sounds/swoosh.wav",
-	splash = "rbxasset://sounds/impact_water.mp3",
-	reward = "rbxasset://sounds/electronicpingshort.wav",
-}
+local SOUNDS = Audio.Sounds
+
+-- Réglage « Effets sonores » (Paramètres) : lu dans les données du joueur.
+FX.enabled = true
 
 function FX.sound(name: string, volume: number?, pitch: number?)
+	if not FX.enabled then
+		return
+	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = SOUNDS[name] or name
 	sound.Volume = volume or 0.5
@@ -44,6 +46,38 @@ function FX.confetti(count: number?)
 		}):Play()
 		task.delay(duration, piece.Destroy, piece)
 	end
+end
+
+-- Pièces qui volent du centre de l'écran vers le compteur, avec une cascade de sons.
+function FX.coins(count: number?)
+	count = math.clamp(count or 8, 1, 16)
+	for i = 1, count do
+		task.delay(i * 0.05, function()
+			local coin = UI.make("TextLabel", {
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + (math.random() - 0.5) * 0.2, 0.5 + (math.random() - 0.5) * 0.2),
+				Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, TextSize = 30, Text = "🪙", ZIndex = 28,
+			}, UI.gui)
+			TweenService:Create(coin, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(0.5, -60, 0, 75), TextTransparency = 0.3,
+			}):Play()
+			task.delay(0.6, function()
+				coin:Destroy()
+				FX.sound("coins", 0.25, 1 + i * 0.04)
+			end)
+		end)
+	end
+end
+
+-- Petite vibration (manette ou mobile compatible) ; sans effet ailleurs.
+function FX.vibrate(strength: number?, duration: number?)
+	for _, input in { Enum.UserInputType.Gamepad1, Enum.UserInputType.Touch } do
+		pcall(HapticService.SetMotor, HapticService, input, Enum.VibrationMotor.Large, strength or 0.6)
+	end
+	task.delay(duration or 0.2, function()
+		for _, input in { Enum.UserInputType.Gamepad1, Enum.UserInputType.Touch } do
+			pcall(HapticService.SetMotor, HapticService, input, Enum.VibrationMotor.Large, 0)
+		end
+	end)
 end
 
 return FX

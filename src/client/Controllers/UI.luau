@@ -55,6 +55,15 @@ end
 UI.gui = UI.make("ScreenGui", { Name = "Hud", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling },
 	Players.LocalPlayer:WaitForChild("PlayerGui"))
 
+-- Mise à l'échelle mobile : l'interface est dessinée pour 1280×720 et réduite sur les petits écrans.
+local uiScale = UI.make("UIScale", {}, UI.gui)
+local function rescale()
+	local size = workspace.CurrentCamera.ViewportSize
+	uiScale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1)
+end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+rescale()
+
 -- Fenêtre centrale avec titre et bouton fermer. Une seule fenêtre ouverte à la fois.
 local openWindow: Frame? = nil
 

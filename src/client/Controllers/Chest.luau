@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local FX = require(script.Parent.FX)
 local Hud = require(script.Parent.Hud)
 local UI = require(script.Parent.UI)
 
@@ -47,6 +48,7 @@ local popup = UI.make("TextLabel", {
 }, UI.gui)
 
 Net.on("Collected", function(amount)
+	FX.coins(math.ceil(math.log10(math.max(10, amount))) * 3) -- plus de pièces pour les grosses collectes
 	popup.Text = "+" .. Hud.thousands(amount) .. " 🪙"
 	popup.Position = UDim2.fromScale(0.5, 0.42)
 	popup.TextTransparency = 0

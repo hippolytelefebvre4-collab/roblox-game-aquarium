@@ -47,6 +47,8 @@ return {
 		-- Phase 6
 		SetGiftTarget = 0.5,
 		BuyEventItem = 0.3,
+		-- Phase 7
+		SaveSetting = 0.5,
 	},
 	-- Serveur -> client (RemoteEvent)
 	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState", "LevelUp", "Announce", "TradeInvited", "TradeState", "ShopPreview" },

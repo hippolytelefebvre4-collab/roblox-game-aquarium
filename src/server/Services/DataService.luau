@@ -209,6 +209,18 @@ function DataService.spendCoins(player: Player, amount: number): boolean
 	return true
 end
 
+-- Paramètres du joueur (musique, effets) : seulement des booléens connus.
+local SETTINGS = { Music = true, Effects = true }
+Net.handle("SaveSetting", function(player, key, value)
+	local data = DataService.get(player)
+	if not data or not SETTINGS[key] or type(value) ~= "boolean" then
+		return { ok = false, reason = "Réglage inconnu." }
+	end
+	data.Settings[key] = value
+	DataService.changed(player)
+	return { ok = true }
+end)
+
 Players.PlayerRemoving:Connect(function(player)
 	syncQueued[player] = nil
 	local profile = profiles[player]

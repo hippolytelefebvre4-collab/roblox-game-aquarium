@@ -18,18 +18,20 @@ local pearls = UI.make("TextLabel", {
 	TextSize = 26, Text = "⚪ …",
 }, top)
 
--- Rangée de boutons en bas au centre
-local bar = UI.make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(0, 64),
-	AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
+-- Rangée de boutons en bas, défilable au doigt quand l'écran est trop étroit (mobile).
+local bar = UI.make("ScrollingFrame", {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 74),
+	BackgroundTransparency = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X,
+	ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 4, ElasticBehavior = Enum.ElasticBehavior.Always,
 }, UI.gui)
 UI.make("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder,
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
 }, bar)
 
 function Hud.addButton(text: string, order: number, onClick)
 	return UI.button({
-		Size = UDim2.fromOffset(130, 64), BackgroundColor3 = UI.Panel, TextSize = 22, Text = text, LayoutOrder = order,
+		Size = UDim2.fromOffset(118, 64), BackgroundColor3 = UI.Panel, TextSize = 19, Text = text, LayoutOrder = order,
 	}, bar, onClick)
 end
 

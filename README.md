@@ -43,8 +43,10 @@ Attention : la publication **remplace** la place. Tout ce qui est ajouté à la 
 
 | Dossier | Contenu |
 |---|---|
-| `src/shared/Config` | **Tout l'équilibrage** : `Fish` (espèces, stades), `Eggs` (prix, durées, tables de tirage), `Rarities`, `Economy`, `Aquarium`, `Map`, `Net` (anti-spam par remote), `Data` (sauvegarde), `Dev` |
-| `src/shared` | `Growth` (croissance et revenu calculés depuis des horodatages), `Layout` (positions sur l'île), `Net` (remotes centralisés), `Weighted` (tirages pondérés), `Format`, `Util` |
-| `src/server/Services` | `DataService` (ProfileStore, migrations), `MapService` (île), `AquariumService` (parcelles), `ShopService` (achat d'œufs), `EggService` (incubateurs, éclosion), `FishService` (vente, rangement, verrou), `IncomeService` (coffre, hors ligne), `ClockService` (boucle 1 s) |
+| `src/shared/Config` | **Tout l'équilibrage** : `Fish`, `Eggs`, `Rarities`, `Mutations`, `Economy`, `Aquarium`, `Upgrades`, `Decorations`, `Levels`, `Breeding`, `Quests`, `Index`, `Fishing`, `TidePools`, `Wreck`, `Wheel`, `Daily`, `Codes`, `World`, `Social`, `Events` (événements, week-ends, saisons), `Monetization` (ids Robux), `Audio`, `Map`, `Net` (anti-spam par remote), `Data`, `Dev` |
+| `src/shared` | `Growth` (croissance et revenu depuis des horodatages), `Bonuses` (améliorations, beauté, passes), `EventClock`, `World` (jour/nuit, météo), `Rewards`, `IndexProgress`, `Layout`, `Net`, `Weighted`, `Format`, `Util` |
+| `src/server/Services` | Données : `DataService` (ProfileStore, migrations) · Monde : `MapService`, `WorldService`, `ClockService` · Aquarium : `AquariumService`, `EggService`, `FishService`, `IncomeService`, `UpgradeService`, `DecorationService`, `BreedingService`, `RebirthService` · Sources d'œufs : `ShopService`, `FishingService`, `TidePoolService`, `WreckService`, `WheelService`, `DailyService`, `CodesService` · Progression : `ProgressService` (relais), `LevelService`, `QuestService`, `IndexService`, `RewardService` · Social : `SocialService`, `TradeService`, `AnnounceService`, `LeaderboardService` · `EventService`, `MonetizationService`, `AnalyticsService` |
 | `src/server` | `init.server` (arrivée des joueurs), `SelfCheck` (vérifications en Studio), `Packages/ProfileStore` |
-| `src/client/Controllers` | `State`, `UI`, `Hud`, `Home`, `Shop`, `Incubators`, `Fish` (poissons animés côté client), `Chest`, `Welcome`, `Inventory` |
+| `src/client/Controllers` | Un contrôleur par écran : `Hud`, `UI`, `State`, `Shop`, `Incubators`, `Fish`, `Inventory`, `Fishing`, `Tides`, `Wheel`, `Daily`, `Codes`, `World`, `Index`, `Dive`, `Upgrades`, `Decorations`, `Breeding`, `Rebirth`, `Quests` (tutoriel), `Social`, `Trade`, `Store`, `Events`, `Settings` (musique), `FX` |
+| `src/replicatedfirst` | Écran de chargement |
+| `docs` | `ECONOMIE.md` (progression attendue), `LANCEMENT.md` (ids à remplir, formats d'images, notifications) |

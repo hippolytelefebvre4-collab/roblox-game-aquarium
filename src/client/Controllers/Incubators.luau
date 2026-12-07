@@ -19,6 +19,7 @@ local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local State = require(script.Parent.State)
+local FX = require(script.Parent.FX)
 local UI = require(script.Parent.UI)
 
 local player = Players.LocalPlayer
@@ -226,6 +227,19 @@ Net.on("Hatched", function(info)
 	task.delay(2.5, function()
 		banner.Visible = false
 	end)
+	-- Légendaire et plus : ralenti du son, confettis, caméra qui se rapproche un instant.
+	if rarity.order >= Rarities.ById.Legendary.order then
+		FX.sound("reward", 0.8, 0.6)
+		FX.confetti(100)
+		local camera = workspace.CurrentCamera
+		local fov = camera.FieldOfView
+		TweenService:Create(camera, TweenInfo.new(0.4), { FieldOfView = fov - 20 }):Play()
+		task.delay(1.6, function()
+			TweenService:Create(camera, TweenInfo.new(0.6), { FieldOfView = fov }):Play()
+		end)
+	else
+		FX.sound("pop", 0.6, 1.2)
+	end
 	if info.Location == "Inventory" then
 		UI.toast("Aquarium plein : " .. species.name .. " est rangé dans ton inventaire.", "warning")
 	end
