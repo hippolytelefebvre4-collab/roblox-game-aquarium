@@ -16,7 +16,7 @@ const files = { 'three.module.js': threeFile };
     route.fulfill({ body: fs.readFileSync(file), contentType: type });
   });
   page.on('pageerror', e => console.error('erreur page :', e.message));
-  for (const view of ['all', 'small', 'tall']) {
+  for (const view of ['all', 'small', 'tall', 'nature']) {
     await page.goto('http://preview.local/index.html?view=' + view);
     await page.waitForFunction(() => document.title === 'prêt', null, { timeout: 60000 });
     await page.screenshot({ path: path.join(out, `apercu-${view}.png`) });

@@ -342,7 +342,8 @@ local function buildSpawn(map: Instance)
 		{ Material = M.Glass, Transparency = 0.4, CanCollide = false })
 	local lamp = P.ball("Lamp", lighthouse * CFrame.new(0, 73, 0), Vector3.new(4.5, 4.5, 4.5), Color3.fromRGB(255, 240, 180), lf,
 		{ Material = M.Neon })
-	P.light(lamp, Color3.fromRGB(255, 230, 170), 60, 2)
+	P.nightLight(lamp, P.light(lamp, Color3.fromRGB(255, 230, 170), 60, 2))
+	game:GetService("CollectionService"):AddTag(lamp, "LighthouseLamp") -- faisceau tournant la nuit (client)
 	for k, d in { 9, 7, 5, 3 } do
 		P.cylinder("LanternRoof", lighthouse * CFrame.new(0, 75.5 + k * 1.1, 0), 1.1, d, C.coral, lf)
 	end
@@ -956,6 +957,13 @@ local function buildLighting()
 	rays.Intensity = 0.06
 	rays.Spread = 0.6
 	rays.Parent = Lighting
+	-- ciel : soleil, lune et étoiles (visibles la nuit, World.luau règle le reste)
+	local sky = Instance.new("Sky")
+	sky.StarCount = 3000
+	sky.CelestialBodiesShown = true
+	sky.SunAngularSize = 16
+	sky.MoonAngularSize = 9
+	sky.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.5
 	bloom.Size = 28

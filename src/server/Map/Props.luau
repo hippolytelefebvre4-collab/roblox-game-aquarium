@@ -2,7 +2,16 @@
 -- Tout est en pièces simples, style cartoon : couleurs vives, formes arrondies, détails (anneaux, ferrures, planches).
 -- Aperçu 3D sans Roblox : tools/preview (même géométrie, à garder en phase).
 
+local CollectionService = game:GetService("CollectionService")
+
 local Props = {}
+
+-- Tags lus par le client (World.luau) : « Lantern » = vitre qui s'allume la nuit, « NightLight » = lumière nocturne.
+function Props.nightLight(lantern: BasePart, light: Light)
+	CollectionService:AddTag(lantern, "Lantern")
+	CollectionService:AddTag(light, "NightLight")
+	light:SetAttribute("NightBrightness", light.Brightness)
+end
 
 Props.Colors = {
 	wood = Color3.fromRGB(160, 110, 70),
@@ -241,14 +250,21 @@ function Props.palm(cf: CFrame, height: number, parent: Instance, rng: Random)
 	return model
 end
 
--- Arbre rond (feuillu) pour les collines.
+-- Arbre rond (feuillu) : tronc, deux branches, feuillage en grappe de boules (trois verts).
 function Props.tree(cf: CFrame, size: number, parent: Instance, rng: Random)
 	local model = Props.model("Tree", parent)
 	cylinder("Trunk", cf * CFrame.new(0, size * 0.5, 0), size, size * 0.18, C.trunk, model, { Material = Enum.Material.Wood })
-	for k = 1, 3 do
-		local s = size * rng:NextNumber(0.7, 1)
-		ball("Foliage", cf * CFrame.new(rng:NextNumber(-0.3, 0.3) * size, size * (0.95 + k * 0.12), rng:NextNumber(-0.3, 0.3) * size),
-			Vector3.new(s, s * 0.85, s), if k == 2 then C.darkLeaf else C.leaf, model, { CanCollide = false })
+	for _, side in { -1, 1 } do
+		part({ Name = "Branch", Size = Vector3.new(size * 0.09, size * 0.45, size * 0.09), Color = C.trunk, Material = Enum.Material.Wood,
+			CFrame = cf * CFrame.new(side * size * 0.12, size * 0.75, 0) * CFrame.Angles(0, 0, math.rad(-side * 40)), Parent = model })
+	end
+	local greens = { C.leaf, C.darkLeaf, C.leaf:Lerp(C.gold, 0.15) }
+	for k = 1, 6 do
+		local s = size * rng:NextNumber(0.5, 0.75)
+		local a = k * math.pi / 3 + rng:NextNumber(-0.3, 0.3)
+		local r = if k == 6 then 0 else size * 0.28
+		ball("Foliage", cf * CFrame.new(math.cos(a) * r, size * (if k == 6 then 1.35 else 1.0) + rng:NextNumber(-0.1, 0.1) * size, math.sin(a) * r),
+			Vector3.new(s, s * 0.85, s), greens[k % 3 + 1], model, { CanCollide = false })
 	end
 	return model
 end
@@ -273,13 +289,15 @@ end
 
 function Props.rock(cf: CFrame, size: number, parent: Instance, rng: Random)
 	local model = Props.model("Rock", parent)
-	for _ = 1, 2 do
-		local s = size * rng:NextNumber(0.6, 1)
-		part({ Name = "Stone", Material = Enum.Material.Rock, Size = Vector3.new(s, s * 0.7, s * 0.9),
-			Color = C.rock:Lerp(Color3.fromRGB(170, 160, 140), rng:NextNumber()),
-			CFrame = cf * CFrame.new(rng:NextNumber(-0.3, 0.3) * size, s * 0.2, rng:NextNumber(-0.3, 0.3) * size)
-				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, math.pi), rng:NextNumber(-0.4, 0.4)),
-			Parent = model })
+	-- gros galet arrondi, un moyen, deux petits ; teintes de gris chaud
+	for k, scale in { 1, 0.65, 0.3, 0.25 } do
+		local s = size * scale * rng:NextNumber(0.85, 1)
+		local spread = if k == 1 then 0 else size * 0.55
+		local a = rng:NextNumber(0, math.pi * 2)
+		ball("Stone", cf * CFrame.new(math.cos(a) * spread, s * 0.2, math.sin(a) * spread)
+			* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, math.pi), rng:NextNumber(-0.3, 0.3)),
+			Vector3.new(s, s * 0.7, s * 0.9), C.rock:Lerp(Color3.fromRGB(176, 166, 146), rng:NextNumber()), model,
+			{ Material = Enum.Material.Rock })
 	end
 	return model
 end
@@ -316,7 +334,7 @@ function Props.lamp(cf: CFrame, parent: Instance)
 	part({ Name = "Cap", Size = Vector3.new(2.2, 0.35, 2.2), Color = C.navy, CFrame = cf * CFrame.new(0, 11.2, 0), Parent = model })
 	part({ Name = "Cap", Size = Vector3.new(1.4, 0.4, 1.4), Color = C.navy, CFrame = cf * CFrame.new(0, 11.55, 0), Parent = model })
 	ball("Finial", cf * CFrame.new(0, 12, 0), Vector3.new(0.6, 0.6, 0.6), C.gold, model, { Material = Enum.Material.Metal })
-	Props.light(lantern, Color3.fromRGB(255, 210, 150), 20, 1.2)
+	Props.nightLight(lantern, Props.light(lantern, Color3.fromRGB(255, 210, 150), 20, 1.2))
 	return model
 end
 
@@ -473,11 +491,18 @@ function Props.bunting(from: Vector3, to: Vector3, parent: Instance)
 end
 
 function Props.seaweed(cf: CFrame, parent: Instance, rng: Random)
+	-- brins ondulés : tronçons qui penchent à gauche puis à droite, du vert foncé au vert clair
 	for _ = 1, 3 do
-		local h = rng:NextNumber(3, 7)
-		part({ Name = "Seaweed", Size = Vector3.new(0.4, h, 0.4), Color = Color3.fromRGB(60, 150, 90), CanCollide = false,
-			CFrame = cf * CFrame.new(rng:NextNumber(-1, 1), h / 2, rng:NextNumber(-1, 1)) * CFrame.Angles(rng:NextNumber(-0.2, 0.2), 0, rng:NextNumber(-0.2, 0.2)),
-			Parent = parent })
+		local c = cf * CFrame.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
+		local count = rng:NextInteger(3, 5)
+		for j = 1, count do
+			local h = rng:NextNumber(1.4, 2)
+			c *= CFrame.Angles(0, 0, math.rad(if j % 2 == 0 then 18 else -18))
+			part({ Name = "Seaweed", Size = Vector3.new(0.7, h, 0.25), CanCollide = false,
+				Color = Color3.fromRGB(50, 130, 80):Lerp(Color3.fromRGB(120, 200, 110), j / count),
+				CFrame = c * CFrame.new(0, h / 2, 0), Parent = parent })
+			c *= CFrame.new(0, h * 0.9, 0)
+		end
 	end
 end
 
@@ -488,16 +513,27 @@ function Props.starfish(cf: CFrame, color: Color3, parent: Instance)
 	end
 end
 
--- Corail : quelques boules et branches colorées.
+-- Corail : tiges qui se ramifient, bouts arrondis plus clairs, et une boule de corail-cerveau au pied.
 function Props.coral(cf: CFrame, parent: Instance, rng: Random)
 	local color = ({ C.coral, C.pink, Color3.fromRGB(170, 120, 255), C.gold })[rng:NextInteger(1, 4)]
-	for _ = 1, 4 do
-		local h = rng:NextNumber(1.5, 4)
-		part({ Name = "Coral", Size = Vector3.new(0.8, h, 0.8), Color = color, CanCollide = false,
-			CFrame = cf * CFrame.new(rng:NextNumber(-1.5, 1.5), h / 2, rng:NextNumber(-1.5, 1.5)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4)),
-			Parent = parent })
+	local tip = color:Lerp(C.white, 0.35)
+	local function branch(base: CFrame, length: number, width: number, depth: number)
+		part({ Name = "Coral", Size = Vector3.new(width, length, width), Color = color, CanCollide = false,
+			CFrame = base * CFrame.new(0, length / 2, 0), Parent = parent })
+		local top = base * CFrame.new(0, length, 0)
+		if depth == 0 then
+			ball("CoralTip", top, Vector3.new(width * 1.5, width * 1.5, width * 1.5), tip, parent, { CanCollide = false })
+			return
+		end
+		for _, side in { -1, 1 } do
+			branch(top * CFrame.Angles(0, rng:NextNumber(0, math.pi), math.rad(side * rng:NextNumber(25, 40))), length * 0.65, width * 0.75, depth - 1)
+		end
 	end
-	ball("CoralBall", cf * CFrame.new(0, 1, 0), Vector3.new(3, 2, 3), color:Lerp(C.white, 0.2), parent, { CanCollide = false })
+	for _ = 1, 2 do
+		branch(cf * CFrame.new(rng:NextNumber(-1.5, 1.5), 0, rng:NextNumber(-1.5, 1.5))
+			* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, math.pi), rng:NextNumber(-0.3, 0.3)), rng:NextNumber(1.5, 2.5), 0.7, 2)
+	end
+	ball("CoralBall", cf * CFrame.new(rng:NextNumber(-2, 2), 0.8, rng:NextNumber(-2, 2)), Vector3.new(2.6, 1.8, 2.6), color:Lerp(C.white, 0.2), parent, { CanCollide = false })
 end
 
 return Props

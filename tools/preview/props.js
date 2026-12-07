@@ -1,5 +1,5 @@
 // Copie en JavaScript de la géométrie des objets 3D du jeu, pour les voir sans Roblox.
-// shortcut: copie manuelle de src/server/Map/Props.luau, AquariumService (coffre), EggModel et MapService (panneau) :
+// shortcut: copie manuelle de src/server/Map/Props.luau, AquariumService (coffre, couveuse), EggModel et MapService (panneau) :
 // à remettre en phase après chaque changement de forme. Passer à un export automatique si les objets changent souvent.
 import * as THREE from 'three';
 
@@ -22,10 +22,12 @@ const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 export const C = {
   wood: rgb(160, 110, 70), lightWood: rgb(222, 188, 140), darkWood: rgb(105, 72, 48), white: rgb(250, 247, 238),
   navy: rgb(38, 64, 110), gold: rgb(246, 202, 84), leaf: rgb(82, 178, 88), darkLeaf: rgb(48, 138, 72), trunk: rgb(150, 112, 74),
+  rock: rgb(128, 124, 116), coral: rgb(255, 118, 98), pink: rgb(255, 170, 195),
 };
 
 export class Random { // remplace Random.new(seed)
   constructor(seed) { this.s = seed; }
+  NextInteger(a, b) { return Math.min(b, a + Math.floor(this.NextNumber() * (b - a + 1))); }
   NextNumber(a = 0, b = 1) { this.s = (this.s * 16807) % 2147483647; return a + (b - a) * (this.s - 1) / 2147483646; }
 }
 
@@ -185,4 +187,60 @@ export function egg(cf, color, s = 1) {
     const at = pos(mul(cf, CF(Math.cos(a) * r, y, Math.sin(a) * r))), center = pos(mul(cf, CF(0, y, 0)));
     part({ Size: [0.55 * s, 0.5 * s, 0.16 * s], CFrame: lookAt(at, center), Color: spot, sphere: true });
   }
+}
+
+export function tree(cf, size, rng) {
+  cylinder(mul(cf, CF(0, size * 0.5, 0)), size, size * 0.18, C.trunk);
+  for (const side of [-1, 1]) part({ Size: [size * 0.09, size * 0.45, size * 0.09], Color: C.trunk,
+    CFrame: mul(cf, CF(side * size * 0.12, size * 0.75, 0), ANG(0, 0, rad(-side * 40))) });
+  const greens = [C.leaf, C.darkLeaf, lerp(C.leaf, C.gold, 0.15)];
+  for (let k = 1; k <= 6; k++) {
+    const s = size * rng.NextNumber(0.5, 0.75), a = k * Math.PI / 3 + rng.NextNumber(-0.3, 0.3), r = k === 6 ? 0 : size * 0.28;
+    ball(mul(cf, CF(Math.cos(a) * r, size * (k === 6 ? 1.35 : 1.0) + rng.NextNumber(-0.1, 0.1) * size, Math.sin(a) * r)),
+      [s, s * 0.85, s], greens[k % 3]);
+  }
+}
+
+export function rock(cf, size, rng) {
+  [1, 0.65, 0.3, 0.25].forEach((scale, i) => {
+    const s = size * scale * rng.NextNumber(0.85, 1), spread = i === 0 ? 0 : size * 0.55, a = rng.NextNumber(0, Math.PI * 2);
+    ball(mul(cf, CF(Math.cos(a) * spread, s * 0.2, Math.sin(a) * spread),
+      ANG(rng.NextNumber(-0.3, 0.3), rng.NextNumber(0, Math.PI), rng.NextNumber(-0.3, 0.3))),
+      [s, s * 0.7, s * 0.9], lerp(C.rock, rgb(176, 166, 146), rng.NextNumber()));
+  });
+}
+
+export function seaweed(cf, rng) {
+  for (let n = 0; n < 3; n++) {
+    let c = mul(cf, CF(rng.NextNumber(-1, 1), 0, rng.NextNumber(-1, 1)), ANG(0, rng.NextNumber(0, Math.PI), 0));
+    const count = rng.NextInteger(3, 5);
+    for (let j = 1; j <= count; j++) {
+      const h = rng.NextNumber(1.4, 2);
+      c = mul(c, ANG(0, 0, rad(j % 2 === 0 ? 18 : -18)));
+      part({ Size: [0.7, h, 0.25], Color: lerp(rgb(50, 130, 80), rgb(120, 200, 110), j / count), CFrame: mul(c, CF(0, h / 2, 0)) });
+      c = mul(c, CF(0, h * 0.9, 0));
+    }
+  }
+}
+
+export function coral(cf, rng) {
+  const color = [C.coral, C.pink, rgb(170, 120, 255), C.gold][rng.NextInteger(1, 4) - 1], tip = lerp(color, C.white, 0.35);
+  const branch = (base, length, width, depth) => {
+    part({ Size: [width, length, width], Color: color, CFrame: mul(base, CF(0, length / 2, 0)) });
+    const top = mul(base, CF(0, length, 0));
+    if (depth === 0) { ball(top, [width * 1.5, width * 1.5, width * 1.5], tip); return; }
+    for (const side of [-1, 1]) branch(mul(top, ANG(0, rng.NextNumber(0, Math.PI), rad(side * rng.NextNumber(25, 40)))), length * 0.65, width * 0.75, depth - 1);
+  };
+  for (let n = 0; n < 2; n++) branch(mul(cf, CF(rng.NextNumber(-1.5, 1.5), 0, rng.NextNumber(-1.5, 1.5)),
+    ANG(rng.NextNumber(-0.3, 0.3), rng.NextNumber(0, Math.PI), rng.NextNumber(-0.3, 0.3))), rng.NextNumber(1.5, 2.5), 0.7, 2);
+  ball(mul(cf, CF(rng.NextNumber(-2, 2), 0.8, rng.NextNumber(-2, 2))), [2.6, 1.8, 2.6], lerp(color, C.white, 0.2));
+}
+
+// AquariumService : couveuse en coquillage (disque + valve arrière en éventail)
+export function incubator(cf) {
+  part({ Shape: 'Cylinder', Size: [1.4, 5, 5], Color: rgb(250, 225, 230), CFrame: mul(cf, CF(0, 0.7, 0), ANG(0, 0, rad(90))) });
+  const hinge = mul(cf, CF(0, 1.3, 2.2), ANG(rad(-22), 0, 0));
+  for (let k = -3; k <= 3; k++) part({ sphere: true, Size: [1.1, 4, 0.4], Color: k % 2 === 0 ? rgb(250, 225, 230) : rgb(255, 190, 200),
+    CFrame: mul(hinge, ANG(0, 0, rad(k * 22)), CF(0, 2, 0)) });
+  ball(hinge, [1, 1, 1], rgb(255, 190, 200));
 }

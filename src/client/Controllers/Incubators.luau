@@ -103,7 +103,11 @@ task.spawn(function()
 				if prompt then
 					prompt.Enabled = slot <= unlocked and state.Incubators:FindFirstChild(tostring(slot)) == nil
 				end
-				shell.Transparency = if slot <= unlocked then 0 else 0.85
+				for _, p in { shell, table.unpack(shell:GetChildren()) } do
+					if p:IsA("BasePart") then
+						p.Transparency = if slot <= unlocked then 0 else 0.85
+					end
+				end
 			end
 		end
 		task.wait(0.5)

@@ -59,11 +59,20 @@ P.signpost(at(12, -6), [{ x: 60, z: -20 }, { x: -30, z: 10 }, { x: 20, z: 60 }])
 P.noticeBoard(P.CF(28, 5, -4), [255, 118, 98]);
 P.palm(at(46, -2), 20, rng);
 P.palm(at(56, 8), 16, rng);
+// Nature et couveuses (deuxième rangée)
+P.tree(at(-50, 14), 8, rng);
+P.rock(at(-36, 12), 4, rng);
+P.seaweed(at(-26, 12), rng);
+P.coral(at(-18, 12), rng);
+P.coral(at(-10, 14), rng);
+P.incubator(at(0, 12));
+P.incubator(at(7, 12));
 
 const views = {
   all: [[0, 26, -70], [0, 4, 0]],
   small: [[-36, 9, -26], [-38, 2, -4]],
   tall: [[26, 14, -42], [30, 8, 0]],
+  nature: [[-20, 20, -22], [-20, 3, 13]],
 };
 const v = views[new URLSearchParams(location.search).get('view')] || views.all;
 const camera = new THREE.PerspectiveCamera(45, W / H, 0.5, 600);

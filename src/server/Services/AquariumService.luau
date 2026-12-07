@@ -131,6 +131,18 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 			Color = Color3.fromRGB(250, 225, 230), Material = Enum.Material.SmoothPlastic,
 			CFrame = Layout.incubator(i, slot) * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), Parent = incubators })
 		shell:SetAttribute("Slot", slot)
+		-- valve arrière ouverte en éventail (côtes alternées), enfants de la couveuse : même transparence (client)
+		local hinge = Layout.incubator(i, slot) * CFrame.new(0, 1.3, 2.2) * CFrame.Angles(math.rad(-22), 0, 0)
+		for k = -3, 3 do
+			local rib = part({ Name = "ShellRib", Size = Vector3.new(1.1, 4, 0.4), CanCollide = false, CanQuery = false,
+				Color = if k % 2 == 0 then Color3.fromRGB(250, 225, 230) else Color3.fromRGB(255, 190, 200),
+				CFrame = hinge * CFrame.Angles(0, 0, math.rad(k * 22)) * CFrame.new(0, 2, 0), Parent = shell })
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = rib
+		end
+		part({ Name = "ShellRib", Shape = Enum.PartType.Ball, Size = Vector3.new(1, 1, 1), Color = Color3.fromRGB(255, 190, 200),
+			CanCollide = false, CanQuery = false, CFrame = hinge, Parent = shell })
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "IncubatorPrompt"
 		prompt.ActionText = "Couver un œuf"

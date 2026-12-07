@@ -1,6 +1,8 @@
--- Ambiance côté client : heure du jour lissée, nuit (lucioles, lagon lumineux), pluie et arc-en-ciel.
+-- Ambiance côté client : heure du jour lissée, couleurs du ciel et de la lumière heure par heure (aube, jour, coucher,
+-- nuit), lampadaires et phare allumés la nuit, lucioles sur toute l'île, pluie et arc-en-ciel.
 -- Tout est calculé depuis l'heure serveur et la météo publiée : rien n'est décidé ici.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -56,35 +58,155 @@ for band, color in COLORS do
 	end
 end
 
--- Lucioles de nuit autour de la place et du lagon.
-local fireflies = Instance.new("Part")
-fireflies.Name = "ClientFireflies"
-fireflies.Anchored = true
-fireflies.CanCollide = false
-fireflies.CanQuery = false
-fireflies.Transparency = 1
-fireflies.Size = Vector3.new(300, 10, 300)
-fireflies.Position = Vector3.new(0, MapConfig.GroundY + 8, 0)
-local sparks = Instance.new("ParticleEmitter")
-sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-sparks.Color = ColorSequence.new(Color3.fromRGB(255, 240, 140))
-sparks.LightEmission = 1
-sparks.Size = NumberSequence.new(0.4)
-sparks.Speed = NumberRange.new(0.5, 1.5)
-sparks.SpreadAngle = Vector2.new(180, 180)
-sparks.Lifetime = NumberRange.new(3, 6)
-sparks.Rate = 0
-sparks.Parent = fireflies
-fireflies.Parent = workspace
+-- Lucioles de nuit sur toute l'île : une zone par huitième de cercle, sur trois anneaux (lagon, pelouse, plages).
+local fireflies = {}
+for _, radius in { 90, 195, 285 } do
+	for k = 0, 7 do
+		local a = k * math.pi / 4 + radius
+		local zone = Instance.new("Part")
+		zone.Name = "ClientFireflies"
+		zone.Anchored = true
+		zone.CanCollide = false
+		zone.CanQuery = false
+		zone.Transparency = 1
+		zone.Size = Vector3.new(90, 8, 90)
+		zone.Position = Vector3.new(math.cos(a) * radius, MapConfig.GroundY + 7, math.sin(a) * radius)
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Color = ColorSequence.new(Color3.fromRGB(255, 240, 140))
+		sparks.LightEmission = 1
+		sparks.Size = NumberSequence.new(0.4)
+		sparks.Speed = NumberRange.new(0.5, 1.5)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Lifetime = NumberRange.new(3, 6)
+		sparks.Rate = 0
+		sparks.Parent = zone
+		zone.Parent = workspace
+		table.insert(fireflies, sparks)
+	end
+end
+
+-- Ambiance selon l'heure : couleurs du ciel, de la lumière et de l'eau. Entre deux repères, on mélange.
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+local NIGHT = { ambient = rgb(40, 50, 80), outdoor = rgb(70, 85, 130), brightness = 1.2, color = rgb(60, 80, 130),
+	decay = rgb(40, 50, 90), haze = 1, tint = rgb(190, 205, 255), water = rgb(30, 90, 170) }
+local DAY = { ambient = rgb(70, 80, 95), outdoor = rgb(150, 165, 180), brightness = 3, color = rgb(205, 232, 255),
+	decay = rgb(110, 170, 210), haze = 0.6, tint = rgb(255, 250, 245), water = rgb(40, 200, 210) }
+local KEYS = {
+	{ 0, NIGHT },
+	{ 5, NIGHT },
+	{ 6.5, { ambient = rgb(110, 90, 90), outdoor = rgb(200, 160, 140), brightness = 2.2, color = rgb(255, 190, 150),
+		decay = rgb(220, 140, 120), haze = 1.6, tint = rgb(255, 225, 205), water = rgb(60, 170, 200) } }, -- aube
+	{ 9, DAY },
+	{ 16, DAY },
+	{ 18.2, { ambient = rgb(120, 80, 90), outdoor = rgb(210, 140, 130), brightness = 2.2, color = rgb(255, 170, 140),
+		decay = rgb(200, 110, 130), haze = 1.8, tint = rgb(255, 210, 195), water = rgb(70, 140, 200) } }, -- coucher
+	{ 19.5, { ambient = rgb(60, 55, 95), outdoor = rgb(110, 100, 160), brightness = 1.5, color = rgb(130, 110, 180),
+		decay = rgb(70, 60, 120), haze = 1.2, tint = rgb(210, 200, 255), water = rgb(40, 100, 180) } }, -- crépuscule
+	{ 24, NIGHT },
+}
+
+local function ambianceAt(hour: number)
+	for i = 1, #KEYS - 1 do
+		local h0, a = KEYS[i][1], KEYS[i][2]
+		local h1, b = KEYS[i + 1][1], KEYS[i + 1][2]
+		if hour >= h0 and hour <= h1 then
+			local t = if h1 > h0 then (hour - h0) / (h1 - h0) else 0
+			t = t * t * (3 - 2 * t) -- transition douce
+			local out = {}
+			for key, value in a do
+				out[key] = if typeof(value) == "Color3" then value:Lerp(b[key], t) else value + (b[key] - value) * t
+			end
+			return out
+		end
+	end
+	return DAY
+end
+
+-- 0 en plein jour, 1 la nuit : lampadaires, lucioles, faisceau du phare.
+local function nightFactor(hour: number): number
+	if hour >= 7 and hour <= 17.5 then
+		return 0
+	elseif hour >= 18.7 or hour <= 5.5 then
+		return 1
+	elseif hour > 17.5 then
+		return (hour - 17.5) / 1.2
+	end
+	return (7 - hour) / 1.5
+end
+
+-- Faisceau tournant du phare (visible la nuit depuis toute l'île).
+local beam = Instance.new("Model")
+beam.Name = "ClientLighthouseBeam"
+local beamParts = {}
+for k = 0, 1 do
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 245, 200)
+	p.Transparency = 0.82
+	p.Size = Vector3.new(6, 4, 220)
+	p.Parent = beam
+	beamParts[k + 1] = p
+end
 
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+local grading = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 local baseDensity = atmosphere and atmosphere.Density or 0.3
+local OFF = Color3.fromRGB(235, 225, 200)
+local ON = Color3.fromRGB(255, 222, 150)
+
+local function applyAmbiance(hour: number, weather: string)
+	local a = ambianceAt(hour)
+	local rain = weather == "Rain"
+	Lighting.Ambient = a.ambient
+	Lighting.OutdoorAmbient = a.outdoor
+	Lighting.Brightness = a.brightness * (if rain then 0.7 else 1)
+	if atmosphere then
+		atmosphere.Color = a.color
+		atmosphere.Decay = a.decay
+		atmosphere.Haze = a.haze
+		atmosphere.Density = if rain then baseDensity + 0.2 else baseDensity
+	end
+	if grading then
+		grading.TintColor = if rain then a.tint:Lerp(rgb(200, 205, 215), 0.5) else a.tint
+	end
+	workspace.Terrain.WaterColor = a.water
+
+	local night = nightFactor(hour)
+	for _, light in CollectionService:GetTagged("NightLight") do
+		light.Brightness = (light:GetAttribute("NightBrightness") or 1) * night
+		light.Enabled = night > 0.05
+	end
+	for _, lantern in CollectionService:GetTagged("Lantern") do
+		lantern.Color = OFF:Lerp(ON, night)
+		lantern.Material = if night > 0.3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	end
+	for _, sparks in fireflies do
+		sparks.Rate = 4 * night
+	end
+	beam.Parent = if night > 0.3 then workspace else nil
+end
 
 local lastSecond = 0
 RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
-	Lighting.ClockTime = World.clockTime(t)
+	local hour = World.clockTime(t)
+	Lighting.ClockTime = hour
 	rainPart.Position = workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 40, 0)
+	if beam.Parent then
+		local lamp = CollectionService:GetTagged("LighthouseLamp")[1]
+		if lamp then
+			for k, p in beamParts do
+				p.CFrame = CFrame.new(lamp.Position) * CFrame.Angles(0, t * 0.6 + k * math.pi, 0) * CFrame.new(0, 0, -p.Size.Z / 2 - 2)
+			end
+		end
+	end
 	if t - lastSecond < 1 then
 		return
 	end
@@ -93,11 +215,7 @@ RunService.RenderStepped:Connect(function()
 	local weather = World.weather()
 	rain.Rate = if weather == "Rain" then 400 else 0
 	rainbow.Parent = if weather == "Rainbow" and not night then workspace else nil
-	sparks.Rate = if night then 25 else 0
-	if atmosphere then
-		atmosphere.Density = if weather == "Rain" then baseDensity + 0.2 else baseDensity
-	end
-	workspace.Terrain.WaterColor = if night then Color3.fromRGB(40, 120, 200) else Color3.fromRGB(40, 200, 210)
+	applyAmbiance(hour, weather)
 	local icon = if weather == "Rain" then "🌧️" elseif weather == "Rainbow" then "🌈" elseif night then "🌙" else "☀️"
 	label.Text = icon .. (if night then " Nuit · jour dans " else " Jour · nuit dans ") .. Format.clock(World.untilSwitch(t))
 end)
