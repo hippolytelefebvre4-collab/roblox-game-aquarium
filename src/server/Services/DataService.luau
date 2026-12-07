@@ -40,6 +40,8 @@ DataService.Template = {
 	Codes = {}, -- [CODE] = horodatage d'utilisation
 	Boosts = { LuckUntil = 0 },
 	Wreck = { OxygenLevel = 1, Keys = 0, ChestCooldowns = {} }, -- [coffre] = horodatage où il revient
+	Social = { Likes = {}, Visits = {}, LikesWeek = 0, LikesWeekId = 0, LikesTotal = 0 }, -- [UserId] = jour du dernier like / visite
+	Pet = "", -- uid du poisson porté en compagnon ("" = aucun)
 	IndexClaims = {}, -- ["Lagoon:25"] = true : paliers de l'Index déjà récompensés
 	LastOnline = 0,
 	ProcessedReceipts = {},
@@ -58,6 +60,9 @@ local Migrations = {
 	end,
 	[4] = function(_data)
 		-- Phase 4 : nouveaux champs (décorations, reproduction, quêtes), ajoutés par Reconcile
+	end,
+	[5] = function(_data)
+		-- Phase 5 : Social et Pet, ajoutés par Reconcile
 	end,
 	[3] = function(data)
 		-- Phase 3 : poids des poissons (les anciens sont de poids moyen)
@@ -87,6 +92,11 @@ local function setupLeaderstats(player: Player)
 	local coins = Instance.new("IntValue")
 	coins.Name = "Pièces"
 	coins.Parent = stats
+	for _, name in { "Niveau", "Index" } do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Parent = stats
+	end
 	stats.Parent = player
 end
 
@@ -145,6 +155,12 @@ function DataService.sync(player: Player)
 		local stats = player:FindFirstChild("leaderstats")
 		if stats then
 			stats["Pièces"].Value = data.Coins
+			stats.Niveau.Value = data.Level
+			local species = 0
+			for _ in data.Index do
+				species += 1
+			end
+			stats.Index.Value = species
 		end
 		Net.fire("Sync", player, data, { serverTime = os.time() })
 	end

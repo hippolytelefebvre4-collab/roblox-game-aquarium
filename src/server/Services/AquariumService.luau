@@ -133,14 +133,21 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	chestPrompt.RequiresLineOfSight = false
 	chestPrompt.Parent = chest
 
-	-- Arche d'entrée : nom et niveau du propriétaire, bouton cœur (« J'aime » en phase 5)
+	-- Arche d'entrée : nom et niveau du propriétaire, bouton cœur « J'aime » (SocialService)
 	for _, x in { -10, 10 } do
 		part({ Name = "ArchPost", Size = Vector3.new(1.5, 14, 1.5), Color = Color3.fromRGB(235, 215, 180), CFrame = cf * CFrame.new(x, 7, -half + 1), Parent = model })
 	end
 	local beam = part({ Name = "ArchBeam", Size = Vector3.new(22, 2, 2), Color = Color3.fromRGB(255, 140, 120), CFrame = cf * CFrame.new(0, 14, -half + 1), Parent = model })
 	local sign = billboard(beam, 4, UDim2.fromOffset(320, 60), 200)
-	part({ Name = "LikeHeart", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Material = Enum.Material.Neon,
+	local heart = part({ Name = "LikeHeart", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Material = Enum.Material.Neon,
 		Color = Color3.fromRGB(255, 90, 140), CFrame = cf * CFrame.new(12, 4, -half + 1), Parent = model })
+	local likePrompt = Instance.new("ProximityPrompt")
+	likePrompt.Name = "LikePrompt"
+	likePrompt.ActionText = "J'aime ❤️"
+	likePrompt.ObjectText = "Aquarium"
+	likePrompt.MaxActivationDistance = 12
+	likePrompt.RequiresLineOfSight = false
+	likePrompt.Parent = heart
 
 	-- Pad de téléportation vers la place
 	local pad = part({ Name = "TeleportPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 7, 7), Material = Enum.Material.Neon,
@@ -300,8 +307,8 @@ function AquariumService.publishChest(player: Player, coins: number)
 	end
 end
 
--- Devant l'entrée de sa parcelle, tourné vers le bassin.
-local function homeCFrame(plot): CFrame
+-- Devant l'entrée d'une parcelle, tourné vers le bassin (retour maison et visites).
+function AquariumService.entrance(plot): CFrame
 	return Layout.plot(plot.index) * CFrame.new(0, 4, -AquariumConfig.PlotSize / 2 + 6) * CFrame.Angles(0, math.pi, 0)
 end
 
@@ -309,7 +316,7 @@ function AquariumService.sendHome(player: Player)
 	local plot = byPlayer[player]
 	local character = player.Character
 	if plot and character then
-		character:PivotTo(homeCFrame(plot))
+		character:PivotTo(AquariumService.entrance(plot))
 	end
 end
 

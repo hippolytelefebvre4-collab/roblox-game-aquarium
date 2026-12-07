@@ -18,7 +18,7 @@ local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 
-local window = UI.window("Inventaire", UDim2.fromOffset(600, 460))
+local window = UI.window("Inventaire", UDim2.fromOffset(720, 460))
 local tab = "Fish"
 
 local header = UI.make("TextLabel", {
@@ -47,11 +47,11 @@ local function row(order: number, color: Color3, title: string, subtitle: string
 	local frame = UI.make("Frame", { Size = UDim2.new(1, -8, 0, 64), BackgroundColor3 = UI.Panel, LayoutOrder = order }, list)
 	UI.make("Frame", { Position = UDim2.fromOffset(10, 12), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = color }, frame)
 	UI.make("TextLabel", {
-		Position = UDim2.fromOffset(60, 6), Size = UDim2.new(1, -330, 0, 28), BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(60, 6), Size = UDim2.new(1, -420, 0, 28), BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 20, Text = title, RichText = true,
 	}, frame)
 	UI.make("TextLabel", {
-		Position = UDim2.fromOffset(60, 34), Size = UDim2.new(1, -330, 0, 22), BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(60, 34), Size = UDim2.new(1, -420, 0, 22), BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 14, TextColor3 = Color3.fromRGB(200, 225, 245), Text = subtitle,
 	}, frame)
 	return frame
@@ -64,6 +64,30 @@ local function action(frame: Frame, index: number, width: number, text: string, 
 		Size = UDim2.fromOffset(width, 44), BackgroundColor3 = color, TextSize = 15, Text = text,
 	}, frame, onClick)
 end
+
+-- Petit bouton icône à gauche des actions (slot 1 = le plus à droite).
+local function iconButton(frame: Frame, slot: number, text: string, color: Color3, onClick)
+	UI.button({
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -298 - (slot - 1) * 50, 0.5, 0),
+		Size = UDim2.fromOffset(44, 44), BackgroundColor3 = color, TextSize = 20, Text = text,
+	}, frame, onClick)
+end
+
+-- Fenêtre de surnom (filtré par le serveur)
+local renameWindow = UI.window("Surnom", UDim2.fromOffset(380, 190))
+local renameBox = UI.make("TextBox", {
+	Position = UDim2.fromOffset(20, 56), Size = UDim2.new(1, -40, 0, 44), BackgroundColor3 = UI.Panel, TextSize = 18,
+	PlaceholderText = "Surnom (vide = retirer)", ClearTextOnFocus = false, Text = "",
+}, renameWindow)
+local renameUid = nil
+UI.button({
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(160, 44), TextSize = 18,
+	Text = "Valider", BackgroundColor3 = UI.Green,
+}, renameWindow, function()
+	if renameUid and UI.feedback(Net.request("RenameFish", renameUid, renameBox.Text), "Surnom enregistré !") then
+		UI.close(renameWindow)
+	end
+end)
 
 local function fishRows(data)
 	local now = State.now()
@@ -112,6 +136,15 @@ local function fishRows(data)
 		end)
 		action(frame, 3, 90, if fish.Locked then "Déverr." else "Verrouiller", UI.Dark, function()
 			UI.feedback(Net.request("LockFish", e.uid, not fish.Locked))
+		end)
+		iconButton(frame, 1, "✏️", UI.Dark, function()
+			renameUid = e.uid
+			renameBox.Text = fish.Nickname or ""
+			UI.open(renameWindow)
+		end)
+		local isPet = data.Pet == e.uid
+		iconButton(frame, 2, "🐾", if isPet then UI.Green else UI.Dark, function()
+			UI.feedback(Net.request("EquipPet", if isPet then nil else e.uid), if isPet then "Compagnon rangé." else species.name .. " t'accompagne !")
 		end)
 	end
 	header.Text = string.format("Aquarium %d/%d · Sac %d/%d", inAquarium, Bonuses.fishSlots(data),

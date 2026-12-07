@@ -13,6 +13,7 @@ local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
 local Weighted = require(Shared.Weighted)
+local AnnounceService = require(script.Parent.AnnounceService)
 local AquariumService = require(script.Parent.AquariumService)
 local ClockService = require(script.Parent.ClockService)
 local DataService = require(script.Parent.DataService)
@@ -84,6 +85,7 @@ local function hatch(player: Player, data, key: string, silent: boolean)
 		data.Stats.Legendary += 1
 	end
 	ProgressService.add(player, "Hatch", 1, rarity)
+	AnnounceService.hatch(player, speciesId, data.Fish[uid].Mutation)
 	if not silent then
 		Net.fire("Hatched", player, {
 			Species = speciesId, Slot = tonumber(key), IsNew = isNew, Location = location, Mutation = data.Fish[uid].Mutation,

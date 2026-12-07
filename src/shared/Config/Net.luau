@@ -34,7 +34,17 @@ return {
 		CollectBreeding = 1,
 		Rebirth = 3,
 		ClaimQuest = 0.5,
+		-- Phase 5
+		VisitPlot = 2,
+		RenameFish = 2,
+		EquipPet = 0.5,
+		TradeInvite = 2,
+		TradeAccept = 1,
+		TradeOffer = 0.2,
+		TradeReady = 0.5,
+		TradeConfirm = 0.5,
+		TradeCancel = 0.5,
 	},
 	-- Serveur -> client (RemoteEvent)
-	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState", "LevelUp" },
+	Events = { "Sync", "Notify", "Hatched", "Welcome", "Collected", "DiveState", "LevelUp", "Announce", "TradeInvited", "TradeState" },
 }

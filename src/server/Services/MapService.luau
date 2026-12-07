@@ -208,9 +208,9 @@ local function buildSpawn(map: Instance)
 		Color3.fromRGB(120, 200, 150), f, { Material = Enum.Material.Glass, Transparency = 0.3 })
 	label(bottle, "Codes", 5, 60)
 	prompt(bottle, "CodesPrompt", "Entrer un code", "Bouteille à la mer")
-	for i, title in { "Plus riches", "Plus grande collection", "Aquarium le plus aimé" } do
-		local lb = part({ Name = "Leaderboard" .. i, Size = Vector3.new(14, 10, 1), Material = Enum.Material.Neon,
-			Color = Color3.fromRGB(30, 60, 110), CFrame = cf * CFrame.new((i - 2) * 18, 7, 34), Parent = f })
+	for i, title in { "Plus riches", "Plus grande collection", "Aquarium le plus aimé (semaine)", "Plus gros spécimen" } do
+		local lb = part({ Name = "Leaderboard" .. i, Size = Vector3.new(14, 16, 1), Material = Enum.Material.SmoothPlastic,
+			Color = Color3.fromRGB(30, 60, 110), CFrame = cf * CFrame.new((i - 2.5) * 17, 10, 34), Parent = f })
 		label(lb, title, 7, 100)
 	end
 end
@@ -374,7 +374,8 @@ local function buildTradeDock(map: Instance)
 	for i = 1, 4 do
 		local x = if i <= 2 then -8 else 8
 		local z = if i % 2 == 0 then -6 else 6
-		part({ Name = "TradeTable" .. i, Size = Vector3.new(6, 3, 4), Color = COLORS.wood, CFrame = cf * CFrame.new(x, 1.5, z), Parent = f })
+		local tradeTable = part({ Name = "TradeTable" .. i, Size = Vector3.new(6, 3, 4), Color = COLORS.wood, CFrame = cf * CFrame.new(x, 1.5, z), Parent = f })
+		prompt(tradeTable, "TradePrompt", "Échanger", "Table d'échange")
 	end
 end
 
