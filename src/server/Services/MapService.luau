@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local MapConfig = require(Shared.Config.Map)
+local AquariumConfig = require(Shared.Config.Aquarium)
 local Layout = require(Shared.Layout)
 local P = require(script.Parent.Parent.Map.Props)
 
@@ -24,7 +25,7 @@ local HILLS = {
 	{ 38, 322, 16 }, { -38, 314, 14 }, { -160, 200, 18 }, { 118, 185, 16 }, { -40, 175, 12 }, { 40, 175, 12 },
 }
 -- Encombrement au sol de chaque lieu (studs) et longueur qui avance dans la mer (ponton, jetée).
-local EXTENT = { Spawn = 46, Lighthouse = 20, Hatchery = 36, Pier = 16, TidePools = 44, DiveDock = 22, PublicAquarium = 48, TradeDock = 28 }
+local EXTENT = { Spawn = 60, Lighthouse = 20, Hatchery = 36, Pier = 16, TidePools = 44, DiveDock = 22, PublicAquarium = 48, TradeDock = 28 }
 local OUTWARD = { Pier = 85, DiveDock = 60 }
 
 -- Rayon du rivage selon l'angle : ondulations douces, jamais plus près que l'Aquarium Public ne le permet.
@@ -169,6 +170,8 @@ local function buildTerrain()
 	end
 	for _, angle in MapConfig.PlotAngles do
 		strip(Layout.point(angle, ring), Layout.point(angle, MapConfig.PlotRadius - 26), 10, M.Sandstone)
+		-- sous le plancher : pas de pelouse, ses brins d'herbe traverseraient le plancher et cacheraient le bas des objets
+		terrain:FillBlock(Layout.facingCenter(angle, MapConfig.PlotRadius) * CFrame.new(0, -2, 0), Vector3.new(AquariumConfig.PlotSize, 4, AquariumConfig.PlotSize), M.Sandstone)
 	end
 
 	-- Places pavées, sable des bassins, rocher du phare
@@ -179,7 +182,7 @@ local function buildTerrain()
 	for _, plaza in plazas do
 		disc(Layout.zone(plaza[1]).Position, plaza[2], plaza[3])
 	end
-	terrain:FillBall(Layout.zone("Lighthouse").Position - Vector3.new(0, 6, 0), 13, M.Rock)
+	terrain:FillBall(Layout.zone("Lighthouse").Position - Vector3.new(0, 10, 0), 13, M.Rock) -- dépasse de 3 : le socle reste visible
 	local pools = Layout.zone("TidePools")
 	for k = 0, 9 do
 		local a = k * math.pi / 5 + 0.3
@@ -317,7 +320,7 @@ local function buildSpawn(map: Instance)
 	P.bunting((gate * CFrame.new(12, 16, 0)).Position, (cf * CFrame.new(25, 11, -25)).Position, f)
 	P.bunting((cf * CFrame.new(-25, 11, -25)).Position, (cf * CFrame.new(25, 11, -25)).Position, f)
 	for _, spot in { { 14, -6 }, { 14, 8 }, { -14, -6 }, { -14, 8 } } do
-		P.bench(cf * CFrame.new(spot[1], 0, spot[2]) * CFrame.Angles(0, math.rad(if spot[1] > 0 then 90 else -90), 0), f)
+		P.bench(cf * CFrame.new(spot[1], 0.3, spot[2]) * CFrame.Angles(0, math.rad(if spot[1] > 0 then 90 else -90), 0), f)
 	end
 
 	-- Le Phare, rayé blanc et corail, sur son rocher
@@ -394,8 +397,9 @@ local function buildSpawn(map: Instance)
 	P.prompt(bottle, "CodesPrompt", "Entrer un code", "Bouteille à la mer")
 
 	-- Classements (LeaderboardService y peint les listes) : cadres dorés sous un petit toit
+	-- deux de chaque côté : le phare et la Roue de la Fortune restent visibles depuis la place
 	for i, title in { "Plus riches", "Plus grande collection", "Aquarium le plus aimé (semaine)", "Plus gros spécimen" } do
-		local lbCf = cf * CFrame.new((i - 2.5) * 17, 10, 34)
+		local lbCf = cf * CFrame.new(({ -42, -26, 26, 42 })[i], 10, 34)
 		local lb = P.part({ Name = "Leaderboard" .. i, Size = Vector3.new(14, 16, 1), Color = Color3.fromRGB(26, 56, 100), CFrame = lbCf, Parent = f })
 		P.part({ Name = "Frame", Size = Vector3.new(15, 17, 0.6), Color = C.gold, CFrame = lbCf, Parent = f })
 		for _, x in { -7.5, 7.5 } do
@@ -687,7 +691,7 @@ local function buildPublicAquarium(map: Instance)
 	P.marker(dome, "🐠", MapConfig.Zones.PublicAquarium.name, 46)
 
 	-- Mur de l'Index : grande vitre bleue avec poissons et bulles, cadre doré
-	local wall = P.part({ Name = "IndexWall", Size = Vector3.new(30, 14, 1), Color = Color3.fromRGB(30, 110, 170), CFrame = cf * CFrame.new(0, 8, 20), Parent = f })
+	local wall = P.part({ Name = "IndexWall", Size = Vector3.new(30, 14, 1), Color = Color3.fromRGB(30, 110, 170), CFrame = cf * CFrame.new(0, 9.3, 20), Parent = f })
 	for _, frame in { { 0, 7.5, 32, 1.2 }, { 0, -7.5, 32, 1.2 }, { -15.5, 0, 1.2, 16 }, { 15.5, 0, 1.2, 16 } } do
 		P.part({ Name = "WallFrame", Size = Vector3.new(frame[3], frame[4], 1.6), Color = C.gold,
 			CFrame = wall.CFrame * CFrame.new(frame[1], frame[2], 0), Parent = f })
@@ -713,8 +717,8 @@ local function buildPublicAquarium(map: Instance)
 	P.prompt(wall, "IndexPrompt", "Voir l'Index", "Professeur Nacre", 16)
 
 	-- Bassin de reproduction (cœurs qui pétillent) et bureau de Renaissance sous une arche nacrée
-	P.cylinder("PoolRim", cf * CFrame.new(-16, 1.3, 0), 1.2, 15.6, C.stone, f)
-	local pool = P.cylinder("BreedingPool", cf * CFrame.new(-16, 1.5, 0), 1, 14, C.turquoise, f, { Material = M.Glass, Transparency = 0.3 })
+	P.cylinder("PoolRim", cf * CFrame.new(-16, 1.8, 0), 1.2, 15.6, C.stone, f)
+	local pool = P.cylinder("BreedingPool", cf * CFrame.new(-16, 2, 0), 1, 14, C.turquoise, f, { Material = M.Glass, Transparency = 0.3 })
 	local hearts = Instance.new("ParticleEmitter")
 	hearts.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	hearts.Color = ColorSequence.new(C.pink)
@@ -767,11 +771,11 @@ local function buildTradeDock(map: Instance)
 		local x = if i <= 2 then -8 else 8
 		local z = if i % 2 == 0 then -6 else 6
 		local tradeTable = P.part({ Name = "TradeTable" .. i, Size = Vector3.new(6, 3, 4), Color = C.lightWood, Material = M.WoodPlanks,
-			CFrame = cf * CFrame.new(x, 1.5, z), Parent = f })
+			CFrame = cf * CFrame.new(x, 2.1, z), Parent = f })
 		P.part({ Name = "Tablecloth", Size = Vector3.new(6.4, 0.2, 4.4), Color = if i % 2 == 0 then C.pink else C.turquoise,
-			CFrame = cf * CFrame.new(x, 3.1, z), Parent = f })
+			CFrame = cf * CFrame.new(x, 3.7, z), Parent = f })
 		for _, dz in { -3.4, 3.4 } do
-			P.cylinder("Stool", cf * CFrame.new(x, 1.2, z + dz), 2.4, 1.8, C.wood, f)
+			P.cylinder("Stool", cf * CFrame.new(x, 1.8, z + dz), 2.4, 1.8, C.wood, f)
 		end
 		P.prompt(tradeTable, "TradePrompt", "Échanger", "Table d'échange")
 	end

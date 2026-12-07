@@ -25,9 +25,12 @@ function Layout.zone(name: string): CFrame
 	return Layout.facingCenter(zone.angle, zone.radius)
 end
 
--- Repère au sol du centre de la parcelle i.
+-- Dessus du plancher des parcelles, au-dessus de la pelouse : tout ce qui est posé dans une parcelle part de là.
+Layout.PlotFloor = 0.4
+
+-- Repère du centre de la parcelle i, sur son plancher.
 function Layout.plot(i: number): CFrame
-	return Layout.facingCenter(MapConfig.PlotAngles[i], MapConfig.PlotRadius)
+	return Layout.facingCenter(MapConfig.PlotAngles[i], MapConfig.PlotRadius) * CFrame.new(0, Layout.PlotFloor, 0)
 end
 
 -- Repère du centre de l'eau du bassin principal de la parcelle i (au fond de la parcelle, vitre vers l'entrée).
@@ -45,7 +48,7 @@ end
 
 -- Coffre collecteur de la parcelle i, à droite de l'entrée.
 function Layout.chest(i: number): CFrame
-	return Layout.plot(i) * CFrame.new(18, 0, -14)
+	return Layout.plot(i) * CFrame.new(17, 0, -14)
 end
 
 -- Emplacement de décoration n° slot (1 à 12) : 6 de chaque côté de la parcelle.
