@@ -45,7 +45,7 @@ end
 Hud.addButton("👥 Visiter", 9, function()
 	refreshVisits()
 	UI.toggle(window)
-end)
+end, "visit")
 
 ---------------------------------------------------------------- Annonces
 

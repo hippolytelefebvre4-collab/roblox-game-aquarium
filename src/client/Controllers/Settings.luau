@@ -34,9 +34,9 @@ UI.make("TextLabel", {
 	TextColor3 = Color3.fromRGB(200, 225, 245), Text = "Qualité graphique : menu Roblox (Échap > Paramètres > Qualité graphique).",
 }, window)
 
-Hud.addButton("⚙️", 11, function()
+Hud.addButton("⚙️ Réglages", 11, function()
 	UI.toggle(window)
-end)
+end, "gear")
 
 ---------------------------------------------------------------- Musique
 

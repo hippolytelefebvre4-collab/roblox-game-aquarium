@@ -75,7 +75,7 @@ State.watch(refresh)
 
 Hud.addButton("⬆️ Améliorer", 5, function()
 	UI.toggle(window)
-end)
+end, "upgrade")
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "UpgradePrompt" then
 		UI.open(window)
@@ -88,12 +88,12 @@ local feedButton = Hud.addButton("🍤 Nourrir", 6, function()
 	if UI.feedback(Net.request("FeedAll"), "Miam ! Croissance ×" .. Upgrades.Feed.multiplier .. " pendant " .. Upgrades.Feed.seconds // 60 .. " min.") then
 		FX.sound("pop")
 	end
-end)
+end, "food")
 task.spawn(function()
 	while true do
 		if State.data then
 			local ready = (State.data.Aquarium.FedAt or 0) + Upgrades.Feed.cooldown - State.now()
-			feedButton.Text = if ready > 0 then "🍤 " .. Format.clock(ready) else "🍤 Nourrir"
+			feedButton.Text = if ready > 0 then Format.clock(ready) else "Nourrir"
 		end
 		task.wait(1)
 	end

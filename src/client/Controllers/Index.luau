@@ -124,7 +124,7 @@ Hud.addButton("📖 Index", 4, function()
 	else
 		open()
 	end
-end)
+end, "book")
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "IndexPrompt" then

@@ -9,23 +9,51 @@ local Net = require(ReplicatedStorage.Shared.Net)
 
 local UI = {}
 
+-- Palette : voir le fichier Figma « Port Corail — UI » (planche Palette).
 UI.Font = Enum.Font.FredokaOne
-UI.Dark = Color3.fromRGB(18, 52, 86)
-UI.Panel = Color3.fromRGB(30, 80, 120)
-UI.Green = Color3.fromRGB(70, 190, 110)
-UI.Grey = Color3.fromRGB(120, 125, 135)
-UI.Coral = Color3.fromRGB(255, 120, 100)
+UI.Ink = Color3.fromRGB(7, 26, 46) -- contours et contour du texte
+UI.Dark = Color3.fromRGB(26, 76, 126) -- fenêtres, pastilles
+UI.Panel = Color3.fromRGB(31, 90, 143) -- cartes, boutons neutres
+UI.Tile = Color3.fromRGB(44, 109, 168) -- tuiles de la barre du bas
+UI.Header = Color3.fromRGB(60, 192, 240) -- bandeau de titre
+UI.Stroke = Color3.fromRGB(95, 212, 244) -- liseré des infos, toast neutre
+UI.Soft = Color3.fromRGB(191, 227, 255) -- texte secondaire
+UI.Green = Color3.fromRGB(107, 226, 124)
+UI.Blue = Color3.fromRGB(88, 184, 255)
+UI.Grey = Color3.fromRGB(169, 180, 194)
+UI.Coral = Color3.fromRGB(255, 127, 114)
+UI.Gold = Color3.fromRGB(255, 210, 74)
+UI.Purple = Color3.fromRGB(180, 140, 255)
 UI.White = Color3.new(1, 1, 1)
+
+-- Icônes envoyées sur Roblox (assets/ui/icons/*.png), ex. "rbxassetid://123456".
+-- Vide : l'emoji est affiché à la place.
+UI.Icons = {
+	home = "", bag = "", gift = "", book = "", upgrade = "", food = "", coral = "", scroll = "", visit = "", shop = "",
+	gear = "", coin = "", pearl = "",
+}
+
+-- Relief des boutons (multiplie BackgroundColor3) : haut = couleur, corps ×0.82, rebord bas ×0.6.
+local function grey(k: number): Color3
+	return Color3.new(k, k, k)
+end
+local BUTTON_RELIEF = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, grey(1)),
+	ColorSequenceKeypoint.new(0.78, grey(0.82)),
+	ColorSequenceKeypoint.new(0.8, grey(0.6)),
+	ColorSequenceKeypoint.new(1, grey(0.6)),
+})
 
 -- Crée une instance avec ses propriétés. Cadres et boutons sont arrondis.
 function UI.make(class: string, props, parent: Instance?)
 	local obj = Instance.new(class)
-	if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+	local isText = obj:IsA("TextLabel") or obj:IsA("TextButton")
+	if isText then
 		obj.Font = UI.Font
 		obj.TextColor3 = UI.White
 		obj.TextScaled = false
-		obj.TextStrokeColor3 = Color3.fromRGB(10, 30, 50)
-		obj.TextStrokeTransparency = 0.75 -- léger contour : texte lisible sur fond clair comme foncé
+		obj.TextStrokeColor3 = UI.Ink
+		obj.TextStrokeTransparency = 0
 	end
 	for key, value in props do
 		obj[key] = value
@@ -35,21 +63,47 @@ function UI.make(class: string, props, parent: Instance?)
 		corner.CornerRadius = UDim.new(0, 12)
 		corner.Parent = obj
 	end
+	if obj:IsA("TextLabel") and obj.BackgroundTransparency >= 1 then
+		-- contour épais du texte (un fond non transparent garde le contour fin intégré)
+		obj.TextStrokeTransparency = 1
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = UI.Ink
+		stroke.Thickness = math.clamp(obj.TextSize / 12, 1, 3)
+		stroke.Parent = obj
+	end
 	if obj:IsA("TextButton") and obj.BackgroundTransparency < 1 then
-		-- relief : haut plus clair que le bas, liseré sombre discret
 		local gradient = Instance.new("UIGradient")
-		gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 205, 215))
+		gradient.Color = BUTTON_RELIEF
 		gradient.Rotation = 90
 		gradient.Parent = obj
 		local stroke = Instance.new("UIStroke")
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		stroke.Color = Color3.fromRGB(10, 30, 50)
-		stroke.Transparency = 0.7
-		stroke.Thickness = 2
+		stroke.Color = UI.Ink
+		stroke.Thickness = 3
 		stroke.Parent = obj
+		local padding = Instance.new("UIPadding")
+		padding.PaddingBottom = UDim.new(0.12, 0) -- texte au-dessus du rebord
+		padding.Parent = obj
 	end
 	obj.Parent = parent
 	return obj
+end
+
+-- Icône : image si son id est rempli dans UI.Icons, sinon l'emoji donné.
+function UI.icon(name: string?, props, parent: Instance?, emoji: string?)
+	local id = name and UI.Icons[name]
+	if id and id ~= "" then
+		props.Image = id
+		props.BackgroundTransparency = 1
+		props.ScaleType = Enum.ScaleType.Fit
+		return UI.make("ImageLabel", props, parent)
+	end
+	props.BackgroundTransparency = 1
+	props.TextScaled = true
+	props.Text = emoji or ""
+	local label = UI.make("TextLabel", props, parent)
+	label:FindFirstChildOfClass("UIStroke"):Destroy() -- pas de contour autour d'un emoji
+	return label
 end
 
 -- Bouton qui rebondit légèrement au clic (retour visuel sur chaque clic).
@@ -85,17 +139,25 @@ local openWindow: Frame? = nil
 function UI.window(title: string, size: UDim2)
 	local frame = UI.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = size,
-		BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.05, Visible = false,
+		BackgroundColor3 = UI.Dark, Visible = false,
 	}, UI.gui)
-	UI.make("UIStroke", { Color = Color3.fromRGB(110, 210, 235), Thickness = 3, Transparency = 0.15 }, frame)
-	UI.make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 180, 200)), Rotation = 90 }, frame)
+	frame.UICorner.CornerRadius = UDim.new(0, 18)
+	UI.make("UIStroke", { Color = UI.Ink, Thickness = 4 }, frame)
+	UI.make("UIGradient", { Color = ColorSequence.new(UI.White, grey(0.62)), Rotation = 90 }, frame)
 	UI.make("UIScale", { Name = "Pop" }, frame)
+	-- bandeau de titre (ZIndex 0 : sous le contenu de la fenêtre)
+	local band = UI.make("Frame", {
+		Name = "Band", Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 0, 46), BackgroundColor3 = UI.Header, ZIndex = 0,
+	}, frame)
+	band.UICorner.CornerRadius = UDim.new(0, 13)
+	UI.make("UIStroke", { Color = UI.Ink, Thickness = 3 }, band)
+	UI.make("UIGradient", { Color = ColorSequence.new(UI.White, grey(0.72)), Rotation = 90 }, band)
 	UI.make("TextLabel", {
-		Size = UDim2.new(1, -60, 0, 46), Position = UDim2.fromOffset(14, 4), BackgroundTransparency = 1,
-		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 28, Text = title, Name = "Title",
+		Size = UDim2.new(1, -70, 0, 46), Position = UDim2.fromOffset(18, 6), BackgroundTransparency = 1,
+		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 26, Text = title, Name = "Title",
 	}, frame)
 	UI.button({
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(40, 40),
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 9), Size = UDim2.fromOffset(40, 40),
 		BackgroundColor3 = UI.Coral, TextSize = 22, Text = "X",
 	}, frame, function()
 		UI.close(frame)
@@ -131,22 +193,28 @@ function UI.toggle(frame: Frame)
 	end
 end
 
--- Message temporaire en bas de l'écran.
+-- Message temporaire en bas de l'écran (pilule encre, liseré et texte de la couleur du type).
+local TOAST_Y = UDim2.new(0.5, 0, 1, -118)
 local toast = UI.make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(480, 44),
-	BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.15, TextSize = 20, TextWrapped = true, Visible = false,
+	AnchorPoint = Vector2.new(0.5, 1), Position = TOAST_Y, Size = UDim2.fromOffset(480, 52),
+	BackgroundColor3 = UI.Ink, BackgroundTransparency = 0.12, TextSize = 20, TextWrapped = true, Visible = false,
 	ZIndex = 20,
 }, UI.gui)
-UI.make("UICorner", { CornerRadius = UDim.new(0, 12) }, toast)
-UI.make("UIStroke", { Color = Color3.fromRGB(110, 210, 235), Thickness = 2, Transparency = 0.3 }, toast)
+UI.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, toast)
+UI.make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, toast)
+local toastStroke = UI.make("UIStroke", { Color = UI.Stroke, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, toast)
 local toastId = 0
-local KIND_COLORS = { warning = Color3.fromRGB(255, 200, 80), reward = Color3.fromRGB(255, 230, 120), success = Color3.fromRGB(140, 255, 160) }
+local KIND_COLORS = { warning = Color3.fromRGB(255, 200, 87), reward = Color3.fromRGB(255, 216, 77), success = Color3.fromRGB(124, 242, 154) }
 
 function UI.toast(text: string, kind: string?)
 	toastId += 1
 	local id = toastId
+	local color = KIND_COLORS[kind or ""]
 	toast.Text = text
-	toast.TextColor3 = KIND_COLORS[kind or ""] or UI.White
+	toast.TextColor3 = color or UI.White
+	toastStroke.Color = color or UI.Stroke
+	toast.Position = TOAST_Y + UDim2.fromOffset(0, 20)
+	TweenService:Create(toast, TweenInfo.new(0.2, Enum.EasingStyle.Quad), { Position = TOAST_Y }):Play()
 	toast.Visible = true
 	task.delay(3, function()
 		if toastId == id then

@@ -32,6 +32,13 @@ pas inclus ici, à faire plus tard si les notifications sont activées.
 | Icônes de produits | 512 × 512 |
 | Badges (plus tard) | 512 × 512 (affichés en cercle) |
 
+**Icônes de l'interface** (déjà dessinées) : `assets/ui/icons/*.png` (256 × 256).
+1. Studio → *Asset Manager* → *Bulk Import* → choisir les 13 PNG.
+2. Clic droit sur chaque image → *Copy Asset ID*.
+3. Coller dans `UI.Icons` (`src/client/Controllers/UI.luau`) : `home = "rbxassetid://123…"`.
+Tant qu'un id est vide, l'emoji est affiché à la place. Maquettes : fichier Figma « Port Corail — UI ».
+Pour changer une icône : modifier `assets/ui/make_icons.py`, puis `python3 make_icons.py` et `node render_icons.js`.
+
 ## 6. Avant d'ouvrir au public
 - `Config/Dev.luau` : `TimeScale = 1`, `SpamTest = false`, `ReceiptTest = false`.
 - `Config/Codes.luau` : vérifier les codes et leurs dates d'expiration.

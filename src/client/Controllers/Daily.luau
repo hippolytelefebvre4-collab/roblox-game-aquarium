@@ -85,7 +85,7 @@ end)
 
 Hud.addButton("📅 Cadeaux", 3, function()
 	UI.toggle(window)
-end)
+end, "gift")
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "CalendarPrompt" then

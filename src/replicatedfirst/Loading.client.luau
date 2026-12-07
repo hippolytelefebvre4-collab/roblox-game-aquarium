@@ -32,8 +32,11 @@ local function text(content: string, y: number, size: number)
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
 	label.Text = content
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(7, 26, 46)
+	stroke.Thickness = math.clamp(size / 12, 1.5, 4)
+	stroke.Parent = label
 	label.Parent = background
 	return label
 end

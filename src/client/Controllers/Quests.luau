@@ -101,7 +101,7 @@ local function open()
 	UI.toggle(window)
 	refresh()
 end
-Hud.addButton("📜 Quêtes", 8, open)
+Hud.addButton("📜 Quêtes", 8, open, "scroll")
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "QuestPrompt" then
 		UI.open(window)
@@ -114,7 +114,7 @@ end)
 local stepLabel = Hud.addInfoButton("", 0, open)
 stepLabel.TextSize = 14
 stepLabel.TextWrapped = true
-stepLabel.Size = UDim2.fromOffset(210, 54)
+stepLabel.Size = UDim2.fromOffset(230, 54)
 
 -- Flèche lumineuse : un Beam entre le joueur et la cible.
 local anchor = Instance.new("Part")

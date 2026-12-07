@@ -61,7 +61,7 @@ local function item(name: string, text: string, price: number, robloxId: number,
 	}, frame)
 	return UI.button({
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.fromOffset(140, 42), TextSize = 17,
-		Text = if robloxId == 0 then "Bientôt" else "R$ " .. price, BackgroundColor3 = if robloxId == 0 then UI.Grey else UI.Green,
+		Text = if robloxId == 0 then "Bientôt" else "R$ " .. price, BackgroundColor3 = if robloxId == 0 then UI.Grey else UI.Purple,
 	}, frame, function()
 		if robloxId ~= 0 then
 			onBuy()
@@ -134,7 +134,7 @@ end)
 
 Hud.addButton("🛒 Boutique", 10, function()
 	UI.toggle(window)
-end)
+end, "shop")
 
 ---------------------------------------------------------------- VIP
 
@@ -154,7 +154,7 @@ local previewLabel = Hud.addInfo("", 30)
 previewLabel.Visible = false
 previewLabel.TextWrapped = true
 previewLabel.TextSize = 13
-previewLabel.Size = UDim2.fromOffset(210, 48)
+previewLabel.Size = UDim2.fromOffset(230, 48)
 Net.on("ShopPreview", function(stock)
 	local names = {}
 	for _, egg in Eggs.List do

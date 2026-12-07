@@ -122,7 +122,7 @@ State.watch(refresh)
 Hud.addButton("🪸 Déco", 7, function()
 	UI.toggle(mine)
 	refresh()
-end)
+end, "coral")
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "DecoShopPrompt" then
 		UI.open(shop)

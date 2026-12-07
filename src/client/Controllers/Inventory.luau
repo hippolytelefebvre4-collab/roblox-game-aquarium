@@ -203,6 +203,6 @@ end)
 Hud.addButton("🎒 Inventaire", 2, function()
 	UI.toggle(window)
 	refresh()
-end)
+end, "bag")
 
 return {}

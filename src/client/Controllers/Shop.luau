@@ -52,7 +52,10 @@ end
 -- Une ligne de la boutique. Renvoie ses éléments à mettre à jour.
 local function row(order: number, color: Color3, title: string, subtitle: string, chances: string, onBuy)
 	local frame = UI.make("Frame", { Size = UDim2.new(1, -8, 0, 100), BackgroundColor3 = UI.Panel, LayoutOrder = order }, list)
-	UI.make("Frame", { Position = UDim2.fromOffset(10, 20), Size = UDim2.fromOffset(46, 60), BackgroundColor3 = color }, frame)
+	local egg = UI.make("Frame", { Position = UDim2.fromOffset(12, 20), Size = UDim2.fromOffset(46, 60), BackgroundColor3 = color }, frame)
+	egg.UICorner.CornerRadius = UDim.new(0.5, 0) -- forme d'œuf
+	UI.make("UIStroke", { Color = UI.Ink, Thickness = 3 }, egg)
+	UI.make("UIGradient", { Color = ColorSequence.new(UI.White, Color3.new(0.62, 0.62, 0.62)), Rotation = 90 }, egg)
 	local r = {}
 	r.title = UI.make("TextLabel", {
 		Position = UDim2.fromOffset(68, 6), Size = UDim2.new(1, -210, 0, 30), BackgroundTransparency = 1,
@@ -60,7 +63,7 @@ local function row(order: number, color: Color3, title: string, subtitle: string
 	}, frame)
 	r.subtitle = UI.make("TextLabel", {
 		Position = UDim2.fromOffset(68, 36), Size = UDim2.new(1, -210, 0, 22), BackgroundTransparency = 1,
-		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, TextColor3 = Color3.fromRGB(200, 225, 245), Text = subtitle,
+		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 15, TextColor3 = UI.Soft, Text = subtitle,
 	}, frame)
 	r.chances = UI.make("TextLabel", {
 		Position = UDim2.fromOffset(68, 60), Size = UDim2.new(1, -210, 0, 34), BackgroundTransparency = 1,

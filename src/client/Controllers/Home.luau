@@ -8,6 +8,6 @@ local UI = require(script.Parent.UI)
 
 Hud.addButton("🏠 Maison", 1, function()
 	UI.feedback(Net.request("GoHome"))
-end)
+end, "home")
 
 return {}
