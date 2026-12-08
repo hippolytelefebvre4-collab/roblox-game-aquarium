@@ -187,6 +187,9 @@ function UI.open(frame: Frame)
 end
 
 function UI.close(frame: Frame)
+	if frame.Visible and frame:FindFirstChild("Pop") then
+		sfx("swoosh", 0.2, 1.6) -- fermeture : même souffle, plus aigu et plus doux
+	end
 	frame.Visible = false
 	if openWindow == frame then
 		openWindow = nil
@@ -223,6 +226,11 @@ UI.make("UIListLayout", {
 }, stack)
 local toasts = {} -- du plus ancien au plus récent
 local toastCount = 0
+
+-- Hauteur de la pile de messages : abaissée quand un élément occupe la place (jauge d'oxygène en plongée).
+function UI.setToastTop(y: number?)
+	stack.Position = UDim2.new(0.5, 0, 0, y or 148)
+end
 
 -- Emoji en tête du message (« 📅 Jour 2 : … ») : il devient l'icône du toast. Les mots français ne sont jamais
 -- entièrement hors ASCII sur 3 octets ou plus, les emoji si.
@@ -323,6 +331,7 @@ function UI.toast(text: string, kind: string?)
 	local style = KINDS[kind or ""] or KINDS.info
 	local icon, body = splitIcon(text)
 	toastCount += 1
+	sfx("pop", 0.25, if kind == "warning" then 0.8 elseif kind == "reward" then 1.5 else 1.25)
 
 	local group = UI.make("CanvasGroup", {
 		Size = UDim2.fromOffset(TOAST_SIZE.X.Offset, 0), BackgroundTransparency = 1, GroupTransparency = 1,

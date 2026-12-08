@@ -86,6 +86,17 @@ local function onPlayerAdded(player: Player)
 		local hatched = EggService.catchUp(player, data)
 		local earned = IncomeService.catchUp(player, data)
 		welcome(player, data, hatched, earned)
+		-- Nouveau joueur (œuf de bienvenue pas encore posé) : il apparaît devant son aquarium, pas au port.
+		local q = data.Quests
+		if q.Story == 1 and q.StoryProgress == 0 and (data.Stats.Hatched or 0) == 0 then
+			task.spawn(function()
+				local character = player.Character or player.CharacterAdded:Wait()
+				if character:WaitForChild("HumanoidRootPart", 10) then
+					task.wait(0.3) -- laisse le spawn se terminer avant de déplacer
+					AquariumService.sendHome(player)
+				end
+			end)
+		end
 	else
 		-- ne devrait pas arriver si Game Settings limite le serveur à 8 joueurs
 		Net.notify(player, "Plus de parcelle libre sur ce serveur.", "warning")

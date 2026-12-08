@@ -105,8 +105,9 @@ end)
 
 ---------------------------------------------------------------- Notifications d'expérience
 
--- Bouton proposé une seule fois par session (choix du joueur, jamais forcé) : il disparaît après un clic
--- ou au bout de 30 s. Une fois que le joueur a répondu, Roblox ne permet plus de le reproposer.
+-- Bouton proposé UNE seule fois pour toute la vie du compte (choix du joueur, jamais forcé), et seulement
+-- après les premiers pas : il disparaît après un clic ou au bout de 20 s. Le réglage facultatif
+-- Settings.NotifyAsked (absent = pas encore proposé) retient qu'on l'a déjà montré.
 local notifyButton = Hud.addInfoButton("🔔 Activer les notifications", 40, function()
 	pcall(ExperienceNotificationService.PromptOptIn, ExperienceNotificationService)
 end)
@@ -114,11 +115,31 @@ notifyButton.Visible = false
 notifyButton.Activated:Connect(function()
 	notifyButton:Destroy()
 end)
+
+local function pastFirstSteps(data): boolean
+	return (data.Stats.Sold or 0) > 0 or (data.Stats.Hatched or 0) > 3 or data.Quests.Story > 8
+end
+
 task.spawn(function()
+	while not (State.data and pastFirstSteps(State.data)) do
+		State.changed.Event:Wait()
+	end
+	if State.data.Settings.NotifyAsked then
+		notifyButton:Destroy()
+		return
+	end
+	task.wait(10) -- pas en même temps que la fête de fin du tutoriel
 	local ok, can = pcall(ExperienceNotificationService.CanPromptOptInAsync, ExperienceNotificationService)
 	if notifyButton.Parent and ok and can == true then
 		notifyButton.Visible = true
-		task.delay(30, notifyButton.Destroy, notifyButton)
+		Net.request("SaveSetting", "NotifyAsked", true)
+		task.delay(20, function()
+			if notifyButton.Parent then
+				notifyButton:Destroy()
+			end
+		end)
+	elseif notifyButton.Parent then
+		notifyButton:Destroy()
 	end
 end)
 

@@ -36,7 +36,7 @@ beam.TextureMode = Enum.TextureMode.Static
 beam.TextureLength = 3
 beam.TextureSpeed = 1.2
 beam.Color = ColorSequence.new(YELLOW, CYAN)
-beam.LightEmission = 0.2
+beam.LightEmission = 0.5
 beam.LightInfluence = 0
 beam.Width0, beam.Width1 = 2.2, 2.2
 beam.CurveSize0, beam.CurveSize1 = 6, -6
@@ -45,17 +45,16 @@ beam.Segments = 30
 beam.Enabled = false
 beam.Parent = anchor
 
--- Transparence le long du faisceau : presque invisible au départ (le joueur reste visible), net vers la cible.
--- fade = 1 efface tout.
+-- Transparence le long du faisceau : déjà bien visible aux pieds du joueur (on voit tout de suite par où partir),
+-- de plus en plus net vers la cible. fade = 1 efface tout.
 local function setFade(fade: number)
 	local function t(value: number): number
 		return value + (1 - value) * fade
 	end
 	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.08, t(0.85)),
-		NumberSequenceKeypoint.new(0.3, t(0.25)),
-		NumberSequenceKeypoint.new(1, t(0.1)),
+		NumberSequenceKeypoint.new(0, t(0.45)),
+		NumberSequenceKeypoint.new(0.03, t(0.2)),
+		NumberSequenceKeypoint.new(1, t(0.05)),
 	})
 end
 setFade(0)
@@ -99,6 +98,95 @@ TweenService:Create(bang, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingD
 	StudsOffset = Vector3.new(0, 8.2, 0),
 }):Play()
 
+-- Flèche en bord d'écran quand la cible est hors champ : un rond (distance) et une pointe qui tourne vers la cible.
+-- ScreenGui à part, sans UIScale ni marge du haut : ses coordonnées sont celles de WorldToViewportPoint.
+local arrowGui = Instance.new("ScreenGui")
+arrowGui.Name = "GuideArrow"
+arrowGui.IgnoreGuiInset = true
+arrowGui.ResetOnSpawn = false
+arrowGui.DisplayOrder = -1 -- sous le HUD
+arrowGui.Parent = player:WaitForChild("PlayerGui")
+
+local arrow = Instance.new("Frame")
+arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+arrow.Size = UDim2.fromOffset(52, 52)
+arrow.BackgroundTransparency = 1
+arrow.Visible = false
+arrow.Parent = arrowGui
+local arrowScale = Instance.new("UIScale")
+arrowScale.Parent = arrow
+
+local pointerHolder = Instance.new("Frame") -- tourne : la pointe est en haut quand Rotation = 0
+pointerHolder.Size = UDim2.fromScale(1, 1)
+pointerHolder.BackgroundTransparency = 1
+pointerHolder.Parent = arrow
+local pointer = Instance.new("Frame")
+pointer.AnchorPoint = Vector2.new(0.5, 0.5)
+pointer.Position = UDim2.new(0.5, 0, 0, 0)
+pointer.Size = UDim2.fromOffset(26, 26)
+pointer.Rotation = 45
+pointer.BackgroundColor3 = YELLOW
+pointer.BorderSizePixel = 0
+pointer.Parent = pointerHolder
+local pointerStroke = Instance.new("UIStroke")
+pointerStroke.Color = Color3.fromRGB(7, 26, 46)
+pointerStroke.Thickness = 3
+pointerStroke.Parent = pointer
+
+local disc = Instance.new("TextLabel")
+disc.Size = UDim2.fromScale(1, 1)
+disc.BackgroundColor3 = Color3.fromRGB(26, 76, 126)
+disc.Font = Enum.Font.FredokaOne
+disc.TextColor3 = YELLOW
+disc.TextSize = 15
+disc.ZIndex = 2
+disc.Parent = arrow
+local discCorner = Instance.new("UICorner")
+discCorner.CornerRadius = UDim.new(0.5, 0)
+discCorner.Parent = disc
+local discStroke = Instance.new("UIStroke")
+discStroke.Color = CYAN
+discStroke.Thickness = 3
+discStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+discStroke.Parent = disc
+TweenService:Create(arrowScale, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+	Scale = 1.12,
+}):Play()
+
+-- Place la flèche au bord de l'écran, dans la direction de la cible (zone sûre : ni monnaies en haut,
+-- ni barre de boutons en bas). Cachée quand la cible est dans le champ.
+local function updateArrow(distance: number)
+	local camera = workspace.CurrentCamera
+	local view = camera.ViewportSize
+	local point, onScreen = camera:WorldToViewportPoint(anchor.Position + Vector3.new(0, 3, 0))
+	if onScreen and point.Z > 0 or distance < FADE_DISTANCE * 2 then
+		arrow.Visible = false
+		return
+	end
+	local k = math.clamp(math.min(view.X / 1280, view.Y / 720), 0.5, 1) -- même échelle que le HUD
+	local left, right = 40 * k, view.X - 40 * k
+	local top, bottom = 160 * k, view.Y - 150 * k
+	local center = Vector2.new((left + right) / 2, (top + bottom) / 2)
+	local dir = Vector2.new(point.X, point.Y) - center
+	if point.Z < 0 then
+		dir = -dir -- derrière la caméra : la projection est inversée
+	end
+	if dir.Magnitude < 1 then
+		dir = Vector2.new(0, 1)
+	end
+	local sx = if dir.X ~= 0 then ((if dir.X > 0 then right else left) - center.X) / dir.X else math.huge
+	local sy = if dir.Y ~= 0 then ((if dir.Y > 0 then bottom else top) - center.Y) / dir.Y else math.huge
+	local edge = center + dir * math.min(sx, sy)
+	arrow.Position = UDim2.fromOffset(edge.X, edge.Y)
+	arrow.Size = UDim2.fromOffset(52 * k, 52 * k)
+	pointer.Size = UDim2.fromOffset(26 * k, 26 * k)
+	disc.TextSize = math.floor(15 * k + 0.5)
+	pointerHolder.Rotation = math.deg(math.atan2(dir.X, -dir.Y))
+	disc.Text = if distance >= 1000 then (string.gsub(string.format("%.1f km", distance / 1000), "%.", ","))
+		else tostring(math.floor(distance)) .. " m"
+	arrow.Visible = true
+end
+
 local function onCharacter(character: Model)
 	local root = character:WaitForChild("HumanoidRootPart")
 	local attachment = Instance.new("Attachment")
@@ -124,8 +212,24 @@ end
 local active = false
 local fade = 0
 
+-- Deux sources de cible : la quête (Guide.point) et une cible prioritaire temporaire (Guide.override, par
+-- exemple le coffre le plus proche pendant une plongée). La cible prioritaire gagne tant qu'elle existe.
+local questTarget: Vector3? = nil
+local overrideTarget: Vector3? = nil
+local show
+
 -- Montre le chemin vers position ; nil enlève le guidage.
 function Guide.point(position: Vector3?)
+	questTarget = position
+	show(overrideTarget or questTarget)
+end
+
+function Guide.override(position: Vector3?)
+	overrideTarget = position
+	show(overrideTarget or questTarget)
+end
+
+function show(position: Vector3?)
 	active = position ~= nil
 	if position then
 		anchor.Position = ground(position)
@@ -133,15 +237,29 @@ function Guide.point(position: Vector3?)
 	beam.Enabled = active
 	ring.Visible = active
 	bang.Enabled = active
+	if not active then
+		arrow.Visible = false
+	end
+end
+
+-- Distance (à plat) du joueur à la cible ; nil sans guidage.
+function Guide.distance(): number?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not active or not root then
+		return nil
+	end
+	local offset = root.Position - anchor.Position
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude
 end
 
 RunService.RenderStepped:Connect(function(dt)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not active or not root then
+	local distance = Guide.distance()
+	if not distance then
+		arrow.Visible = false
 		return
 	end
-	local offset = root.Position - anchor.Position
-	local near = Vector3.new(offset.X, 0, offset.Z).Magnitude < FADE_DISTANCE
+	updateArrow(distance)
+	local near = distance < FADE_DISTANCE
 	local goal = if near then 1 else 0
 	if fade ~= goal then
 		fade = math.clamp(fade + (if near then dt else -dt) * 3, 0, 1)

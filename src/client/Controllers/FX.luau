@@ -49,7 +49,9 @@ function FX.confetti(count: number?)
 end
 
 -- Pièces qui volent du centre de l'écran vers le compteur, avec une cascade de sons.
+FX.lastCoins = 0 -- os.clock() du dernier envol : le HUD n'en relance pas un second pour le même gain
 function FX.coins(count: number?)
+	FX.lastCoins = os.clock()
 	count = math.clamp(count or 8, 1, 16)
 	for i = 1, count do
 		task.delay(i * 0.05, function()
@@ -58,7 +60,7 @@ function FX.coins(count: number?)
 				Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, TextSize = 30, Text = "💰", ZIndex = 28,
 			}, UI.gui)
 			TweenService:Create(coin, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Position = UDim2.new(0.5, -60, 0, 75), TextTransparency = 0.3,
+				Position = UDim2.new(0.5, -186, 0, 76), TextTransparency = 0.3, -- icône du compteur de pièces
 			}):Play()
 			task.delay(0.6, function()
 				coin:Destroy()

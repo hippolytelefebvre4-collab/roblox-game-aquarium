@@ -1,9 +1,11 @@
 -- Tableau des Quêtes (📜) : histoire, quotidiennes, hebdomadaires, succès.
 -- Tutoriel : l'étape d'histoire en cours s'affiche dans le HUD et le faisceau de Guide montre où aller.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
 local Quests = require(Shared.Config.Quests)
@@ -16,6 +18,7 @@ local Guide = require(script.Parent.Guide)
 local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
+local Welcome = require(script.Parent.Welcome)
 
 local player = Players.LocalPlayer
 
@@ -136,29 +139,44 @@ end
 -- Premiers pas guidés (nouveaux joueurs) : 1. poser l'œuf, 2. nourrir, 3. vendre.
 -- Aucun champ sauvegardé en plus : tout se déduit des données existantes (étape d'histoire, FedAt, Stats.Sold).
 -- Un joueur qui a déjà vendu un poisson, ou fait éclore plus de 3 œufs, ne le voit jamais.
+-- Carte rangée à gauche, sous les minuteurs (colonne d'infos du HUD) : elle ne cache ni le personnage
+-- ni la barre de boutons. Le texte s'enroule et la carte grandit vers le bas.
 local card = UI.make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -118), Size = UDim2.fromOffset(470, 64),
-	BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.05, Visible = false,
-}, UI.gui)
+	Size = UDim2.fromOffset(230, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = UI.Dark,
+	BackgroundTransparency = 0.05, Visible = false, LayoutOrder = 2,
+}, Hud.infos)
 card.UICorner.CornerRadius = UDim.new(0, 16)
 UI.make("UIStroke", { Color = UI.Stroke, Thickness = 3 }, card)
-local cardTitle = UI.make("TextLabel", {
-	Position = UDim2.fromOffset(16, 4), Size = UDim2.new(1, -110, 0, 22), BackgroundTransparency = 1, TextSize = 16,
-	TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Gold,
+UI.make("UIPadding", {
+	PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 10),
 }, card)
+UI.make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, card)
+local titleRow = UI.make("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = 1 }, card)
+local cardTitle = UI.make("TextLabel", {
+	Size = UDim2.new(1, -66, 1, 0), BackgroundTransparency = 1, TextSize = 15,
+	TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Gold,
+}, titleRow)
 local cardText = UI.make("TextLabel", {
-	Position = UDim2.fromOffset(16, 26), Size = UDim2.new(1, -32, 0, 34), BackgroundTransparency = 1, TextSize = 17,
-	TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true,
+	Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextSize = 15,
+	TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, LayoutOrder = 2,
 }, card)
 local dots = {}
 for i = 1, 3 do
 	dots[i] = UI.make("Frame", {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16 - (3 - i) * 22, 0, 9), Size = UDim2.fromOffset(14, 14),
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -(3 - i) * 20, 0.5, 0), Size = UDim2.fromOffset(13, 13),
 		BackgroundColor3 = UI.Ink,
-	}, card)
+	}, titleRow)
 	dots[i].UICorner.CornerRadius = UDim.new(0.5, 0)
 	UI.make("UIStroke", { Color = UI.Stroke, Thickness = 2 }, dots[i])
 end
+-- « Y aller » : téléporte devant son aquarium (toutes les étapes s'y passent). Visible seulement loin de la cible.
+local goButton = UI.button({
+	Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = UI.Green, TextSize = 18, Text = "🏠 Y aller", LayoutOrder = 3,
+	Visible = false,
+}, card, function()
+	UI.feedback(Net.request("GoHome"))
+end)
+local GO_DISTANCE = 60
 local tutorialSeen = false -- vu pendant cette session : on fête la fin
 
 -- Étape (1 à 3), texte et cible du faisceau ; nil si le tutoriel ne concerne pas ce joueur.
@@ -174,7 +192,7 @@ local function tutorialStep(data)
 	local tank = Layout.tank(index).Position
 	local eggPlaced = q.Story > 1 or q.StoryProgress >= 1 or (stats.Hatched or 0) > 0
 	if not eggPlaced then
-		return 1, "Va à ton aquarium et pose ton œuf de bienvenue dans une couveuse.", Layout.incubator(index, 1).Position
+		return 1, "Pose ton œuf de bienvenue dans une couveuse de ton aquarium.", Layout.incubator(index, 1).Position
 	end
 	local now = State.now()
 	local hasFish, adult = false, false
@@ -211,6 +229,9 @@ local function refreshGuide()
 	end
 
 	local n, text, target = tutorialStep(State.data)
+	if Welcome.showing then
+		n = nil -- l'écran d'accueil passe d'abord ; « C'est parti ! » relance cette fonction
+	end
 	card.Visible = n ~= nil
 	stepLabel.Visible = step ~= nil and n == nil -- la carte du tutoriel dit déjà la même chose
 	if Hud.buttons.Nourrir then
@@ -231,21 +252,45 @@ local function refreshGuide()
 		UI.toast("🎓 Premiers pas réussis : à toi l'océan !", "big")
 	end
 
-	-- Pas de flèche pour les joueurs qui ont dépassé le tutoriel de base (10 premières étapes).
-	if not step or done or q.Story > 10 then
+	-- Pas de flèche pour les joueurs qui ont dépassé le tutoriel de base (10 premières étapes), sauf pour la
+	-- découverte de la plongée (quai, plongée, coffres de l'épave) : le chemin n'y est pas évident.
+	local diveStep = step ~= nil and (step.target == "DiveDock" or step.target == "Wreck")
+	if not step or done or (q.Story > 10 and not diveStep) then
 		return
 	end
 	local position = if step.target == "Home" then homePosition() else Layout.zone(step.target).Position
+	-- « Pêche une prise » : vers le poste de pêche au bout du ponton plutôt que vers son entrée
+	local post = step.stat == "Fish" and workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Pier")
+		and workspace.Map.Pier:FindFirstChild("FishingSpotPost")
+	if post then
+		position = post.Position
+	end
 	Guide.point(position)
 end
 
 State.watch(refreshGuide)
+Welcome.started.Event:Connect(function()
+	refreshGuide()
+	if card.Visible then
+		FX.sound("swoosh", 0.3, 1.2)
+		if UserInputService.GamepadEnabled then
+			GuiService.SelectedObject = if goButton.Visible then goButton else nil
+		end
+	end
+end)
 -- Le poisson devient adulte sans que les données changent : on revérifie le tutoriel de temps en temps.
 task.spawn(function()
+	local elapsed = 0
 	while true do
-		task.wait(5)
+		task.wait(0.5)
+		elapsed += 0.5
 		if card.Visible then
-			refreshGuide()
+			local distance = Guide.distance()
+			goButton.Visible = distance ~= nil and distance > GO_DISTANCE
+			if elapsed >= 5 then
+				elapsed = 0
+				refreshGuide()
+			end
 		end
 	end
 end)

@@ -209,8 +209,10 @@ function DataService.spendCoins(player: Player, amount: number): boolean
 	return true
 end
 
--- Paramètres du joueur (musique, effets) : seulement des booléens connus.
-local SETTINGS = { Music = true, Effects = true }
+-- Paramètres du joueur : seulement des booléens connus, tous facultatifs (absent = valeur par défaut).
+-- WelcomeSeen : écran d'accueil déjà vu ; NotifyAsked : notifications déjà proposées une fois.
+-- Ils vivent dans la table Settings qui existe déjà dans chaque profil : aucune migration nécessaire.
+local SETTINGS = { Music = true, Effects = true, WelcomeSeen = true, NotifyAsked = true }
 Net.handle("SaveSetting", function(player, key, value)
 	local data = DataService.get(player)
 	if not data or not SETTINGS[key] or type(value) ~= "boolean" then

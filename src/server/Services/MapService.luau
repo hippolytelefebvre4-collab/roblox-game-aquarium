@@ -359,25 +359,23 @@ local function buildSpawn(map: Instance)
 	spawn.Duration = 0
 	spawn.Parent = f
 
-	-- Arche d'entrée « Port Corail » côté lagon, guirlandes vers les lampadaires
+	-- Arche d'entrée « Port Corail » côté lagon. Basse (enseigne vers 11 studs) : depuis le spawn, elle se
+	-- découpe juste au-dessus du personnage, sous les monnaies du HUD, au lieu de passer derrière elles.
+	-- Pas de panneau flottant : l'enseigne dit déjà « PORT CORAIL ».
 	local gate = cf * CFrame.new(0, 0, -40)
 	for _, x in { -12, 12 } do
-		P.cylinder("ArchPillar", gate * CFrame.new(x, 8, 0), 16, 2.6, C.white, f)
-		for _, y in { 4, 12 } do
+		P.cylinder("ArchPillar", gate * CFrame.new(x, 6, 0), 12, 2.6, C.white, f)
+		for _, y in { 3, 9 } do
 			P.cylinder("ArchBand", gate * CFrame.new(x, y, 0), 1.2, 2.9, C.coral, f)
 		end
-		P.ball("ArchTop", gate * CFrame.new(x, 17.4, 0), Vector3.new(3, 3, 3), C.gold, f)
+		P.ball("ArchTop", gate * CFrame.new(x, 13.4, 0), Vector3.new(3, 3, 3), C.gold, f)
 	end
-	local archSign = P.part({ Name = "ArchSign", Size = Vector3.new(28, 4, 1), Color = C.navy, CFrame = gate * CFrame.new(0, 15, 0), Parent = f })
+	local archSign = P.part({ Name = "ArchSign", Size = Vector3.new(28, 4, 1), Color = C.navy, CFrame = gate * CFrame.new(0, 11, 0), Parent = f })
 	P.sign(archSign, "PORT CORAIL", Enum.NormalId.Front, C.gold)
 	P.sign(archSign, "PORT CORAIL", Enum.NormalId.Back, C.gold)
-	P.marker(archSign, "⚓", MapConfig.Zones.Spawn.name, 9)
 	for _, offset in { Vector3.new(-25, 0, -25), Vector3.new(25, 0, -25), Vector3.new(-31, 0, 18), Vector3.new(31, 0, 18) } do
 		P.lamp(cf * CFrame.new(offset), f)
 	end
-	P.bunting((gate * CFrame.new(-12, 16, 0)).Position, (cf * CFrame.new(-25, 11, -25)).Position, f)
-	P.bunting((gate * CFrame.new(12, 16, 0)).Position, (cf * CFrame.new(25, 11, -25)).Position, f)
-	P.bunting((cf * CFrame.new(-25, 11, -25)).Position, (cf * CFrame.new(25, 11, -25)).Position, f)
 	for _, spot in { { 14, -6 }, { 14, 8 }, { -14, -6 }, { -14, 8 } } do
 		P.bench(cf * CFrame.new(spot[1], 0.3, spot[2]) * CFrame.Angles(0, math.rad(if spot[1] > 0 then 90 else -90), 0), f)
 	end
@@ -482,7 +480,7 @@ local function buildHatchery(map: Instance)
 		P.ball("ShellCoil", cf * CFrame.new(math.cos(t) * r, 15 + math.sin(t) * r, 29.5 + k * 0.4), Vector3.new(s, s, s * 0.5),
 			if k % 2 == 0 then C.pink else C.pearl, f)
 	end
-	P.marker(shell, "🥚", MapConfig.Zones.Hatchery.name, 20)
+	P.marker(shell, "🥚", MapConfig.Zones.Hatchery.name, 17) -- juste au-dessus du coquillage (haut à 15 + 15)
 
 	-- Comptoir de Perla sous un auvent rose, horloge de réassort au-dessus
 	local counter = P.stall(cf * CFrame.new(0, 0, 6), "EggCounter", C.pink, C.white, f, 16)
@@ -562,6 +560,43 @@ local function buildPier(map: Instance)
 		P.lamp(tip * CFrame.new(x, 1, -5), f)
 	end
 	P.bench(tip * CFrame.new(0, 1, 3), f)
+
+	-- Poste de pêche au bout du ponton : bitte d'amarrage (invite « Pêcher », compte comme une bouée de pêche),
+	-- panneau qui explique la pêche, seau d'appâts, caisse de poissons, filet. Le guide y pointe pour « Pêche une prise ».
+	local deckTop = tip * CFrame.new(0, 1, 0)
+	local post = P.cylinder("FishingSpotPost", deckTop * CFrame.new(5.5, 1, -4), 2, 1.3, C.darkWood, f, { Material = M.Wood })
+	P.cylinder("PostCap", deckTop * CFrame.new(5.5, 2.15, -4), 0.3, 1.6, C.navy, f)
+	P.cylinder("RodHolder", deckTop * CFrame.new(6.1, 2.2, -4) * CFrame.Angles(math.rad(-25), 0, 0), 1.4, 0.35, C.navy, f)
+	P.part({ Name = "HeldRod", Size = Vector3.new(0.2, 7, 0.2), Color = C.lightWood, CanCollide = false,
+		CFrame = deckTop * CFrame.new(6.1, 4.8, -5.4) * CFrame.Angles(math.rad(-25), 0, 0), Parent = f })
+	P.label(post, "🎣 Poste de pêche", 5, 60)
+	P.prompt(post, "FishPrompt", "Pêcher", "Poste de pêche", 10)
+	-- seau d'appâts avec des vers
+	P.cylinder("BaitBucket", deckTop * CFrame.new(3.4, 0.55, -4.6), 1.1, 1.3, C.turquoise, f)
+	P.cylinder("BucketRim", deckTop * CFrame.new(3.4, 1.12, -4.6), 0.12, 1.45, C.white, f)
+	for k = 1, 2 do
+		P.ball("Worm", deckTop * CFrame.new(3.1 + k * 0.3, 1.2, -4.6), Vector3.new(0.5, 0.25, 0.25), C.pink, f, { CanCollide = false })
+	end
+	-- caisse de la pêche du jour
+	P.crate(deckTop * CFrame.new(7.8, 0, -1.6), 2, f)
+	for k, color in { C.coral, C.gold } do
+		P.ball("CaughtFish", deckTop * CFrame.new(7.4 + k * 0.6, 2.2, -1.6) * CFrame.Angles(0, math.rad(70 + k * 20), 0),
+			Vector3.new(0.6, 0.55, 1.4), color, f, { CanCollide = false })
+	end
+	-- filet étalé et ses flotteurs
+	P.part({ Name = "Net", Size = Vector3.new(3.4, 0.08, 2.4), Color = Color3.fromRGB(70, 150, 140), Transparency = 0.35, CanCollide = false,
+		CFrame = deckTop * CFrame.new(-5.5, 0.05, -4) * CFrame.Angles(0, math.rad(15), 0), Parent = f })
+	for k = 0, 2 do
+		P.ball("NetFloat", deckTop * CFrame.new(-7 + k * 1.5, 0.25, -5.1), Vector3.one * 0.45, C.coral, f, { CanCollide = false })
+	end
+	-- panneau tourné vers le rivage (le joueur arrive par +Z)
+	local boardCf = deckTop * CFrame.new(-7, 0, 3.5) * CFrame.Angles(0, math.rad(180 - 20), 0)
+	for _, x in { -2.7, 2.7 } do
+		P.part({ Name = "BoardPost", Size = Vector3.new(0.4, 4.6, 0.4), Color = C.darkWood, CFrame = boardCf * CFrame.new(x, 2.3, 0), Parent = f })
+	end
+	local board = P.part({ Name = "FishingBoard", Size = Vector3.new(6, 3, 0.3), Color = C.lightWood, Material = M.WoodPlanks,
+		CFrame = boardCf * CFrame.new(0, 3.4, 0), Parent = f })
+	P.sign(board, "🎣 PÊCHE\nVise la mer,\nmaintiens puis relâche !", Enum.NormalId.Front, C.darkWood)
 	P.boat(axis * CFrame.new(-14, SEA - G - 0.6, -35) * CFrame.Angles(0, math.rad(20), 0), C.turquoise, f)
 	P.boat(axis * CFrame.new(15, SEA - G - 0.6, -58) * CFrame.Angles(0, math.rad(-15), 0), C.coral, f)
 
@@ -647,22 +682,83 @@ local function buildWreck(map: Instance)
 		P.buoy(CFrame.new(p.X, SEA + 0.6, p.Z), if k % 2 == 0 then C.white else C.coral, f)
 	end
 
-	-- Galion englouti : coque ouverte posée sur le fond, cales avec coffres, salle du capitaine fermée.
-	-- Le mât et le drapeau déchiré dépassent de l'eau.
+	-- Galion englouti, posé de travers sur le fond (gîte de 9°) : coque en V qui s'affine vers la proue, brisée au
+	-- milieu (on y entre à la nage), cale avec coffres, château de poupe (salle du capitaine, porte fermée à clé).
+	-- Le grand mât et sa voile déchirée dépassent de l'eau ; le mât de misaine, cassé, gît à côté.
 	local base = CFrame.new(wreck.Position.X, groundY(wreck.Position) + 0.5, wreck.Position.Z) * CFrame.Angles(0, math.rad(30), 0)
-	local wood = Color3.fromRGB(90, 70, 50)
+	local ship = base * CFrame.Angles(0, 0, math.rad(9))
+	-- bois clair et chaud : sous l'eau (et la nuit) les teintes foncées deviennent une masse noire illisible
+	local wood = Color3.fromRGB(140, 104, 70)
+	local woodDark = Color3.fromRGB(98, 72, 50)
+	local woodLight = Color3.fromRGB(172, 132, 90)
+	local moss = Color3.fromRGB(70, 110, 80)
 	local hull = P.folder("Hull", f)
-	P.part({ Name = "Deck", Size = Vector3.new(26, 1, 70), Color = wood, Material = M.Wood, CFrame = base, Parent = hull })
-	-- flancs éventrés (trous pour entrer à la nage)
-	for _, side in { -1, 1 } do
-		for _, seg in { { -26, 18 }, { 4, 14 }, { 24, 10 } } do
-			P.part({ Name = "Side", Size = Vector3.new(1, 10, seg[2]), Color = wood, Material = M.Wood,
-				CFrame = base * CFrame.new(side * 13, 5, seg[1]) * CFrame.Angles(0, 0, math.rad(side * 8)), Parent = hull })
+	-- quille et fond de cale
+	P.part({ Name = "Keel", Size = Vector3.new(2, 2, 74), Color = woodDark, Material = M.Wood, CFrame = ship * CFrame.new(0, -0.2, 0), Parent = hull })
+	P.part({ Name = "Deck", Size = Vector3.new(14, 1, 64), Color = wood, Material = M.WoodPlanks, CFrame = ship * CFrame.new(0, 0.6, 2),
+		Parent = hull })
+	-- couples de la coque : largeur selon la position (proue étroite à -Z, poupe large à +Z)
+	local stations = { { -30, 9 }, { -20, 18 }, { -10, 23 }, { 0, 25 }, { 10, 25 }, { 20, 24 }, { 30, 22 } }
+	for i, st in stations do
+		local z, w = st[1], st[2]
+		local broken = z == 0 -- la coque est brisée au milieu
+		for _, side in { -1, 1 } do
+			local tone = if (i + side) % 2 == 0 then wood else woodLight
+			-- flanc bas, incliné (forme en V)
+			P.part({ Name = "HullLow", Size = Vector3.new(1, 6, 10.4), Color = tone, Material = M.WoodPlanks,
+				CFrame = ship * CFrame.new(side * (w * 0.25 + 1.5), 3, z) * CFrame.Angles(0, 0, math.rad(side * 38)), Parent = hull })
+			-- flanc haut, presque vertical ; troué au milieu côté bâbord
+			if not (broken and side == 1) then
+				P.part({ Name = "HullHigh", Size = Vector3.new(1, if broken then 3 else 6, 10.4), Color = tone, Material = M.WoodPlanks,
+					CFrame = ship * CFrame.new(side * w / 2, if broken then 6.5 else 8, z) * CFrame.Angles(0, 0, math.rad(side * 6)), Parent = hull })
+			end
+			-- liston (bande sombre) en haut du flanc
+			if not broken then
+				P.part({ Name = "Rail", Size = Vector3.new(1.3, 0.7, 10.4), Color = woodDark, Material = M.Wood,
+					CFrame = ship * CFrame.new(side * (w / 2 + 0.3), 11, z), Parent = hull })
+			end
 		end
 	end
-	for z = -30, 30, 12 do
-		P.part({ Name = "Rib", Size = Vector3.new(26, 1, 1), Color = Color3.fromRGB(70, 55, 40), Material = M.Wood,
-			CFrame = base * CFrame.new(0, 10, z), Parent = hull })
+	-- planches arrachées autour de la brèche
+	for k, plank in { { 11, 9, -4, 35 }, { 12, 7, 4, -25 }, { 10.5, 4.5, 2, 60 }, { 6, 9, -1, -50 } } do
+		P.part({ Name = "BrokenPlank", Size = Vector3.new(0.8, 5 - k * 0.4, 2.2), Color = if k % 2 == 0 then wood else woodLight, Material = M.WoodPlanks,
+			CFrame = ship * CFrame.new(plank[1], plank[2], plank[3]) * CFrame.Angles(math.rad(plank[4]), 0, math.rad(plank[4] * 0.5)), Parent = hull })
+	end
+	-- côtes du squelette visibles dans la brèche
+	for _, z in { -5, 0, 5 } do
+		P.part({ Name = "Rib", Size = Vector3.new(1, 9, 1), Color = woodDark, Material = M.Wood,
+			CFrame = ship * CFrame.new(12, 6, z) * CFrame.Angles(0, 0, math.rad(12)), Parent = hull })
+	end
+	-- proue en pointe et beaupré
+	P.part({ Name = "Bow", Size = Vector3.new(7, 10, 7), Color = wood, Material = M.WoodPlanks,
+		CFrame = ship * CFrame.new(0, 6.2, -35.5) * CFrame.Angles(0, math.rad(45), 0), Parent = hull })
+	P.part({ Name = "Bowsprit", Shape = Enum.PartType.Cylinder, Size = Vector3.new(16, 1, 1), Color = woodDark, Material = M.Wood,
+		CFrame = ship * CFrame.new(0, 12, -46) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(0, 0, math.rad(-20)), Parent = hull })
+	-- ponts partiels à la proue et à la poupe (le milieu reste ouvert sur la cale)
+	P.part({ Name = "BowDeck", Size = Vector3.new(14, 0.8, 10), Color = woodLight, Material = M.WoodPlanks,
+		CFrame = ship * CFrame.new(0, 10, -30), Parent = hull })
+	P.part({ Name = "SternDeck", Size = Vector3.new(22, 0.8, 12), Color = woodLight, Material = M.WoodPlanks,
+		CFrame = ship * CFrame.new(0, 10, 24), Parent = hull })
+	-- canons qui dépassent des sabords
+	for _, spot in { { -1, -12 }, { -1, 12 }, { 1, 18 } } do
+		P.part({ Name = "Cannon", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 1.2, 1.2), Color = Color3.fromRGB(45, 45, 50), Material = M.Metal,
+			CFrame = ship * CFrame.new(spot[1] * 12.5, 8.5, spot[2]), Parent = hull })
+	end
+	-- coquillages incrustés et mousse sur la coque
+	for k = 1, 10 do
+		local side = if k % 2 == 0 then -1 else 1
+		P.ball("Barnacle", ship * CFrame.new(side * rng:NextNumber(9, 12), rng:NextNumber(2, 9), rng:NextNumber(-28, 28)),
+			Vector3.one * rng:NextNumber(0.6, 1.2), if k % 3 == 0 then moss else Color3.fromRGB(190, 185, 170), hull, { Material = M.Slate })
+	end
+	for _, spot in { { -9, -18 }, { 9, 14 }, { -10, 26 }, { 6, -26 }, { 0, -36 } } do
+		P.seaweed(ship * CFrame.new(spot[1], 10.4, spot[2]), hull, rng)
+	end
+	-- pièces d'or renversées près de la poupe
+	for k = 1, 7 do
+		P.part({ Name = "GoldCoin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.8, 0.8), Color = C.gold, Material = M.Metal,
+			Reflectance = 0.3, CanCollide = false,
+			CFrame = ship * CFrame.new(rng:NextNumber(-4, 4), 1.2, 30 + rng:NextNumber(-3, 1)) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(70, 110))),
+			Parent = hull })
 	end
 	-- lumière bleu-vert et particules en suspension
 	local glow = P.part({ Name = "WreckLight", Size = Vector3.new(1, 1, 1), Transparency = 1, CanCollide = false,
@@ -677,18 +773,38 @@ local function buildWreck(map: Instance)
 	motes.Lifetime = NumberRange.new(4, 8)
 	motes.Rate = 8
 	motes.Parent = glow
-	-- coffres de cale (gérés par WreckService)
+	-- coffres de cale (gérés par WreckService : la pièce ChestN porte l'invite). Corps en bois, couvercle bombé,
+	-- ferrures dorées et serrure, posés sur le fond de cale incliné.
 	local chests = P.folder("Chests", f)
 	for i = 1, 8 do
 		local z = -26 + (i - 1) // 2 * 12
-		local x = if i % 2 == 0 then 7 else -7
-		P.part({ Name = "Chest" .. i, Size = Vector3.new(3, 2.4, 2), Color = Color3.fromRGB(150, 100, 50), Material = M.Wood,
-			CFrame = base * CFrame.new(x, 1.7, z), Parent = chests })
+		local x = if i % 2 == 0 then 4.5 else -4.5
+		local chest = P.part({ Name = "Chest" .. i, Size = Vector3.new(3, 1.8, 2), Color = Color3.fromRGB(150, 100, 50), Material = M.WoodPlanks,
+			CFrame = ship * CFrame.new(x, 2, z) * CFrame.Angles(0, math.rad(if i % 2 == 0 then -15 else 15), 0), Parent = chests })
+		P.part({ Name = "Lid", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 2, 2), Color = Color3.fromRGB(170, 115, 60),
+			Material = M.WoodPlanks, CFrame = chest.CFrame * CFrame.new(0, 0.9, 0), Parent = chest })
+		for _, bx in { -1.1, 1.1 } do
+			P.part({ Name = "Band", Size = Vector3.new(0.25, 2.95, 2.1), Color = C.gold, Material = M.Metal,
+				CFrame = chest.CFrame * CFrame.new(bx, 0.45, 0), Parent = chest })
+		end
+		P.part({ Name = "Lock", Size = Vector3.new(0.5, 0.6, 0.2), Color = C.gold, Material = M.Metal,
+			CFrame = chest.CFrame * CFrame.new(0, 0.6, -1.05), Parent = chest })
 	end
-	-- salle du capitaine à la poupe, porte fermée à clé
-	local room = base * CFrame.new(0, 6, 40)
-	P.part({ Name = "CaptainRoom", Size = Vector3.new(24, 12, 14), Color = Color3.fromRGB(110, 80, 55), Material = M.Wood,
+	-- château de poupe : salle du capitaine, porte fermée à clé côté cale, hublots à l'arrière, lanterne
+	local room = ship * CFrame.new(0, 6, 40)
+	P.part({ Name = "CaptainRoom", Size = Vector3.new(24, 12, 14), Color = Color3.fromRGB(110, 80, 55), Material = M.WoodPlanks,
 		CFrame = room, Parent = hull })
+	P.part({ Name = "CaptainRoof", Size = Vector3.new(25, 1, 15), Color = woodDark, Material = M.Wood,
+		CFrame = room * CFrame.new(0, 6.5, 0), Parent = hull })
+	for _, x in { -7, 0, 7 } do
+		P.part({ Name = "SternWindow", Size = Vector3.new(3.2, 3.2, 0.4), Color = Color3.fromRGB(255, 210, 120), Material = M.Neon,
+			Transparency = 0.25, CFrame = room * CFrame.new(x, 1.5, 7.1), Parent = hull })
+		P.part({ Name = "WindowFrame", Size = Vector3.new(3.8, 3.8, 0.3), Color = C.gold, Material = M.Metal,
+			CFrame = room * CFrame.new(x, 1.5, 7.3), Parent = hull })
+	end
+	local lantern = P.part({ Name = "SternLantern", Size = Vector3.new(1.2, 1.6, 1.2), Color = Color3.fromRGB(255, 200, 90), Material = M.Neon,
+		CFrame = room * CFrame.new(0, 8, 7), Parent = hull })
+	P.light(lantern, Color3.fromRGB(255, 190, 100), 18, 1.2)
 	local door = P.part({ Name = "CaptainDoor", Size = Vector3.new(5, 8, 0.6), Color = C.gold, Material = M.Metal,
 		CFrame = room * CFrame.new(0, -2, -7.3), Parent = hull })
 	P.label(door, "Salle du capitaine", 6, 40)
@@ -711,7 +827,22 @@ local function buildWreck(map: Instance)
 	local mast = P.part({ Name = "Mast", Size = Vector3.new(2, mastLength, 2), Color = Color3.fromRGB(110, 85, 60), Material = M.Wood,
 		CFrame = CFrame.new(wreck.Position.X, mastBottom, wreck.Position.Z) * CFrame.Angles(0, 0, math.rad(12)) * CFrame.new(0, mastLength / 2, 0),
 		Parent = f })
-	P.part({ Name = "Flag", Size = Vector3.new(0.2, 6, 9), Color = C.gold, CFrame = mast.CFrame * CFrame.new(0, mastLength / 2 - 4, 4.5), Parent = f })
+	-- hune, vergue, voile déchirée (deux lambeaux) et fanion doré en haut du mât
+	P.cylinder("CrowsNest", mast.CFrame * CFrame.new(0, mastLength / 2 - 9, 0), 1.6, 5, Color3.fromRGB(95, 72, 52), f, { Material = M.WoodPlanks })
+	local yard = P.part({ Name = "Yard", Shape = Enum.PartType.Cylinder, Size = Vector3.new(16, 0.8, 0.8), Color = Color3.fromRGB(95, 72, 52),
+		Material = M.Wood, CFrame = mast.CFrame * CFrame.new(0, mastLength / 2 - 15, 0) * CFrame.Angles(0, math.rad(90), math.rad(8)), Parent = f })
+	local cloth = Color3.fromRGB(225, 215, 185)
+	P.part({ Name = "Sail", Size = Vector3.new(0.2, 7, 9), Color = cloth, CanCollide = false,
+		CFrame = yard.CFrame * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(0, -3.8, -3) * CFrame.Angles(math.rad(6), 0, 0), Parent = f })
+	P.part({ Name = "SailTatter", Size = Vector3.new(0.2, 4, 3.5), Color = cloth:Lerp(Color3.new(0.5, 0.45, 0.35), 0.2), CanCollide = false,
+		CFrame = yard.CFrame * CFrame.Angles(0, math.rad(-90), 0) * CFrame.new(0, -2.4, 4.5) * CFrame.Angles(math.rad(-14), 0, math.rad(8)), Parent = f })
+	P.part({ Name = "Flag", Size = Vector3.new(0.2, 2.6, 4), Color = C.gold, CFrame = mast.CFrame * CFrame.new(0, mastLength / 2 - 1.5, 2), Parent = f })
+	-- mât de misaine cassé : moignon sur la proue, le reste couché sur le fond
+	P.cylinder("ForemastStump", ship * CFrame.new(0, 14, -26) * CFrame.Angles(0, 0, math.rad(-6)), 8, 1.6, Color3.fromRGB(110, 85, 60), hull,
+		{ Material = M.Wood })
+	local fallen = onGround((ship * CFrame.new(-22, 0, -20)).Position)
+	P.part({ Name = "FallenMast", Shape = Enum.PartType.Cylinder, Size = Vector3.new(30, 1.6, 1.6), Color = Color3.fromRGB(100, 78, 56),
+		Material = M.Wood, CFrame = fallen * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, math.rad(70), math.rad(4)), Parent = hull })
 	P.marker(mast, "⚓", MapConfig.Zones.Wreck.name, 24)
 end
 
@@ -826,8 +957,7 @@ local function buildTradeDock(map: Instance)
 	local sign = P.part({ Name = "TradeSign", Size = Vector3.new(16, 3, 0.4), Color = C.navy, CFrame = cf * CFrame.new(0, 14.4, -14.2), Parent = f })
 	P.sign(sign, "QUAI DES ÉCHANGES", Enum.NormalId.Front, C.gold)
 	P.sign(sign, "QUAI DES ÉCHANGES", Enum.NormalId.Back, C.gold)
-	P.marker(sign, "🤝", MapConfig.Zones.TradeDock.name, 8)
-	P.bunting((cf * CFrame.new(-16, 11.5, -12)).Position, (cf * CFrame.new(16, 11.5, -12)).Position, f)
+	P.marker(sign, "🤝", MapConfig.Zones.TradeDock.name, 4)
 	for i = 1, 4 do
 		local x = if i <= 2 then -8 else 8
 		local z = if i % 2 == 0 then -6 else 6
@@ -978,7 +1108,8 @@ local function buildSignage(map: Instance)
 		table.insert(entries, { text = zone.name, target = Layout.point(zone.angle, zone.radius) })
 	end
 	table.insert(entries, { text = "Aquariums", target = Layout.point(0, MapConfig.PlotRadius) })
-	P.signpost(Layout.zone("Spawn") * CFrame.new(9, 0, -33), entries, f)
+	-- sur le côté de l'allée (pas dans l'axe de l'arche) : la vue de départ reste dégagée sous le HUD
+	P.signpost(Layout.zone("Spawn") * CFrame.new(18, 0, -30), entries, f)
 	-- Lampadaires le long de l'anneau, hors embranchements
 	local branches = table.clone(MapConfig.PlotAngles)
 	for _, zone in MapConfig.Zones do

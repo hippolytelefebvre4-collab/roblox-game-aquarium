@@ -124,7 +124,7 @@ local function makeEgg(entry: Folder, plotIndex: number)
 		return
 	end
 	local base = Layout.incubator(plotIndex, tonumber(entry.Name)) * CFrame.new(0, 2.45, 0)
-	local part = EggModel.build("Egg", base, egg.color)
+	local part = EggModel.build("Egg", base, egg.color, nil, egg.tier)
 	part:SetAttribute("BaseCFrame", base)
 	-- Compte à rebours au-dessus de l'œuf
 	local gui = Instance.new("BillboardGui")
