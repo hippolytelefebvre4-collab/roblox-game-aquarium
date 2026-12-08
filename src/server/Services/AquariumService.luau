@@ -67,8 +67,9 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Plot" .. i
 
-	part({ Name = "Ground", Size = Vector3.new(AquariumConfig.PlotSize, 1, AquariumConfig.PlotSize), Material = Enum.Material.WoodPlanks,
-		Color = Color3.fromRGB(225, 205, 170), CFrame = cf * CFrame.new(0, -0.3, 0), Parent = model })
+	-- plancher posé sur le sol : de G à G + PlotFloor
+	part({ Name = "Ground", Size = Vector3.new(AquariumConfig.PlotSize, Layout.PlotFloor, AquariumConfig.PlotSize), Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(225, 205, 170), CFrame = cf * CFrame.new(0, -Layout.PlotFloor / 2, 0), Parent = model })
 	local accent = ACCENTS[(i - 1) % #ACCENTS + 1]
 	local rng = Random.new(i) -- décor identique à chaque démarrage
 	-- Barrière blanche sur les côtés et devant (portail ouvert au milieu), allée pavée, buissons, fleurs, lampadaires
@@ -81,11 +82,11 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	P.fence(at(-edge, -edge), at(-11, -edge), model)
 	P.fence(at(edge, -edge), at(11, -edge), model)
 	part({ Name = "Walkway", Size = Vector3.new(7, 0.2, 14), Material = Enum.Material.Pavement, Color = Color3.fromRGB(236, 230, 218),
-		CFrame = cf * CFrame.new(0, 0.3, -half + 7), Parent = model })
+		CFrame = cf * CFrame.new(0, 0.1, -half + 7), Parent = model })
 	for _, x in { -1, 1 } do
-		P.lamp(cf * CFrame.new(x * 26, 0.2, -half + 3), model)
-		P.bush(cf * CFrame.new(x * 15, 0.2, -half + 3), 3.5, model, rng)
-		P.flowers(cf * CFrame.new(x * 6, 0.2, -half + 9), model, rng)
+		P.lamp(cf * CFrame.new(x * 26, 0, -half + 3), model)
+		P.bush(cf * CFrame.new(x * 15, 0, -half + 3), 3.5, model, rng)
+		P.flowers(cf * CFrame.new(x * 6, 0, -half + 9), model, rng)
 	end
 
 	-- Pavillon en verre : structure en bois clair, grandes vitres, ouvert côté entrée
@@ -197,7 +198,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	local beam = part({ Name = "ArchBeam", Size = Vector3.new(22, 2, 2), Color = accent, CFrame = cf * CFrame.new(0, 14, -half + 1), Parent = model })
 	local sign = billboard(beam, 4, UDim2.fromOffset(320, 60), 200)
 	local heart = part({ Name = "LikeHeart", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(255, 90, 140), CFrame = cf * CFrame.new(12, 4, -half + 1), Parent = model })
+		Color = Color3.fromRGB(255, 90, 140), CFrame = cf * CFrame.new(12, 5, -half + 1), Parent = model })
 	local likePrompt = Instance.new("ProximityPrompt")
 	likePrompt.Name = "LikePrompt"
 	likePrompt.ActionText = "J'aime ❤️"
@@ -208,7 +209,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 
 	-- Pad de téléportation vers la place
 	local pad = part({ Name = "TeleportPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 7, 7), Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(80, 220, 255), CFrame = cf * CFrame.new(-18, 0.3, -half + 8) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(80, 220, 255), CFrame = cf * CFrame.new(-16, 0.3, -half + 9) * CFrame.Angles(0, 0, math.rad(90)),
 		CanCollide = false, Parent = model })
 	billboard(pad, 3, UDim2.fromOffset(200, 36), 60).Text = "Retour à la place"
 	local lastTeleport = {}
