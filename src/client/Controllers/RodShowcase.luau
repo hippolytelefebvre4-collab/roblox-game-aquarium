@@ -75,7 +75,8 @@ function RodShowcase.build(rodId: string, base: CFrame, parent: Instance)
 	model.Parent = parent
 	local rodModel = RodModel.build(rodId)
 	rodModel.Parent = model
-	local root = base * CFrame.new(0, 3.6, 0)
+	-- le talon (1,05 sous la poignée) affleure l'anneau : la canne se tient debout dessus
+	local root = base * CFrame.new(0, 1.4, 0)
 	local self = { model = model, rod = rodModel, ring = ring, base = base, spin = true }
 	Tween.every(ring, function(t)
 		ring.Transparency = 0.35 + 0.15 * math.sin(t * 3)
@@ -201,9 +202,15 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 			end
 		end
 	end)
-	local focus = (base * CFrame.new(0, 5.4, 0)).Position
-	-- vue de trois quarts, côté joueur
-	local shot = CFrame.lookAt((base * CFrame.new(2.5, 6, 9.5)).Position, focus)
+	-- milieu de la canne : socle (1,6) + poignée (1,4) + demi-longueur
+	local focus = (base * CFrame.new(0, 2.4 + RodModel.Length / 2, 0)).Position
+	-- vue de trois quarts, côté joueur, socle compris
+	local shot = CFrame.lookAt((base * CFrame.new(2, 2.4 + RodModel.Length / 2 + 0.8, 7.6)).Position, focus)
+	-- le HUD du bas cacherait le socle
+	local hud = player.PlayerGui:FindFirstChild("Hud")
+	if hud then
+		hud.Enabled = false
+	end
 	Tween.play(camera, if equipOnly then 0.6 else 1, { CFrame = shot }, Tween.Quad, Tween.InOut)
 	UIKit.sound("whoosh")
 
@@ -265,6 +272,9 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 	end)
 	camera.CameraType = oldType == Enum.CameraType.Scriptable and Enum.CameraType.Custom or oldType
 	hideConn:Disconnect()
+	if hud then
+		hud.Enabled = true
+	end
 	for p in hidden do
 		if p.Parent then
 			p.LocalTransparencyModifier = 0
