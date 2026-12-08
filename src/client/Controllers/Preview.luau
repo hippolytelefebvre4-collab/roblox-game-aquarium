@@ -59,4 +59,62 @@ function Preview.rod(parent: Instance, rodId: string, spin: boolean?, props)
 	return vp, model
 end
 
+-- Socle de présentation 2D (references/figma/01-systeme-composants.png, « Cannes — présentation sur socle ») :
+-- anneau lumineux, faisceau qui s'efface vers le haut, ~14 particules blanches qui brillent de la couleur de la canne,
+-- et la canne en 3D qui tourne au-dessus. Les ViewportFrame ne rendent pas les particules : tout le reste est en 2D.
+-- Renvoie { vp, setLit(0..1) } : setLit règle l'allumage de l'anneau, du faisceau et des particules (intro d'achat).
+function Preview.pedestal(parent: GuiObject, rod, ringWidth: number)
+	local make = UIKit.make
+	local glow = rod.glow
+	local baseY = ringWidth * 0.12
+	local lit = 1
+	local beam = make("Frame", { Name = "Beam", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -baseY), Size = UDim2.new(0, ringWidth * 0.82, 1, -10),
+		BackgroundColor3 = glow, BorderSizePixel = 0 }, parent)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.55, 0.78),
+		NumberSequenceKeypoint.new(1, 0.35) }) }, beam)
+	UIKit.corner(beam, 40)
+	local halo = make("ImageLabel", { Name = "Halo", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = glow, AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 1, -baseY), Size = UDim2.fromOffset(ringWidth * 1.5, ringWidth * 0.6) }, parent)
+	local disc = make("Frame", { Name = "Disc", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -baseY), Size = UDim2.fromOffset(ringWidth, ringWidth * 0.26),
+		BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 0.2 }, parent)
+	UIKit.corner(disc, 999)
+	local ringStroke = make("UIStroke", { Color = glow, Thickness = math.max(4, ringWidth / 22) }, disc)
+	local inner = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.6), BackgroundTransparency = 1 }, disc)
+	UIKit.corner(inner, 999)
+	local innerStroke = make("UIStroke", { Color = glow:Lerp(UIKit.White, 0.5), Thickness = 2 }, inner)
+	local motes = {}
+	for i = 1, 14 do
+		local size = if i % 4 == 0 then 9 else 5
+		local mote = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size * ringWidth / 150, size * ringWidth / 150), BackgroundColor3 = UIKit.White,
+			BorderSizePixel = 0 }, parent)
+		UIKit.corner(mote, 99)
+		make("UIStroke", { Color = glow, Thickness = 2 }, mote)
+		motes[i] = { frame = mote, x = math.random(), speed = 0.18 + math.random() * 0.3, phase = math.random() }
+	end
+	Tween.every(disc, function(t)
+		local pulse = 0.5 + 0.5 * math.sin(t * 3.5)
+		local function fade(base: number)
+			return 1 - lit * (1 - base)
+		end
+		ringStroke.Transparency = fade(0.1 * pulse)
+		innerStroke.Transparency = fade(0.4)
+		halo.ImageTransparency = fade(0.15 + 0.25 * pulse)
+		beam.BackgroundTransparency = fade(0.05 + 0.15 * pulse)
+		local height = parent.AbsoluteSize.Y / UIKit.scale
+		for _, m in motes do
+			local k = (t * m.speed + m.phase) % 1
+			m.frame.Position = UDim2.new(0.5, (m.x - 0.5) * ringWidth * 0.9 + math.sin(t * 2 + m.phase * 6) * 6, 1, -baseY - k * height * 0.85)
+			m.frame.BackgroundTransparency = fade(k * k)
+			m.frame.UIStroke.Transparency = fade(0.3 + 0.7 * k)
+		end
+	end)
+	local vp = Preview.rod(parent, rod.id, true, { Size = UDim2.new(1, 0, 1, -ringWidth * 0.1) })
+	return {
+		vp = vp,
+		setLit = function(value: number)
+			lit = value
+		end,
+	}
+end
+
 return Preview

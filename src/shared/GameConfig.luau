@@ -22,13 +22,15 @@ GameConfig.Data = {
 -- oneIn = chance de base « 1 sur X » avec la canne de départ. Commun = tout le reste (pas de oneIn).
 -- color = couleur d'affichage (Mythique : arc-en-ciel animé côté client, color sert de repli).
 GameConfig.Rarities = {
-	{ id = "Common", name = "Commun", color = c(190, 196, 205) },
-	{ id = "Uncommon", name = "Peu commun", color = c(80, 220, 100), oneIn = 4 },
-	{ id = "Rare", name = "Rare", color = c(70, 150, 255), oneIn = 15 },
-	{ id = "Epic", name = "Épique", color = c(175, 85, 255), oneIn = 75 },
-	{ id = "Legendary", name = "Légendaire", color = c(255, 200, 40), oneIn = 500 },
-	{ id = "Mythic", name = "Mythique", color = c(255, 90, 200), oneIn = 5000, rainbow = true },
+	{ id = "Common", name = "Commun", color = c(0xB8, 0xC2, 0xCC) },
+	{ id = "Uncommon", name = "Peu commun", color = c(0x5B, 0xE3, 0x6B), oneIn = 4 },
+	{ id = "Rare", name = "Rare", color = c(0x3F, 0xA2, 0xFF), oneIn = 15 },
+	{ id = "Epic", name = "Épique", color = c(0xB4, 0x5C, 0xFF), oneIn = 75 },
+	{ id = "Legendary", name = "Légendaire", color = c(0xFF, 0xC9, 0x3C), oneIn = 500 },
+	{ id = "Mythic", name = "Mythique", color = c(0xFF, 0x4D, 0x6D), oneIn = 5000, rainbow = true },
 }
+-- Arc-en-ciel du Mythique (UIGradient qui tourne)
+GameConfig.Rainbow = { c(0xFF, 0x4D, 0x6D), c(0xFF, 0xB2, 0x2E), c(0xFF, 0xF0, 0x4D), c(0x4D, 0xFF, 0x88), c(0x4D, 0xC9, 0xFF), c(0xB0, 0x4D, 0xFF) }
 GameConfig.RaritiesById = {}
 for order, rarity in GameConfig.Rarities do
 	rarity.order = order
@@ -78,15 +80,16 @@ end
 
 -- luck   : divise le X des raretés non communes (« 1 sur 15 » devient « 1 sur 15 / luck »).
 -- speed  : multiplie le délai avant la touche (1 = 100 %, 0.4 = 40 %).
--- color  : couleur principale (socle, faisceau, traînée) ; color2 : secondaire (particules, ornement).
+-- color : couleur principale du scion ; color2 : secondaire (anneaux, poignée, ornement) ; glow : lueur (socle, faisceau, particules).
+-- Couleurs des maquettes (references/figma/01-systeme-composants.png).
 GameConfig.Rods = {
-	{ id = "Bamboo", name = "Canne en Bambou", price = 0, luck = 1, speed = 1, color = c(222, 196, 120), color2 = c(240, 70, 70) },
-	{ id = "Willow", name = "Canne de Saule", price = 750, luck = 1.3, speed = 0.9, color = c(120, 220, 110), color2 = c(240, 225, 180) },
-	{ id = "Ocean", name = "Canne Océan", price = 6000, luck = 1.8, speed = 0.8, color = c(40, 230, 210), color2 = c(150, 255, 245) },
-	{ id = "Neon", name = "Canne Néon", price = 40000, luck = 2.5, speed = 0.7, color = c(190, 80, 255), color2 = c(60, 240, 255) },
-	{ id = "Lava", name = "Canne de Lave", price = 250000, luck = 3.5, speed = 0.6, color = c(255, 130, 20), color2 = c(255, 215, 60) },
-	{ id = "Aurora", name = "Canne Aurore", price = 1500000, luck = 5, speed = 0.5, color = c(90, 255, 200), color2 = c(120, 160, 255) },
-	{ id = "Celestial", name = "Canne Céleste", price = 10000000, luck = 8, speed = 0.4, color = c(255, 170, 230), color2 = c(255, 215, 90) },
+	{ id = "Bamboo", name = "Canne en Bambou", short = "Bambou", price = 0, luck = 1, speed = 1, color = c(0xE9, 0xC4, 0x6A), color2 = c(0x8A, 0x5A, 0x2B), glow = c(255, 255, 255) },
+	{ id = "Willow", name = "Canne de Saule", short = "Saule", price = 750, luck = 1.3, speed = 0.9, color = c(0xB9, 0xE0, 0x7A), color2 = c(0x5F, 0xAE, 0x3A), glow = c(0xB8, 0xFF, 0x7A) },
+	{ id = "Ocean", name = "Canne Océan", short = "Océan", price = 6000, luck = 1.8, speed = 0.8, color = c(0x2F, 0xE0, 0xD0), color2 = c(0xFF, 0x9E, 0xC4), glow = c(0x39, 0xF2, 0xE5) },
+	{ id = "Neon", name = "Canne Néon", short = "Néon", price = 40000, luck = 2.5, speed = 0.7, color = c(0x7A, 0x2B, 0xE0), color2 = c(0x2F, 0xF3, 0xFF), glow = c(0xC8, 0x6B, 0xFF) },
+	{ id = "Lava", name = "Canne de Lave", short = "Lave", price = 250000, luck = 3.5, speed = 0.6, color = c(0x2B, 0x1A, 0x1A), color2 = c(0xFF, 0x7A, 0x1A), glow = c(0xFF, 0x9A, 0x20) },
+	{ id = "Aurora", name = "Canne Aurore", short = "Aurore", price = 1500000, luck = 5, speed = 0.5, color = c(0xBF, 0xF7, 0xFF), color2 = c(0x6C, 0xFF, 0xB0), glow = c(0x7C, 0xFF, 0xE0) },
+	{ id = "Celestial", name = "Canne Céleste", short = "Céleste", price = 10000000, luck = 8, speed = 0.4, color = c(255, 255, 255), color2 = c(0xFF, 0x9A, 0xD5), glow = c(0xFF, 0x8F, 0xD8) },
 }
 GameConfig.RodsById = {}
 for order, rod in GameConfig.Rods do
@@ -123,21 +126,38 @@ GameConfig.Minigame = {
 
 ---------------------------------------------------------------- Aquarium
 
--- Un niveau par ligne. capacity : poissons placés max ; income : multiplicateur du revenu ;
--- price : prix pour atteindre ce niveau ; tank : taille du bassin (largeur, hauteur, profondeur en studs).
+-- Un niveau par ligne. capacity : places ; income : multiplicateur du revenu ; price : prix pour atteindre ce niveau ;
+-- tank : taille du bassin (largeur, hauteur, profondeur en studs) ; decor : éléments ajoutés à ce niveau (AquariumDecor).
 GameConfig.Aquarium = {
 	PlotCount = 8, -- une parcelle par joueur : régler aussi 8 joueurs max dans Game Settings
+	-- Places occupées par un poisson selon sa rareté ; SlotScale : taille du modèle 3D (× species.size) selon la rareté.
+	Slots = { Common = 1, Uncommon = 1, Rare = 2, Epic = 2, Legendary = 3, Mythic = 4 },
+	SlotScale = { Common = 1, Uncommon = 1.1, Rare = 1.35, Epic = 1.5, Legendary = 1.8, Mythic = 2.2 },
 	Levels = {
-		{ capacity = 5, income = 1, price = 0, tank = Vector3.new(14, 8, 8) },
-		{ capacity = 8, income = 1.25, price = 500, tank = Vector3.new(17, 8.5, 9) },
-		{ capacity = 12, income = 1.5, price = 3000, tank = Vector3.new(20, 9, 10) },
-		{ capacity = 16, income = 2, price = 15000, tank = Vector3.new(23, 9.5, 11) },
-		{ capacity = 22, income = 2.5, price = 75000, tank = Vector3.new(26, 10, 12) },
-		{ capacity = 30, income = 3, price = 300000, tank = Vector3.new(29, 11, 13) },
-		{ capacity = 40, income = 4, price = 1500000, tank = Vector3.new(32, 12, 14) },
-		{ capacity = 50, income = 5, price = 6000000, tank = Vector3.new(35, 13, 15) },
+		{ capacity = 10, income = 1, price = 0, tank = Vector3.new(14, 8, 8), decor = { "Sand", "Rocks", "Weeds" } },
+		{ capacity = 15, income = 1.25, price = 500, tank = Vector3.new(17, 8.5, 9), decor = { "Pebbles", "MoreWeeds" } },
+		{ capacity = 20, income = 1.5, price = 3000, tank = Vector3.new(20, 9, 10), decor = { "Corals" } },
+		{ capacity = 26, income = 2, price = 15000, tank = Vector3.new(23, 9.5, 11), decor = { "Arch" } },
+		{ capacity = 34, income = 2.5, price = 75000, tank = Vector3.new(26, 10, 12), decor = { "Wreck" } },
+		{ capacity = 44, income = 3, price = 300000, tank = Vector3.new(29, 11, 13), decor = { "GlowCorals" } },
+		{ capacity = 56, income = 4, price = 1500000, tank = Vector3.new(32, 12, 14), decor = { "Crystals" } },
+		{ capacity = 70, income = 5, price = 6000000, tank = Vector3.new(35, 13, 15), decor = { "Treasure" } },
 	},
 }
+
+-- Noms affichés des éléments de décor (fenêtre AVANT > APRÈS).
+GameConfig.DecorNames = {
+	Sand = "Sable", Rocks = "Rochers", Weeds = "Algues", Pebbles = "Cailloux", MoreWeeds = "Grandes algues", Corals = "Coraux",
+	Arch = "Arche", Wreck = "Épave", GlowCorals = "Coraux lumineux", Crystals = "Cristaux", Treasure = "Trésor",
+}
+
+-- Places occupées par un poisson (espèce ou id d'espèce).
+function GameConfig.slotsOf(species): number
+	if type(species) == "string" then
+		species = GameConfig.FishById[species]
+	end
+	return GameConfig.Aquarium.Slots[species.rarity] or 1
+end
 
 ---------------------------------------------------------------- Économie
 
@@ -209,12 +229,16 @@ GameConfig.Textures = {
 	Shine = { file = "assets/vfx/shine.png", id = "rbxassetid://117834806800448", backup = "" },
 	Stripes = { file = "assets/vfx/stripes.png", id = "rbxassetid://80300358665369", backup = "" },
 	Fire = { id = "", backup = "rbxasset://textures/particles/fire_main.dds" },
-	-- Icônes de l'interface (repli : emoji dans un texte, voir UIKit.icon)
-	IconShop = { file = "assets/vfx/icons/shop.png", id = "rbxassetid://114128491713224", backup = "" },
-	IconBag = { file = "assets/vfx/icons/bag.png", id = "rbxassetid://116907154127975", backup = "" },
-	IconAquarium = { file = "assets/vfx/icons/aquarium.png", id = "rbxassetid://125115715039819", backup = "" },
-	IconRod = { file = "assets/vfx/icons/rod.png", id = "rbxassetid://114787446590715", backup = "" },
-	IconCoin = { file = "assets/vfx/icons/coin.png", id = "rbxassetid://126643848329187", backup = "" },
+	-- Icônes de l'interface : maquettes Figma (references/figma/00-ressources.png)
+	IconShop = { file = "assets/ui/icons-figma/boutique.png", id = "rbxassetid://107321307893991", backup = "" },
+	IconBag = { file = "assets/ui/icons-figma/inventaire.png", id = "rbxassetid://94462431531941", backup = "" },
+	IconAquarium = { file = "assets/ui/icons-figma/aquarium.png", id = "rbxassetid://137379459774627", backup = "" },
+	IconRod = { file = "assets/ui/icons-figma/canne.png", id = "rbxassetid://128753051870067", backup = "" },
+	IconCoin = { file = "assets/ui/icons-figma/piece.png", id = "rbxassetid://104117568101192", backup = "" },
+	IconFish = { file = "assets/ui/icons-figma/poisson.png", id = "rbxassetid://78265721904265", backup = "" },
+	-- Fonds (écran de chargement, fond des fenêtres)
+	BgLake = { file = "assets/ui/bg-lac-nuit.png", id = "rbxassetid://124954923818865", backup = "" },
+	BgAquarium = { file = "assets/ui/bg-aquarium-nuit.png", id = "rbxassetid://110746139082151", backup = "" },
 }
 
 -- Texture à utiliser (id importé, sinon le repli). Chaîne vide si aucune.

@@ -299,11 +299,11 @@ end
 
 -- Texte qui monte et s'efface (« +120 »).
 function VFX.floatText(parent: GuiObject, text: string, color: Color3, position: UDim2, size: number?)
-	local label = UIKit.text(parent, text, size or 28, { AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = UDim2.fromOffset(260, 40),
+	local label = UIKit.text(parent, text, size or 42, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = UDim2.fromOffset(400, (size or 42) + 12),
 		TextColor3 = color, ZIndex = 40 })
 	Tween.pop(label)
-	Tween.play(label, 1, { Position = position - UDim2.fromOffset(0, 60), TextTransparency = 1 }, Tween.Quad, Tween.Out)
-	Tween.play(label.UIStroke, 1, { Transparency = 1 })
+	Tween.play(label, 1, { Position = position - UDim2.fromOffset(0, 90) }, Tween.Quad, Tween.Out)
+	Tween.play(label, 0.5, { TextTransparency = 1 }, Tween.Quad, Tween.In, 0.5)
 	Debris:AddItem(label, 1.1)
 end
 
@@ -323,7 +323,7 @@ function VFX.coinsTo(from: Vector2, target: GuiObject, count: number, onArrive: 
 			local start = local_(from) + Vector2.new(math.random(-50, 50), math.random(-40, 40))
 			local finish = local_(target.AbsolutePosition + target.AbsoluteSize / 2)
 			local control = (start + finish) / 2 + Vector2.new(math.random(-180, 180), -math.random(120, 260))
-			local coin = UIKit.coin(root, 34, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(start.X, start.Y), ZIndex = 45 })
+			local coin = UIKit.coin(root, 52, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(start.X, start.Y), ZIndex = 45 })
 			local duration = 0.55 + math.random() * 0.2
 			local t0 = os.clock()
 			Tween.every(coin, function()
@@ -333,7 +333,7 @@ function VFX.coinsTo(from: Vector2, target: GuiObject, count: number, onArrive: 
 				coin.Position = UDim2.fromOffset(p.X, p.Y)
 				coin.Rotation = k * 360
 				local sc = 1 + math.sin(k * math.pi) * 0.4
-				coin.Size = UDim2.fromOffset(34 * sc, 34 * sc)
+				coin.Size = UDim2.fromOffset(52 * sc, 52 * sc)
 				if k >= 1 then
 					coin:Destroy()
 					UIKit.sound("coin", 1 + math.random() * 0.3)

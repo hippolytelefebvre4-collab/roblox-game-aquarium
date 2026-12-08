@@ -1,12 +1,13 @@
--- Séquences de révélation par rareté (réglages : GameConfig.Effects) :
---   Commun     : carte du poisson qui pop, rien de plus.
---   Peu commun : + halo vert et petites étincelles.
---   Rare       : + « 1 sur X » qui défile (glitch rouge / cyan, tremblement), flash bleu, anneau, étincelles en croix.
---   Épique     : + rayons tournants, secousse, aura violette autour du joueur (particules + Highlight).
---   Légendaire : + zoom (FOV 70 -> 50), ralenti simulé, flash doré, « LÉGENDAIRE ! » dont les lettres arrivent une à une.
---   Mythique   : mini-cinématique (noir, étoiles et nébuleuse, caméra qui tourne, arcs électriques, explosion de
---                couleurs, « MYTHIQUE ! » arc-en-ciel en glitch), flash blanc, puis « 1 sur X » et carte.
--- Tout se passe d'un clic, sauf la première seconde (l'impact).
+-- Révélations par rareté (réglages : GameConfig.Effects), avec les composants de references/figma/01-systeme-composants.png
+-- et les séquences de references/ref3-rarete :
+--   Commun     : carte poisson agrandie qui pop.
+--   Peu commun : + halo vert et étincelles.
+--   Rare       : + « 1 sur X » géant (≈ 80 % de la largeur) qui défile, sauts d'échelle, glitch rouge / cyan franc, anneau plein écran.
+--   Épique     : + rayons plein écran, secousse, aura autour du joueur.
+--   Légendaire : + rayons dorés, zoom, ralenti, « LÉGENDAIRE ! » géant (copies rouge et cyan décalées).
+--   Mythique   : mini-cinématique sur fond étoilé et nébuleuse sombre, tout en arc-en-ciel vif qui tourne, couleurs saturées,
+--                flashs blancs de 0,15 s au plus.
+-- La carte propose GARDER et VENDRE. Tout se passe d'un clic, sauf la première seconde (l'impact).
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -37,9 +38,12 @@ function RarityReveal.busy(): boolean
 	return running
 end
 
+-- Appelée à la fin d'une révélation (choix : "keep" ou "sell").
+RarityReveal.finished = Instance.new("BindableEvent")
+
 -- Calque plein écran de la séquence (sous les notifications).
-local stage = make("Frame", { Name = "Reveal", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 1 }, UIKit.fx)
-local skipButton = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 1 }, stage)
+local stage = make("Frame", { Name = "Reveal", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, UIKit.fx)
+local skipButton = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
 skipButton.Activated:Connect(function()
 	if canSkip then
 		skip = true
@@ -54,55 +58,41 @@ local function wait_(seconds: number)
 	end
 end
 
-local RAINBOW = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 70)), ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 200, 50)),
-	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(90, 240, 90)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(70, 200, 255)),
-	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(170, 90, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 80, 200)),
-})
+---------------------------------------------------------------- Textes géants
 
-local function rainbowText(label: TextLabel)
-	label.TextColor3 = Color3.new(1, 1, 1)
-	local g = make("UIGradient", { Color = RAINBOW }, label)
-	Tween.every(g, function(t)
-		g.Rotation = (t * 120) % 360
-		g.Offset = Vector2.new(math.sin(t * 2) * 0.3, 0)
-	end)
-	return g
-end
-
--- Texte géant avec effet glitch : 2 copies rouge et cyan décalées de ±6 px qui sautent toutes les 0,03 s + tremblement.
-local function glitchText(parent: GuiObject, text: string, size: number, color: Color3, rainbow: boolean?, y: number?)
-	local holder = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y or 0.4), Size = UDim2.fromOffset(1400, size + 20),
-		BackgroundTransparency = 1, ZIndex = 10 }, parent)
+-- Texte géant avec glitch franc : copies rouge (#FF2D55) et cyan (#2DF5FF) décalées de ±14 px qui sautent toutes les 0,04 s,
+-- tremblement du texte. width : largeur du cadre (le texte s'y ajuste).
+local function glitchText(parent: GuiObject, text: string, width: number, height: number, color, y: number)
+	local holder = make("Frame", { Name = "Glitch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(width, height),
+		BackgroundTransparency = 1 }, parent)
 	local copies = {}
-	for i, col in { Color3.fromRGB(255, 40, 70), Color3.fromRGB(40, 230, 255) } do
-		copies[i] = make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = text, TextSize = size, FontFace = UIKit.TitleFont,
-			TextColor3 = col, TextTransparency = 0.25, ZIndex = 10 }, holder)
+	for i, col in { UIKit.hex(0xFF2D55), UIKit.hex(0x2DF5FF) } do
+		copies[i] = make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = text, TextScaled = true, FontFace = UIKit.TitleFont,
+			TextColor3 = col, TextTransparency = 0.05 }, holder)
 	end
-	local main = UIKit.text(holder, text, size, { Size = UDim2.fromScale(1, 1), FontFace = UIKit.TitleFont, TextColor3 = color, ZIndex = 12 })
-	main.UIStroke.Thickness = 5
-	if rainbow then
-		rainbowText(main)
+	local props = { title = true, Size = UDim2.fromScale(1, 1), TextScaled = true }
+	if color == "rainbow" then
+		props.gradient = "rainbow"
+	elseif typeof(color) == "Color3" then
+		props.gradient = { color:Lerp(UIKit.White, 0.55), color }
 	end
-	-- cadre à la largeur du texte, sinon le dégradé arc-en-ciel s'étale dans le vide
-	local function fit()
-		holder.Size = UDim2.fromOffset(main.TextBounds.X + 40, size + 20)
-	end
-	main:GetPropertyChangedSignal("TextBounds"):Connect(fit)
-	fit()
+	local main = UIKit.text(holder, text, height, props)
+	main.UIStroke.Thickness = 10
+	main.Face.UIStroke.Thickness = 10
 	local self = { holder = holder, main = main, copies = copies, glitch = true }
 	local last = 0
 	Tween.every(holder, function(t)
 		if self.glitch then
-			if t - last > 0.03 then
+			if t - last > 0.04 then
 				last = t
-				copies[1].Position = UDim2.fromOffset(math.random(-6, 6), math.random(-3, 3))
-				copies[2].Position = UDim2.fromOffset(math.random(-6, 6), math.random(-3, 3))
-				main.Position = UDim2.fromOffset(math.random(-3, 3), math.random(-3, 3))
+				local a = math.random(8, 16)
+				copies[1].Position = UDim2.fromOffset(-a, math.random(-5, 5))
+				copies[2].Position = UDim2.fromOffset(a, math.random(-5, 5))
+				main.Position = UDim2.fromOffset(math.random(-4, 4), math.random(-4, 4))
 			end
 		else
-			copies[1].Position, copies[2].Position, main.Position = UDim2.new(), UDim2.new(), UDim2.new()
-			copies[1].TextTransparency, copies[2].TextTransparency = 1, 1
+			-- au repos : décalage fixe de ±7 px (relief rouge / cyan des références)
+			copies[1].Position, copies[2].Position, main.Position = UDim2.fromOffset(-7, 2), UDim2.fromOffset(7, -2), UDim2.new()
 		end
 	end)
 	function self:setText(s: string)
@@ -113,12 +103,13 @@ local function glitchText(parent: GuiObject, text: string, size: number, color: 
 	return self
 end
 
--- Compteur « 1 sur X » qui défile en montant : petit coup d'échelle et « tic » à chaque changement,
--- arrêt sur la vraie valeur avec un gros coup d'échelle (1,4 -> 1) et un flash.
-local function oneInCounter(oneIn: number, rarity, duration: number)
-	local glitch = glitchText(stage, "1 sur 1", if UIKit.touch then 96 else 116, rarity.color, rarity.rainbow, 0.34)
+-- Compteur « 1 sur X » : environ 80 % de la largeur de l'écran, défile en montant avec sauts d'échelle et « tic »,
+-- s'arrête sur la vraie valeur avec un gros saut (1,45 -> 1), un flash bref et un anneau.
+local function oneInCounter(oneIn: number, rarity, duration: number, backdrop: GuiObject)
+	local width = UIKit.Base.X * 0.8
+	local glitch = glitchText(stage, "1 SUR 1", width, 360, if rarity.rainbow then "rainbow" else rarity.color, 0.42)
 	local scale = Tween.scaleOf(glitch.holder)
-	Tween.pop(glitch.holder)
+	Tween.pop(glitch.holder, 0, 1.3)
 	local target = math.max(1, math.floor(oneIn + 0.5))
 	local t0 = os.clock()
 	local shown = 0
@@ -133,9 +124,9 @@ local function oneInCounter(oneIn: number, rarity, duration: number)
 		local value = math.max(1, math.floor(target ^ eased))
 		if value ~= shown then
 			shown = value
-			glitch:setText("1 sur " .. Format.thousands(value))
-			scale.Scale = 1.06
-			Tween.play(scale, 0.06, { Scale = 1 })
+			glitch:setText("1 SUR " .. Format.thousands(value))
+			scale.Scale = 1.12
+			Tween.play(scale, 0.08, { Scale = 1 }, Tween.Back, Tween.Out)
 			if os.clock() - lastTick > 0.045 then
 				lastTick = os.clock()
 				UIKit.sound("tick", 0.8 + k * 0.8)
@@ -146,104 +137,51 @@ local function oneInCounter(oneIn: number, rarity, duration: number)
 		end
 		task.wait()
 	end
-	glitch:setText("1 sur " .. Format.thousands(target))
+	glitch:setText("1 SUR " .. Format.thousands(target))
 	glitch.glitch = false
-	scale.Scale = 1.4
-	Tween.play(scale, 0.35, { Scale = 1 }, Tween.Back, Tween.Out)
-	VFX.flash(rarity.color:Lerp(Color3.new(1, 1, 1), 0.4), 0.3, 0.3)
+	scale.Scale = 1.45
+	Tween.play(scale, 0.4, { Scale = 1 }, Tween.Back, Tween.Out)
+	VFX.flash(Color3.new(1, 1, 1), 0.15, 0.45)
+	VFX.ring2D(backdrop, if rarity.rainbow then UIKit.White else rarity.color, 200, 2600, 0.8)
 	UIKit.sound("boom", 1.2, 0.5 + rarity.order * 0.08)
 	return glitch
 end
 
--- « LÉGENDAIRE ! » / « MYTHIQUE ! » : lettres qui arrivent une par une.
-local function bigTitle(text: string, color: Color3, rainbow: boolean?, y: number)
-	local holder = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(1200, 150), BackgroundTransparency = 1,
-		ZIndex = 14 }, stage)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2) }, holder)
-	local letters = {}
-	for _, ch in utf8.codes(text) do
-		table.insert(letters, utf8.char(ch))
-	end
-	for i, ch in letters do
-		local size = if UIKit.touch then 100 else 128
-		local label = UIKit.text(holder, ch, size, { Size = UDim2.fromOffset(if ch == " " then 30 else size * 0.72, size + 10), FontFace = UIKit.TitleFont,
-			TextColor3 = color, LayoutOrder = i, ZIndex = 14, TextTransparency = 1 })
-		label.UIStroke.Thickness = 6
-		label.UIStroke.Transparency = 1
-		if rainbow then
-			local g = rainbowText(label)
-			g.Offset = Vector2.new(i * 0.1, 0)
-		end
-		task.delay((i - 1) * 0.07 / VFX.timeScale, function()
-			label.TextTransparency = 0
-			label.UIStroke.Transparency = 0
-			Tween.pop(label, 0, 1.5)
-			UIKit.sound("tick", 0.7 + i * 0.05)
-		end)
-		Tween.every(label, function(t)
-			label.Rotation = math.sin(t * 6 + i) * 4
-		end)
-	end
-	return holder
-end
+---------------------------------------------------------------- Carte poisson
 
--- Carte du poisson : aperçu 3D qui tourne, nom, bandeau de rareté, poids, valeur, revenu, « 1 sur X »,
--- boutons Garder et Vendre. Renvoie quand le joueur a choisi (ou après autoKeep secondes).
-local function fishCard(result, rarity, autoKeep: number?)
+-- Carte agrandie (×1,5) + GARDER (bleu) et VENDRE (vert, prix). Renvoie le choix ("keep" / "sell").
+local function fishCard(result, autoKeep: number?, y: number)
 	local species = GameConfig.FishById[result.species]
-	local body, holder, stroke = UIKit.panel(stage, { color = "dark", size = UDim2.fromOffset(430, 500), anchor = Vector2.new(0.5, 0.5),
-		position = UDim2.fromScale(0.5, 0.53), radius = 20, stroke = 5, zIndex = 20 })
-	stroke.Color = rarity.color
-	if rarity.rainbow then
-		Tween.every(stroke, function(t)
-			stroke.Color = Color3.fromHSV(t * 0.5 % 1, 0.8, 1)
-		end)
-	end
-	-- bandeau de rareté
-	local banner = make("Frame", { Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = rarity.color, ZIndex = 21 }, body)
-	UIKit.corner(banner, 18)
-	UIKit.text(banner, rarity.name:upper(), 34, { Size = UDim2.fromScale(1, 1), FontFace = UIKit.TitleFont, ZIndex = 22 })
-	if rarity.rainbow then
-		local g = make("UIGradient", { Color = RAINBOW }, banner)
-		Tween.every(g, function(t)
-			g.Offset = Vector2.new(math.sin(t * 1.5) * 0.4, 0)
-		end)
-	end
-	local view = make("Frame", { Position = UDim2.fromOffset(16, 66), Size = UDim2.new(1, -32, 0, 200), BackgroundColor3 = Color3.fromRGB(10, 25, 70),
-		BackgroundTransparency = 0.2, ZIndex = 21 }, body)
-	UIKit.corner(view, 14)
-	Preview.fish(view, result.species, true, { ZIndex = 22 })
-	UIKit.text(body, species.name, 34, { Position = UDim2.fromOffset(10, 272), Size = UDim2.new(1, -20, 0, 40), TextScaled = true, ZIndex = 22, FontFace = UIKit.TitleFont })
-	local info = string.format('%s  ·  Valeur %s\n<font color="#7dff8a">+%s/s dans l\'aquarium</font>\n<font color="#%s">%s</font>',
-		Format.kg(result.weight), Format.thousands(result.value), Format.rate(result.income), rarity.color:ToHex(), Format.oneIn(result.oneIn))
-	UIKit.text(body, info, 24, { Position = UDim2.fromOffset(10, 314), Size = UDim2.new(1, -20, 0, 86), TextWrapped = true, LineHeight = 1.2, ZIndex = 22 })
-	Tween.pop(holder, 0, 1.12)
-	UIKit.sound("reveal", 1, 0.4 + rarity.order * 0.1)
+	local holder = make("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(220, 290),
+		BackgroundTransparency = 1 }, stage)
+	make("UIScale", { Scale = 1.5 }, holder)
+	local card = UIKit.fishCard(holder, { species = species, weight = result.weight, value = result.value, slots = GameConfig.slotsOf(species),
+		view = function(frame)
+			Preview.fish(frame, result.species, true)
+		end })
+	Tween.pop(holder, 0, 1.15)
+	UIKit.sound("reveal", 1, 0.7)
+	-- revenu sous la carte
+	local income = UIKit.text(stage, string.format("+%s /s dans l'aquarium", Format.rate(result.income)), 36, { AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, y, 232), Size = UDim2.fromOffset(700, 44), color = UIKit.IncomeGreen })
+	Tween.pop(income, 0.1)
 
 	local choice = nil
-	if result.sold then
-		UIKit.text(body, "Inventaire plein : vendu automatiquement !", 20, { Position = UDim2.fromOffset(10, 400), Size = UDim2.new(1, -20, 0, 26), ZIndex = 22,
-			TextColor3 = Color3.fromRGB(255, 200, 120) })
-		UIKit.button(body, { text = "OK", color = "blue", size = UDim2.fromOffset(180, 56), anchor = Vector2.new(0.5, 1), position = UDim2.new(0.5, 0, 1, -14),
-			zIndex = 23, onClick = function()
-				choice = "keep"
-			end })
-	else
-		UIKit.button(body, { text = "Garder", color = "blue", size = UDim2.fromOffset(180, 60), anchor = Vector2.new(0, 1), position = UDim2.new(0, 22, 1, -16),
-			zIndex = 23, onClick = function()
-				choice = "keep"
-			end })
-		UIKit.button(body, { text = "Vendre " .. Format.number(result.value), color = "green", size = UDim2.fromOffset(190, 60), anchor = Vector2.new(1, 1),
-			position = UDim2.new(1, -22, 1, -16), zIndex = 23, shine = true, onClick = function(btn)
-				local response = Net.request("SellFish", result.uid)
-				if UIKit.check(response) then
-					local h = btn.holder
-					require(script.Parent.Hud).coinBurst(h.AbsolutePosition + h.AbsoluteSize / 2, response.coins)
-					choice = "sell"
-				end
-			end })
-	end
+	local buttons = make("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, y, 286), Size = UDim2.fromOffset(640, 96),
+		BackgroundTransparency = 1 }, stage)
+	UIKit.button(buttons, { text = "GARDER", textSize = 40, color = "blue", size = UDim2.fromOffset(300, 88), icon = "Bag", onClick = function()
+		choice = "keep"
+	end })
+	UIKit.button(buttons, { price = result.value, textSize = 40, color = "green", size = UDim2.fromOffset(310, 88), anchor = Vector2.new(1, 0), position = UDim2.fromScale(1, 0),
+		shine = true, onClick = function(btn)
+			local response = Net.request("SellFish", result.uid)
+			if UIKit.check(response) then
+				local h = btn.holder
+				require(script.Parent.Hud).coinBurst(h.AbsolutePosition + h.AbsoluteSize / 2, response.coins)
+				choice = "sell"
+			end
+		end })
+	Tween.pop(buttons, 0.2)
 	local t0 = os.clock()
 	while not choice do
 		if autoKeep and os.clock() - t0 > autoKeep then
@@ -251,59 +189,73 @@ local function fishCard(result, rarity, autoKeep: number?)
 		end
 		task.wait()
 	end
-	Tween.backIn(Tween.scaleOf(holder), 0.15, { Scale = 0 })
+	for _, gui in { holder, buttons, income } do
+		Tween.play(Tween.scaleOf(gui), 0.15, { Scale = 0 }, Tween.Back, Tween.In)
+	end
 	task.delay(0.16, function()
 		holder:Destroy()
+		buttons:Destroy()
+		income:Destroy()
 	end)
-	if choice == "keep" and not result.sold then
-		UIKit.notify(species.name .. " rangé dans l'inventaire !", "success")
+	if choice == "keep" then
+		UIKit.notify(species.name .. " rangé dans le sac !", "success", { icon = "Bag" })
 	end
+	return choice
 end
 
--- Cinématique Mythique (≈ 4,5 s) : noir, ciel étoilé et nébuleuse autour du joueur, caméra qui tourne (rayon 8, 3 s),
--- aura arc-en-ciel, arcs électriques, explosion de couleurs (200 particules), « MYTHIQUE ! » arc-en-ciel en glitch.
-local function mythicCinematic(rarity)
+---------------------------------------------------------------- Mythique
+
+-- Fond étoilé sombre (étoiles + nébuleuse) qui scintille et tourne doucement.
+local function starfield(parent: GuiObject)
+	local sky = make("Frame", { Name = "Starfield", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.hex(0x070B24), BackgroundTransparency = 0.12 }, parent)
+	local nebula = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Nebula"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1.6, 1.6), ImageColor3 = UIKit.hex(0xB04DFF), ImageTransparency = 0.35 }, sky)
+	local nebula2 = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Nebula"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.35, 0.6),
+		Size = UDim2.fromScale(1.2, 1.2), ImageColor3 = UIKit.hex(0x4DC9FF), ImageTransparency = 0.45 }, sky)
+	local stars = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Starfield"), Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(512, 512) }, sky)
+	Tween.every(sky, function(t)
+		nebula.Rotation = t * 6
+		nebula2.Rotation = -t * 4
+		stars.ImageTransparency = 0.1 + 0.15 * math.sin(t * 5)
+	end)
+	sky.BackgroundTransparency = 1
+	Tween.play(sky, 0.3, { BackgroundTransparency = 0.12 })
+	return sky
+end
+
+-- Mini-cinématique (≈ 4,5 s) : fond étoilé, caméra qui tourne autour du joueur, aura arc-en-ciel, arcs électriques,
+-- explosion de couleurs, « MYTHIQUE ! » arc-en-ciel en glitch. Couleurs saturées, aucun voile blanc.
+local function mythicCinematic(cleanups)
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart")
 	if not hrp then
 		return
 	end
-	local black = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 60 }, stage)
 	UIKit.sound("whoosh", 0.6)
-	task.wait(0.1)
-	-- assombrir le monde, ciel étoilé et nébuleuse en particules autour du joueur
-	local saved = { Brightness = Lighting.Brightness, ExposureCompensation = Lighting.ExposureCompensation, OutdoorAmbient = Lighting.OutdoorAmbient }
-	Lighting.Brightness = 0
-	Lighting.ExposureCompensation = -0.6
-	Lighting.OutdoorAmbient = Color3.fromRGB(40, 20, 70)
+	local sky = starfield(stage)
+	table.insert(cleanups, sky)
+	-- monde assombri et saturé (ColorCorrection : saturation 0,5, contraste 0,3)
+	local saved = { ExposureCompensation = Lighting.ExposureCompensation }
+	Lighting.ExposureCompensation = saved.ExposureCompensation - 0.4
+	VFX.colorPulse(Color3.fromRGB(255, 235, 255), 0.3, 0.5, 6)
 	local center = hrp.Position
-	local cosmos = make("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(60, 30, 60),
+	local cosmos = make("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(50, 24, 50),
 		CFrame = CFrame.new(center) }, workspace)
 	local att = make("Attachment", {}, cosmos)
 	local stars = make("ParticleEmitter", { Texture = GameConfig.texture("Star"), LightEmission = 1, LightInfluence = 0, Color = ColorSequence.new(Color3.new(1, 1, 1),
 		Color3.fromRGB(200, 220, 255)), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.5, 0.5), NumberSequenceKeypoint.new(1, 0) }),
 		Lifetime = NumberRange.new(4, 5), Speed = NumberRange.new(0, 0.3), Rate = 0, Shape = Enum.ParticleEmitterShape.Sphere,
 		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume }, att)
-	stars:Emit(350)
-	local nebula = make("ParticleEmitter", { Texture = GameConfig.texture("Nebula"), LightEmission = 0.8, LightInfluence = 0,
-		Color = ColorSequence.new(Color3.fromRGB(180, 60, 255), Color3.fromRGB(60, 120, 255)),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(1, 1) }),
-		Size = NumberSequence.new(14, 22), Lifetime = NumberRange.new(4, 5), Speed = NumberRange.new(0.5, 1.5), Rate = 0, Rotation = NumberRange.new(0, 360),
-		RotSpeed = NumberRange.new(-15, 15), Shape = Enum.ParticleEmitterShape.Sphere, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume }, att)
-	nebula:Emit(26)
-	Tween.play(black, 0.4, { BackgroundTransparency = 1 })
-	task.delay(0.45, function()
-		black:Destroy()
-	end)
+	stars:Emit(300)
 
-	-- aura arc-en-ciel et arcs électriques
 	local stopAura = VFX.aura(character, Color3.fromRGB(255, 120, 220), true)
 	local arcs = {}
 	for i = 1, 5 do
 		local a0 = make("Attachment", {}, workspace.Terrain)
 		local a1 = make("Attachment", {}, workspace.Terrain)
 		local beam = make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 0.25, Width1 = 0.1, LightEmission = 1, LightInfluence = 0, FaceCamera = true,
-			Segments = 12, Color = ColorSequence.new(Color3.fromHSV(i / 5, 0.5, 1)) }, a0)
+			Segments = 12, Color = ColorSequence.new(GameConfig.Rainbow[i]) }, a0)
 		arcs[i] = { a0 = a0, a1 = a1, beam = beam }
 	end
 	local arcConn = RunService.Heartbeat:Connect(function()
@@ -313,7 +265,7 @@ local function mythicCinematic(rarity)
 			arc.a1.WorldPosition = hrp.Position + dir * (3 + math.random() * 3)
 			arc.beam.CurveSize0 = math.random(-4, 4)
 			arc.beam.CurveSize1 = math.random(-4, 4)
-			arc.beam.Color = ColorSequence.new(Color3.fromHSV(math.random(), 0.6, 1))
+			arc.beam.Color = ColorSequence.new(GameConfig.Rainbow[math.random(#GameConfig.Rainbow)])
 		end
 	end)
 
@@ -325,29 +277,30 @@ local function mythicCinematic(rarity)
 	local startAngle = math.atan2(camera.CFrame.Position.X - center.X, camera.CFrame.Position.Z - center.Z)
 	local camConn = RunService.RenderStepped:Connect(function()
 		local k = math.min((os.clock() - t0) / 3, 1)
-		local a = startAngle + k * math.pi * 2
+		local eased = 1 - (1 - k) ^ 2
+		local a = startAngle + eased * math.pi * 2
 		local focus = hrp.Position + Vector3.new(0, 1.5, 0)
 		camera.CFrame = CFrame.lookAt(focus + Vector3.new(math.sin(a) * 8, 2.5 - k * 1.2, math.cos(a) * 8), focus)
 	end)
 	UIKit.sound("boom", 0.6, 1)
 	VFX.shake(Effects.Mythic.shake)
-	local title = glitchText(stage, "MYTHIQUE !", if UIKit.touch then 110 else 150, Color3.new(1, 1, 1), true, 0.22)
-	Tween.pop(title.holder, 0, 1.3)
+	local rays = VFX.rays(stage, UIKit.White, 2600, true)
+	table.insert(cleanups, rays)
+	local title = glitchText(stage, "MYTHIQUE !", 1500, 230, "rainbow", 0.45)
+	Tween.pop(title.holder, 0, 1.35)
 	task.wait(0.9)
-	-- explosion de couleurs (200 particules)
+	-- explosion de couleurs
 	for i = 1, 4 do
-		VFX.burst(hrp.Position, { color = Color3.fromHSV(i / 4, 0.8, 1), color2 = Color3.fromHSV((i / 4 + 0.3) % 1, 0.8, 1), count = 50, speed = 26, size = 1, lifetime = 1.6,
-			spread = 180 })
+		VFX.burst(hrp.Position, { color = GameConfig.Rainbow[i], color2 = GameConfig.Rainbow[i + 2], count = 50, speed = 26, size = 1, lifetime = 1.6, spread = 180 })
 	end
-	VFX.colorPulse(Color3.fromRGB(255, 200, 255), 0.4, 0.6, 1.5)
+	VFX.flash(Color3.new(1, 1, 1), 0.12, 0.5)
 	UIKit.sound("reward", 0.8, 1)
 	local remaining = (Effects.Mythic.cinematic or 4.5) - 1.1
 	local tw = os.clock()
 	while os.clock() - tw < remaining - 0.2 do
 		task.wait()
 	end
-	-- flash blanc final
-	VFX.flash(Color3.new(1, 1, 1), 0.6)
+	VFX.flash(Color3.new(1, 1, 1), 0.15, 0.4)
 	UIKit.sound("boom", 1.4, 1)
 	camConn:Disconnect()
 	arcConn:Disconnect()
@@ -355,11 +308,13 @@ local function mythicCinematic(rarity)
 		arc.a0:Destroy()
 		arc.a1:Destroy()
 	end
-	title.holder:Destroy()
+	Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.1) }, Tween.Back, Tween.Out)
+	Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.5 })
+	table.insert(cleanups, title.holder)
 	camera.CameraType = if oldType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else oldType
-	for k, v in saved do
-		Lighting[k] = v
-	end
+	table.insert(cleanups, function()
+		Lighting.ExposureCompensation = saved.ExposureCompensation
+	end)
 	stars.Enabled = false
 	task.delay(2, function()
 		cosmos:Destroy()
@@ -367,7 +322,9 @@ local function mythicCinematic(rarity)
 	task.delay(2.5, stopAura)
 end
 
--- result : réponse de Reel (species, weight, value, income, oneIn, uid, sold).
+---------------------------------------------------------------- Séquence
+
+-- result : réponse de Reel (species, weight, value, income, oneIn, uid).
 function RarityReveal.play(result)
 	if running then
 		return
@@ -379,6 +336,7 @@ function RarityReveal.play(result)
 	local rarity = GameConfig.RaritiesById[species.rarity]
 	local fx = Effects[rarity.id]
 	stage.Visible = true
+	require(script.Parent.Hud).setVisible(false)
 	task.delay(1, function()
 		canSkip = true -- la seconde d'impact ne se passe pas
 	end)
@@ -390,29 +348,32 @@ function RarityReveal.play(result)
 	local cleanups = {}
 
 	if fx.cinematic then
-		mythicCinematic(rarity)
+		mythicCinematic(cleanups)
 	end
 
-	-- couches de fond : halo, rayons, anneau, étincelles
-	local backdrop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1,
-		ZIndex = 2 }, stage)
+	-- couches de fond plein écran : voile, halo, rayons, étincelles
+	local backdrop = make("Frame", { Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, stage)
 	table.insert(cleanups, backdrop)
+	if rarity.order >= 3 and not fx.cinematic then
+		local veil = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 1 }, backdrop)
+		Tween.play(veil, 0.25, { BackgroundTransparency = 0.35 })
+	end
 	if fx.halo then
-		local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 520),
-			BackgroundColor3 = rarity.color, BackgroundTransparency = 0.6, ZIndex = 1 }, backdrop)
-		UIKit.corner(glow, 999)
-		make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, glow)
+		local glow = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = rarity.color, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(1100, 1100), ImageTransparency = 0.2 }, backdrop)
 		Tween.pop(glow)
-		Tween.every(glow, function(t)
-			glow.Rotation = t * 40
-		end)
+		if rarity.rainbow then
+			Tween.every(glow, function(t)
+				glow.ImageColor3 = GameConfig.Rainbow[math.floor(t * 4) % #GameConfig.Rainbow + 1]
+			end)
+		end
 	end
 	if fx.rays then
-		VFX.rays(backdrop, rarity.color, 980, rarity.rainbow)
+		VFX.rays(backdrop, rarity.color, 2600, rarity.rainbow)
 	end
 	if fx.flash then
-		VFX.flash(fx.flash, 0.35, 0.2)
-		VFX.colorPulse(fx.flash, 0.25, 0.3, 0.6)
+		VFX.flash(fx.flash, 0.15, 0.35)
+		VFX.colorPulse(fx.flash:Lerp(UIKit.White, 0.6), 0.25, 0.35, 0.8)
 	end
 	if fx.shake > 0 and not fx.cinematic then
 		VFX.shake(fx.shake)
@@ -434,30 +395,36 @@ function RarityReveal.play(result)
 		stopAura = VFX.aura(player.Character, rarity.color, rarity.rainbow)
 	end
 	if fx.sparkles then
-		VFX.sparkles2D(backdrop, rarity.color:Lerp(Color3.new(1, 1, 1), 0.3), fx.sparkles, 300, math.max(fx.counter, 1))
+		VFX.sparkles2D(backdrop, rarity.color:Lerp(Color3.new(1, 1, 1), 0.3), fx.sparkles, 520, math.max(fx.counter, 1))
 	end
+	local title = nil
 	if fx.title and not fx.cinematic then
-		VFX.flash(Color3.fromRGB(255, 215, 80), 0.4, 0.1)
-		local title = bigTitle(fx.title, rarity.color, rarity.rainbow, 0.16)
-		table.insert(cleanups, title)
+		VFX.flash(Color3.fromRGB(255, 215, 80), 0.15, 0.3)
+		title = glitchText(stage, fx.title, 1500, 210, rarity.color, 0.15)
+		title.glitch = false
+		Tween.pop(title.holder, 0, 1.4)
+		table.insert(cleanups, title.holder)
 		UIKit.sound("boom", 0.9, 0.9)
+		wait_(0.5)
 	end
 
-	-- compteur « 1 sur X »
+	-- compteur « 1 sur X » au centre, puis il remonte sous le titre
 	if fx.counter > 0 then
-		local counterTime = fx.counter
-		VFX.ring2D(backdrop, rarity.color, 80, 900, 0.9)
-		local counter = oneInCounter(result.oneIn, rarity, counterTime)
+		VFX.ring2D(backdrop, if rarity.rainbow then UIKit.White else rarity.color, 120, 2200, 0.9)
+		if title then
+			Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.08) }, Tween.Back, Tween.Out)
+			Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.55 })
+		end
+		local counter = oneInCounter(result.oneIn, rarity, fx.counter, backdrop)
 		table.insert(cleanups, counter.holder)
-		VFX.ring2D(backdrop, Color3.new(1, 1, 1), 120, 1100, 0.7)
-		VFX.sparkles2D(backdrop, Color3.new(1, 1, 1), 10, 420, 0.6)
-		wait_(0.5)
-		Tween.play(counter.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.1) }, Tween.Back, Tween.Out)
-		Tween.play(Tween.scaleOf(counter.holder), 0.3, { Scale = 0.55 })
+		VFX.sparkles2D(backdrop, Color3.new(1, 1, 1), 12, 700, 0.6)
+		wait_(0.6)
+		Tween.play(counter.holder, 0.35, { Position = UDim2.fromScale(0.5, if title or fx.cinematic then 0.2 else 0.12) }, Tween.Back, Tween.Out)
+		Tween.play(Tween.scaleOf(counter.holder), 0.35, { Scale = 0.42 }, Tween.Back, Tween.Out)
 	end
 
 	-- carte du poisson (Commun / Peu commun : rangé tout seul au bout de 3 s)
-	fishCard(result, rarity, if rarity.order <= 2 then 3 else nil)
+	local choice = fishCard(result, if rarity.order <= 2 then 3 else nil, if fx.counter > 0 then 0.55 else 0.45)
 
 	-- nettoyage
 	spaceConn:Disconnect()
@@ -473,7 +440,9 @@ function RarityReveal.play(result)
 		end
 	end
 	stage.Visible = false
+	require(script.Parent.Hud).setVisible(true)
 	running = false
+	RarityReveal.finished:Fire(choice, result)
 end
 
 return RarityReveal

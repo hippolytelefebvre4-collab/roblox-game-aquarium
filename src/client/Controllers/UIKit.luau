@@ -1,7 +1,8 @@
--- Kit d'interface « Simulator » : panneaux à dégradé vif, contour foncé épais, reflet clair et ombre portée ;
--- textes blancs à gros contour ; boutons qui réagissent (survol, clic, refus) ; fenêtres en pop avec fond flouté ;
--- onglets verticaux ; cartes en cascade ; pastilles « ! » ; barres à rayures ; compteurs qui défilent ;
--- fenêtres AVANT > APRÈS ; notifications empilées. Rien n'est statique : tout passe par Tween.
+-- Kit d'interface : reproduction en Roblox du système visuel des maquettes Figma (references/figma/01-systeme-composants.png).
+-- Base de conception 1920 × 1080 : toutes les tailles sont celles des maquettes, en pixels.
+-- Encre #0B1533 pour contours et ombres ; LuckiestGuy (titres, impact, boutons) ; FredokaOne (valeurs, textes).
+-- Texte : blanc, contour encre (taille / 11), ombre dure décalée vers le bas (taille / 14).
+-- Relief : dégradé vertical, contour encre, rebord inférieur dur, reflet blanc 50 % en haut, ombre interne noire 22 % en bas.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
+local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Net = require(Shared.Net)
 local Tween = require(script.Parent.Tween)
@@ -20,34 +22,48 @@ local UIKit = {}
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
+local function hex(h: number)
+	return Color3.fromRGB(bit32.rshift(h, 16), bit32.band(bit32.rshift(h, 8), 255), bit32.band(h, 255))
+end
+UIKit.hex = hex
+
 UIKit.Font = Font.fromEnum(Enum.Font.FredokaOne)
 UIKit.TitleFont = Font.fromEnum(Enum.Font.LuckiestGuy)
-UIKit.Ink = Color3.fromRGB(16, 20, 38) -- contours
+UIKit.Ink = hex(0x0B1533)
 UIKit.White = Color3.new(1, 1, 1)
+UIKit.Gold = hex(0xFFD84A) -- prix
+UIKit.IncomeGreen = hex(0x9BFF6E)
 
-local function c(r, g, b)
-	return Color3.fromRGB(r, g, b)
-end
-
--- Dégradés : { haut, bas }
+-- Dégradés { haut, bas } des maquettes.
 UIKit.Colors = {
-	green = { c(130, 240, 80), c(40, 165, 50) },
-	blue = { c(95, 205, 255), c(30, 110, 235) },
-	purple = { c(205, 130, 255), c(120, 50, 225) },
-	orange = { c(255, 200, 70), c(245, 115, 20) },
-	pink = { c(255, 140, 205), c(225, 60, 150) },
-	red = { c(255, 100, 95), c(205, 30, 45) },
-	yellow = { c(255, 235, 90), c(250, 175, 20) },
-	cyan = { c(110, 245, 235), c(20, 170, 200) },
-	dark = { c(60, 70, 110), c(30, 34, 62) },
-	gray = { c(170, 175, 190), c(105, 110, 125) },
-	gold = { c(255, 225, 110), c(220, 150, 30) },
+	green = { hex(0x8CF55A), hex(0x25AE2C) },
+	blue = { hex(0x62CEFF), hex(0x1C6BE0) },
+	red = { hex(0xFF7070), hex(0xD2283A) },
+	orange = { hex(0xFFC64D), hex(0xFF7417) },
+	purple = { hex(0xCC8EFF), hex(0x7630EE) },
+	pink = { hex(0xFF92D4), hex(0xDE3297) },
+	gray = { hex(0xC3CAD6), hex(0x7D889A) }, -- désactivé
+	window = { hex(0x3C82FF), hex(0x1D4CC8) },
+	header = { hex(0x6BE8FF), hex(0x1FA2F0) },
+	pill = { hex(0x24398A), hex(0x121F52) },
+	coin = { hex(0xFFE27A), hex(0xFFAA1F) },
+	aqua = { hex(0x7FD8FF), hex(0x1C6BE0) },
+	income = { hex(0x9BFF6E), hex(0x25AE2C) },
+	badge = { hex(0xFF5A5A), hex(0xD9182A) },
+	tabOn = { hex(0xFFE36B), hex(0xFF9F1C) },
+	tabOff = { hex(0x4A6AD0), hex(0x2B3F94) },
+	card = { hex(0x26408F), hex(0x141F55) },
+	fire = { hex(0xFFB15A), hex(0xE5292F) }, -- bouton TIRER !
+	gold = { hex(0xFFE36B), hex(0xFF9F1C) },
+	yellow = { hex(0xFFF08A), hex(0xFFB22E) },
+	cyan = { hex(0x6BE8FF), hex(0x1FA2F0) },
+	dark = { hex(0x24398A), hex(0x121F52) },
 }
 
--- Dégradé à partir d'une couleur quelconque (cartes de rareté, cannes).
+-- Dégradé à partir d'une couleur quelconque (raretés, cannes).
 function UIKit.tint(color: Color3)
 	local h, s, v = color:ToHSV()
-	return { Color3.fromHSV(h, s * 0.75, math.min(1, v * 1.15)), Color3.fromHSV(h, math.min(1, s * 1.1), v * 0.7) }
+	return { Color3.fromHSV(h, s * 0.7, math.min(1, v * 1.12)), Color3.fromHSV(h, math.min(1, s * 1.1), v * 0.78) }
 end
 
 local function colorsOf(color): { Color3 }
@@ -58,6 +74,7 @@ local function colorsOf(color): { Color3 }
 	end
 	return color
 end
+UIKit.colorsOf = colorsOf
 
 function UIKit.make(className: string, props, parent: Instance?)
 	local inst = Instance.new(className)
@@ -72,12 +89,30 @@ end
 local make = UIKit.make
 
 function UIKit.corner(parent: Instance, radius: number?)
-	return make("UICorner", { CornerRadius = UDim.new(0, radius or 14) }, parent)
+	return make("UICorner", { CornerRadius = UDim.new(0, radius or 22) }, parent)
 end
 
 function UIKit.stroke(parent: Instance, thickness: number?, color: Color3?)
-	return make("UIStroke", { Thickness = thickness or 3.5, Color = color or UIKit.Ink, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	return make("UIStroke", { Thickness = thickness or 4, Color = color or UIKit.Ink, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 		LineJoinMode = Enum.LineJoinMode.Round }, parent)
+end
+
+function UIKit.gradient(parent: Instance, colors, rotation: number?)
+	colors = colorsOf(colors)
+	return make("UIGradient", { Rotation = rotation or 90, Color = ColorSequence.new(colors[1], colors[2]) }, parent)
+end
+
+-- Arc-en-ciel du Mythique : UIGradient qui tourne en continu.
+function UIKit.rainbow(parent: Instance, speed: number?)
+	local keys = {}
+	for i, color in GameConfig.Rainbow do
+		table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#GameConfig.Rainbow - 1), color))
+	end
+	local gradient = make("UIGradient", { Color = ColorSequence.new(keys) }, parent)
+	Tween.every(parent, function(t)
+		gradient.Rotation = (t * (speed or 60)) % 360
+	end)
+	return gradient
 end
 
 ---------------------------------------------------------------- Sons
@@ -119,13 +154,13 @@ end
 ---------------------------------------------------------------- Calques et échelle
 
 -- Chaque calque = un ScreenGui plein écran + un cadre « Root » mis à l'échelle (UIScale) qui couvre tout l'écran.
--- Base de conception : 1280 × 720. Échelle bornée pour rester lisible sur mobile.
+UIKit.Base = Vector2.new(1920, 1080)
 UIKit.scale = 1
 local roots = {}
 
 local function computeScale(): number
 	local size = workspace.CurrentCamera.ViewportSize
-	return math.clamp(math.min(size.X / 1280, size.Y / 720), 0.62, 1.25)
+	return math.clamp(math.min(size.X / UIKit.Base.X, size.Y / UIKit.Base.Y), 0.36, 1.2)
 end
 
 local function applyScale(root: Frame)
@@ -163,28 +198,77 @@ UIKit.touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEna
 
 ---------------------------------------------------------------- Textes
 
--- Texte blanc à gros contour noir. props facultatifs passés tels quels.
+-- Texte à ombre dure : le libellé renvoyé est l'ombre (copie encre) ; le texte blanc (« Face ») est son enfant,
+-- décalé vers le haut de taille / 14. Ainsi l'ombre reste derrière, suit les échelles, rotations et listes.
+-- Le libellé se manipule comme un TextLabel normal : Text, TextColor3 (redirigé vers la face), TextTransparency…
+local FACE_SYNC = { "Text", "TextSize", "FontFace", "TextXAlignment", "TextYAlignment", "TextScaled", "TextWrapped", "RichText", "LineHeight",
+	"MaxVisibleGraphemes", "TextTruncate" }
+
+-- Texte blanc, contour encre (taille / 11) et ombre dure. props passés tels quels, plus :
+--   title = true (LuckiestGuy), shadow = false, gradient = { haut, bas } ou "rainbow", color = Color3.
+-- label.Face = le texte visible (y mettre un UIGradient).
 function UIKit.text(parent: Instance, text: string, size: number, props)
+	props = props or {}
+	local thickness = math.max(1.5, size / 11)
+	local offset = if props.shadow == false then 0 else math.max(1, math.floor(size / 14 + 0.5))
 	local label = make("TextLabel", {
-		BackgroundTransparency = 1, Text = text, TextSize = size, FontFace = UIKit.Font, TextColor3 = UIKit.White,
-		Size = UDim2.new(1, 0, 0, size + 6), RichText = true,
-	}, parent)
-	for k, v in props or {} do
-		label[k] = v
+		Name = "Text", BackgroundTransparency = 1, Text = text, TextSize = size, FontFace = if props.title then UIKit.TitleFont else UIKit.Font,
+		TextColor3 = UIKit.Ink, Size = UDim2.new(1, 0, 0, size + 8), RichText = true,
+	})
+	local labelStroke = make("UIStroke", { Thickness = thickness, Color = UIKit.Ink, LineJoinMode = Enum.LineJoinMode.Round }, label)
+	local face = make("TextLabel", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, -offset),
+		TextColor3 = props.color or UIKit.White }, label)
+	local faceStroke = make("UIStroke", { Thickness = thickness, Color = UIKit.Ink, LineJoinMode = Enum.LineJoinMode.Round }, face)
+	if props.shadow == false then
+		label.TextTransparency = 1
+		labelStroke.Enabled = false
 	end
-	make("UIStroke", { Thickness = if size >= 30 then 3 else 2, Color = UIKit.Ink, LineJoinMode = Enum.LineJoinMode.Round }, label)
+	local shadowOn = props.shadow ~= false
+	label.Changed:Connect(function(prop)
+		if prop == "TextColor3" then
+			if label.TextColor3 ~= UIKit.Ink then
+				face.TextColor3 = label.TextColor3
+				label.TextColor3 = UIKit.Ink
+			end
+		elseif prop == "TextTransparency" then
+			if shadowOn or label.TextTransparency < 1 then
+				face.TextTransparency = label.TextTransparency
+				faceStroke.Transparency = label.TextTransparency
+				labelStroke.Transparency = label.TextTransparency
+			end
+		elseif prop == "ZIndex" then
+			face.ZIndex = label.ZIndex
+		elseif table.find(FACE_SYNC, prop) then
+			face[prop] = label[prop]
+		end
+	end)
+	for k, v in props do
+		if k ~= "title" and k ~= "shadow" and k ~= "gradient" and k ~= "color" then
+			label[k] = v
+		end
+	end
+	for _, prop in FACE_SYNC do
+		face[prop] = label[prop]
+	end
+	face.ZIndex = label.ZIndex
+	if props.gradient == "rainbow" then
+		UIKit.rainbow(face)
+	elseif props.gradient then
+		UIKit.gradient(face, props.gradient)
+	end
+	label.Parent = parent
 	return label
 end
 
--- Icône : image importée si son id existe (GameConfig.Textures), sinon emoji.
-local ICONS = { Shop = "🛒", Bag = "🎒", Aquarium = "🐠", Rod = "🎣", Coin = "💰" }
+-- Icône des maquettes (GameConfig.Textures.Icon*). Noms : Shop, Bag, Aquarium, Rod, Coin, Fish.
+local ICONS = { Shop = "🛒", Bag = "🎒", Aquarium = "🐠", Rod = "🎣", Coin = "$", Fish = "🐟" }
 function UIKit.icon(parent: Instance, name: string, size: number, props)
-	local id = GameConfig.Textures["Icon" .. name] and GameConfig.Textures["Icon" .. name].id or ""
+	local tex = GameConfig.Textures["Icon" .. name]
 	local icon
-	if id ~= "" then
-		icon = make("ImageLabel", { BackgroundTransparency = 1, Image = id, Size = UDim2.fromOffset(size, size), ScaleType = Enum.ScaleType.Fit }, parent)
+	if tex and tex.id ~= "" then
+		icon = make("ImageLabel", { Name = "Icon", BackgroundTransparency = 1, Image = tex.id, Size = UDim2.fromOffset(size, size), ScaleType = Enum.ScaleType.Fit }, parent)
 	else
-		icon = make("TextLabel", { BackgroundTransparency = 1, Text = ICONS[name] or name, TextSize = size * 0.85, FontFace = UIKit.Font,
+		icon = make("TextLabel", { Name = "Icon", BackgroundTransparency = 1, Text = ICONS[name] or name, TextSize = size * 0.85, FontFace = UIKit.Font,
 			Size = UDim2.fromOffset(size, size), TextColor3 = UIKit.White }, parent)
 	end
 	for k, v in props or {} do
@@ -193,54 +277,45 @@ function UIKit.icon(parent: Instance, name: string, size: number, props)
 	return icon
 end
 
--- Pièce dessinée (repli sans texture) : disque doré, liseré, « $ ».
 function UIKit.coin(parent: Instance, size: number, props)
-	local id = GameConfig.Textures.IconCoin.id
-	local coin
-	if id ~= "" then
-		coin = make("ImageLabel", { BackgroundTransparency = 1, Image = id, Size = UDim2.fromOffset(size, size) }, parent)
-	else
-		coin = make("Frame", { Size = UDim2.fromOffset(size, size), BackgroundColor3 = c(255, 200, 40) }, parent)
-		UIKit.corner(coin, size)
-		make("UIStroke", { Thickness = math.max(1.5, size / 14), Color = c(120, 70, 10) }, coin)
-		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(c(255, 240, 120), c(240, 160, 20)) }, coin)
-		local inner = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.66, 0.66),
-			BackgroundTransparency = 1 }, coin)
-		UIKit.corner(inner, size)
-		make("UIStroke", { Thickness = math.max(1, size / 20), Color = c(200, 120, 10), Transparency = 0.2 }, inner)
-		make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "$", TextScaled = true, FontFace = UIKit.Font,
-			TextColor3 = c(190, 110, 10) }, inner)
-	end
-	for k, v in props or {} do
-		coin[k] = v
-	end
-	return coin
+	return UIKit.icon(parent, "Coin", size, props)
 end
 
 ---------------------------------------------------------------- Panneaux
 
--- Panneau : conteneur (avec ombre) + corps (dégradé, contour, reflet). Renvoie corps, conteneur.
--- opts : color, radius, stroke, shadow (défaut vrai), shine (reflet haut, défaut vrai)
+-- Panneau en relief. Renvoie corps, conteneur, contour, dégradé.
+-- opts : color, radius, stroke, lip (rebord inférieur), shine, inner (ombre interne), size, position, anchor, name, zIndex, rotation
 function UIKit.panel(parent: Instance, opts)
 	opts = opts or {}
-	local radius = opts.radius or 14
+	local radius = opts.radius or 22
+	local strokeW = opts.stroke or 4
+	local lip = opts.lip or 7
+	local z = opts.zIndex or 1
 	local holder = make("Frame", { Name = opts.name or "Panel", BackgroundTransparency = 1, Size = opts.size or UDim2.fromOffset(200, 100),
-		Position = opts.position or UDim2.new(), AnchorPoint = opts.anchor or Vector2.zero, ZIndex = opts.zIndex or 1 }, parent)
-	if opts.shadow ~= false then
-		local shadow = make("Frame", { Name = "Shadow", Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 4), BackgroundColor3 = c(0, 0, 0),
-			BackgroundTransparency = 0.45, ZIndex = holder.ZIndex }, holder)
-		UIKit.corner(shadow, radius)
+		Position = opts.position or UDim2.new(), AnchorPoint = opts.anchor or Vector2.zero, ZIndex = z, Rotation = opts.rotation or 0 }, parent)
+	if lip > 0 then
+		local lipFrame = make("Frame", { Name = "Lip", Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, lip), BackgroundColor3 = UIKit.Ink, ZIndex = z }, holder)
+		UIKit.corner(lipFrame, radius)
+		UIKit.stroke(lipFrame, strokeW)
 	end
-	local body = make("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.White, ZIndex = holder.ZIndex, ClipsDescendants = false }, holder)
+	local body = make("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.White, ZIndex = z }, holder)
 	UIKit.corner(body, radius)
-	local stroke = UIKit.stroke(body, opts.stroke or 3.5)
-	local colors = colorsOf(opts.color or "blue")
-	local gradient = make("UIGradient", { Rotation = 90, Color = ColorSequence.new(colors[1], colors[2]) }, body)
+	local stroke = UIKit.stroke(body, strokeW)
+	local gradient = UIKit.gradient(body, opts.color or "blue")
+	if opts.inner ~= false then
+		-- ombre interne : noir 22 % qui monte du bas
+		local inner = make("Frame", { Name = "Inner", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.4),
+			BackgroundColor3 = Color3.new(), ZIndex = z }, body)
+		UIKit.corner(inner, radius)
+		make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0.78) }, inner)
+	end
 	if opts.shine ~= false then
-		-- bande blanche à 25 % de transparence sur le tiers supérieur
-		local shine = make("Frame", { Name = "Shine", Size = UDim2.new(1, -radius, 0.33, -4), Position = UDim2.new(0, radius / 2, 0, 4),
-			BackgroundColor3 = UIKit.White, BackgroundTransparency = 0.75, ZIndex = holder.ZIndex }, body)
-		UIKit.corner(shine, radius - 4)
+		-- reflet : blanc 50 % en haut, s'efface vers le milieu
+		local inset = math.max(4, radius * 0.25)
+		local shine = make("Frame", { Name = "Shine", Position = UDim2.fromOffset(inset, 3), Size = UDim2.new(1, -inset * 2, 0.42, 0),
+			BackgroundColor3 = UIKit.White, ZIndex = z }, body)
+		UIKit.corner(shine, math.max(2, radius - 4))
+		make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.5, 1) }, shine)
 	end
 	return body, holder, stroke, gradient
 end
@@ -253,16 +328,16 @@ function UIKit.recolor(body: Frame, color)
 	end
 end
 
--- Reflet qui balaie un élément (décalage d'un UIGradient de transparence sur un calque blanc).
+-- Reflet qui balaie un élément.
 function UIKit.sweep(body: GuiObject, period: number?, phase: number?)
 	local radius = body:FindFirstChildOfClass("UICorner")
 	local layer = make("Frame", { Name = "Sweep", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.White, BackgroundTransparency = 0.35,
-		ZIndex = body.ZIndex + 1 }, body)
+		ZIndex = body.ZIndex }, body)
 	if radius then
 		UIKit.corner(layer, radius.CornerRadius.Offset)
 	end
 	local gradient = make("UIGradient", { Rotation = 20, Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.5, 0.2),
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.5, 0.25),
 		NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(1, 1),
 	}) }, layer)
 	period = period or 4
@@ -274,27 +349,56 @@ function UIKit.sweep(body: GuiObject, period: number?, phase: number?)
 	return layer
 end
 
+-- Animation au survol (×1,06 et ±2°) et au clic (0,9 -> 1) d'un conteneur.
+function UIKit.pressable(holder: GuiObject, hit: GuiButton, onActivated: () -> ())
+	local scale = make("UIScale", { Name = "PressScale" }, holder)
+	local baseRotation = holder.Rotation
+	hit.MouseEnter:Connect(function()
+		Tween.play(scale, 0.12, { Scale = 1.06 }, Tween.Back, Tween.Out)
+		Tween.play(holder, 0.12, { Rotation = baseRotation + (if math.random() < 0.5 then -2 else 2) }, Tween.Back, Tween.Out)
+		UIKit.sound("hover")
+	end)
+	hit.MouseLeave:Connect(function()
+		Tween.play(scale, 0.15, { Scale = 1 }, Tween.Back, Tween.Out)
+		Tween.play(holder, 0.15, { Rotation = baseRotation }, Tween.Back, Tween.Out)
+	end)
+	hit.MouseButton1Down:Connect(function()
+		Tween.play(scale, 0.06, { Scale = 0.9 })
+	end)
+	hit.Activated:Connect(function()
+		Tween.play(scale, 0.22, { Scale = 1 }, Tween.Back, Tween.Out)
+		onActivated()
+	end)
+	return scale
+end
+
 ---------------------------------------------------------------- Boutons
 
--- Bouton : panneau + zone cliquable. Survol : ×1,06 en 0,1 s, rotation ±2°, contour plus clair.
--- Clic : ×0,9 en 0,06 s puis ×1 en 0,2 s (Back Out) + son. Désactivé : grisé, tremble au clic.
--- opts : text, textSize, color, size, position, anchor, radius, icon, onClick, shine (balayage quand actif)
+-- Bouton : coins 22, contour 4, rebord 7, LuckiestGuy. Désactivé : gris, tremble au clic.
+-- opts : text, textSize, color, size, position, anchor, radius, stroke, lip, price (icône pièce à gauche), icon, onClick, onDisabled, shine, name, zIndex
 function UIKit.button(parent: Instance, opts)
-	local body, holder, stroke = UIKit.panel(parent, {
-		color = opts.color or "green", size = opts.size or UDim2.fromOffset(160, 54), position = opts.position, anchor = opts.anchor,
-		radius = opts.radius or 12, stroke = opts.stroke or 3, name = opts.name or "Button", zIndex = opts.zIndex,
+	local body, holder = UIKit.panel(parent, {
+		color = opts.color or "green", size = opts.size or UDim2.fromOffset(200, 64), position = opts.position, anchor = opts.anchor,
+		radius = opts.radius or 22, stroke = opts.stroke or 4, lip = opts.lip or 7, name = opts.name or "Button", zIndex = opts.zIndex, rotation = opts.rotation,
 	})
-	local scale = make("UIScale", {}, holder)
-	local label
-	if opts.text then
-		label = UIKit.text(body, opts.text, opts.textSize or 24, { Size = UDim2.fromScale(1, 1), ZIndex = holder.ZIndex + 2, TextWrapped = true })
-		make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, label)
+	local size = opts.textSize or 30
+	local row = make("Frame", { Name = "Row", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = body.ZIndex }, body)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	local iconName = if opts.price then "Coin" else opts.icon
+	local icon
+	if iconName then
+		icon = UIKit.icon(row, iconName, math.floor(size * 1.25), { LayoutOrder = 1 })
 	end
-	local hit = make("TextButton", { Name = "Hit", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = holder.ZIndex + 5,
-		AutoButtonColor = false }, holder)
-	local self = { holder = holder, body = body, label = label, enabled = true, color = opts.color or "green" }
-	local sweepLayer = nil
-	local baseRotation = 0
+	local label
+	if opts.text or opts.price then
+		label = UIKit.text(row, opts.text or Format.thousands(opts.price), size, { title = true, Size = UDim2.new(0, 0, 0, size + 6), AutomaticSize = Enum.AutomaticSize.X,
+			LayoutOrder = 2, shadow = opts.textShadow })
+	end
+	local hit = make("TextButton", { Name = "Hit", Text = "", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, opts.lip or 7),
+		ZIndex = (opts.zIndex or 1) + 50, AutoButtonColor = false }, holder)
+	local self = { holder = holder, body = body, label = label, icon = icon, enabled = true, color = opts.color or "green" }
+	local sweepLayer = if opts.shine then UIKit.sweep(body, 2.5) else nil
 
 	function self:setEnabled(enabled: boolean)
 		self.enabled = enabled
@@ -308,35 +412,26 @@ function UIKit.button(parent: Instance, opts)
 			label.Text = text
 		end
 	end
+	function self:setPrice(price: number)
+		if label then
+			label.Text = Format.thousands(price)
+		end
+		if self.icon then
+			self.icon.Visible = true
+		end
+	end
+	function self:showIcon(on: boolean)
+		if self.icon then
+			self.icon.Visible = on
+		end
+	end
 	function self:setColor(color)
 		self.color = color
 		if self.enabled then
 			UIKit.recolor(body, color)
 		end
 	end
-	if opts.shine then
-		sweepLayer = UIKit.sweep(body, 2.5)
-	end
-
-	local function setHover(on: boolean)
-		Tween.play(scale, 0.1, { Scale = if on then 1.06 else 1 })
-		Tween.play(holder, 0.1, { Rotation = if on then baseRotation + (if math.random() < 0.5 then -2 else 2) else baseRotation })
-		Tween.play(stroke, 0.1, { Color = if on then c(70, 80, 120) else UIKit.Ink })
-		if on then
-			UIKit.sound("hover")
-		end
-	end
-	hit.MouseEnter:Connect(function()
-		setHover(true)
-	end)
-	hit.MouseLeave:Connect(function()
-		setHover(false)
-	end)
-	hit.MouseButton1Down:Connect(function()
-		Tween.play(scale, 0.06, { Scale = 0.9 })
-	end)
-	hit.Activated:Connect(function()
-		Tween.play(scale, 0.2, { Scale = 1 }, Tween.Back, Tween.Out)
+	UIKit.pressable(holder, hit, function()
 		if not self.enabled then
 			UIKit.sound("error")
 			Tween.shake(holder, 7)
@@ -353,68 +448,183 @@ function UIKit.button(parent: Instance, opts)
 	return self
 end
 
--- Bouton rond rouge « X » : tourne de 90° au survol.
+-- Bouton fermer : cercle de 72, dégradé rouge, contour 5, « X » LuckiestGuy 40. Le X tourne au survol.
 function UIKit.closeButton(parent: Instance, onClick)
-	local btn = UIKit.button(parent, { color = "red", size = UDim2.fromOffset(46, 46), radius = 23, text = "✕", textSize = 26,
-		anchor = Vector2.new(0.5, 0.5), position = UDim2.new(1, -8, 0, 8), onClick = onClick, name = "Close", zIndex = 8 })
+	local btn = UIKit.button(parent, { color = "red", size = UDim2.fromOffset(72, 72), radius = 36, stroke = 5, lip = 6, text = "X", textSize = 40,
+		anchor = Vector2.new(0.5, 0.5), position = UDim2.new(1, -14, 0, 14), onClick = onClick, name = "Close", zIndex = 20 })
 	btn.holder.Hit.MouseEnter:Connect(function()
-		Tween.play(btn.label, 0.15, { Rotation = 90 })
+		Tween.play(btn.label, 0.18, { Rotation = 90 }, Tween.Back, Tween.Out)
 	end)
 	btn.holder.Hit.MouseLeave:Connect(function()
-		Tween.play(btn.label, 0.15, { Rotation = 0 })
+		Tween.play(btn.label, 0.18, { Rotation = 0 }, Tween.Back, Tween.Out)
 	end)
 	return btn
 end
 
 ---------------------------------------------------------------- Pastille « ! »
 
-function UIKit.badge(parent: Instance)
-	local badge = make("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(28, 28),
-		BackgroundColor3 = c(240, 40, 50), Visible = false, ZIndex = 20 }, parent)
-	UIKit.corner(badge, 14)
-	UIKit.stroke(badge, 2.5)
-	UIKit.text(badge, "!", 20, { Size = UDim2.fromScale(1, 1), ZIndex = 21 })
+-- Cercle de 40, #FF5A5A -> #D9182A, contour 4. Pulse en continu.
+function UIKit.badge(parent: Instance, size: number?)
+	size = size or 40
+	local badge = make("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = UIKit.White, Visible = false, ZIndex = 40 }, parent)
+	UIKit.corner(badge, size)
+	UIKit.stroke(badge, 4)
+	UIKit.gradient(badge, "badge")
+	UIKit.text(badge, "!", size * 0.75, { title = true, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 2), ZIndex = 41 })
 	local scale = make("UIScale", {}, badge)
 	Tween.every(badge, function(t)
-		-- 1 -> 1,15 -> 1 en 0,6 s
-		scale.Scale = 1 + 0.15 * math.abs(math.sin(t * math.pi / 0.6))
+		-- 1 -> 1,18 -> 1 en 0,7 s, avec léger balancement
+		local k = math.abs(math.sin(t * math.pi / 0.7))
+		scale.Scale = 1 + 0.18 * k * k
+		badge.Rotation = math.sin(t * 5) * 6
 	end)
 	return badge
 end
 
----------------------------------------------------------------- Barres
+---------------------------------------------------------------- Raretés
 
--- Barre de progression à rayures qui défilent. Renvoie un objet :set(fraction, texte).
-function UIKit.bar(parent: Instance, opts)
-	local body, holder = UIKit.panel(parent, { color = "dark", size = opts.size, position = opts.position, anchor = opts.anchor, radius = opts.radius or 10,
-		stroke = 3, shine = false, name = opts.name or "Bar" })
-	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = UIKit.White, ClipsDescendants = true, ZIndex = holder.ZIndex + 1 }, body)
-	UIKit.corner(fill, opts.radius or 10)
-	local colors = colorsOf(opts.color or "green")
-	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(colors[1], colors[2]) }, fill)
-	-- rayures : bandes blanches inclinées qui glissent
-	local stripes = make("Frame", { Name = "Stripes", Size = UDim2.new(1, 80, 1, 0), BackgroundTransparency = 1, ZIndex = holder.ZIndex + 2 }, fill)
-	local stripesTex = GameConfig.texture("Stripes")
-	if stripesTex ~= "" then
-		make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = stripesTex, ImageTransparency = 0.75,
-			ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(40, 40), ZIndex = holder.ZIndex + 2 }, stripes)
+-- Étiquette de rareté (pilule à la couleur de la rareté, contour encre ; arc-en-ciel qui tourne pour le Mythique).
+function UIKit.rarityTag(parent: Instance, rarityId: string, height: number?, props)
+	local rarity = GameConfig.RaritiesById[rarityId]
+	height = height or 34
+	local text = string.upper(rarity.name)
+	local width = math.floor(#text * height * 0.42 + height * 0.9)
+	local body, holder = UIKit.panel(parent, { color = rarity.color, size = UDim2.fromOffset(width, height), radius = math.floor(height * 0.3),
+		stroke = math.max(2.5, height / 10), lip = math.floor(height / 8), name = "RarityTag" })
+	if rarity.rainbow then
+		body.UIGradient:Destroy()
+		UIKit.rainbow(body, 40)
+	end
+	UIKit.text(body, text, math.floor(height * 0.62), { title = true, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 2) })
+	for k, v in props or {} do
+		holder[k] = v
+	end
+	return holder, body
+end
+
+-- Carrés de places (1 / 1 / 2 / 2 / 3 / 4) suivis de « N place(s) ».
+function UIKit.slots(parent: Instance, count: number, size: number?, props)
+	size = size or 16
+	local row = make("Frame", { Name = "Slots", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size + 4) }, parent)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	for i = 1, count do
+		local sq = make("Frame", { Size = UDim2.fromOffset(size * 0.7, size * 0.7), BackgroundColor3 = UIKit.White, LayoutOrder = i }, row)
+		UIKit.corner(sq, 3)
+		UIKit.stroke(sq, 2)
+	end
+	UIKit.text(row, string.format("%d place%s", count, if count > 1 then "s" else ""), size, { Size = UDim2.new(0, 0, 0, size + 4),
+		AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 99 })
+	for k, v in props or {} do
+		row[k] = v
+	end
+	return row
+end
+
+-- Carte poisson : 220 × 290, fond #26408F -> #141F55, bordure 6 de la couleur de la rareté (lueur à partir de Rare),
+-- halo flou derrière le poisson, étiquette de rareté qui déborde en haut, nom, poids, places, prix en or.
+-- opts : species (GameConfig.Fish), weight, value, slots, view(frame) pour dessiner le poisson, size, onClick
+function UIKit.fishCard(parent: Instance, opts)
+	local species = opts.species
+	local rarity = GameConfig.RaritiesById[species.rarity]
+	local W, H = 220, 290
+	local holder = make("Frame", { Name = "FishCard", BackgroundTransparency = 1, Size = opts.size or UDim2.fromOffset(W, H) }, parent)
+	if rarity.order >= 3 then
+		-- lueur extérieure
+		local glow = make("ImageLabel", { Name = "Glow", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = rarity.color,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 90, 1, 90), ImageTransparency = 0.35 }, holder)
+		Tween.every(glow, function(t)
+			glow.ImageTransparency = 0.3 + 0.15 * math.sin(t * 3)
+		end)
+	end
+	local body = UIKit.panel(holder, { color = "card", size = UDim2.fromScale(1, 1), radius = 26, stroke = 6, lip = 8, shine = false })
+	local border = body.UIStroke
+	if rarity.rainbow then
+		border.Color = UIKit.White
+		UIKit.rainbow(border, 90)
 	else
-		for i = 0, 40 do
-			make("Frame", { Size = UDim2.new(0, 10, 2, 0), Position = UDim2.new(0, i * 24, -0.5, 0), Rotation = 30, BorderSizePixel = 0,
-				BackgroundColor3 = UIKit.White, BackgroundTransparency = 0.78, ZIndex = holder.ZIndex + 2 }, stripes)
+		border.Color = rarity.color
+	end
+	-- halo derrière le poisson
+	local halo = make("ImageLabel", { Name = "Halo", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = rarity.color,
+		ImageTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 98), Size = UDim2.fromOffset(190, 150) }, body)
+	local view = make("Frame", { Name = "View", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 96),
+		Size = UDim2.fromOffset(180, 120) }, body)
+	if opts.view then
+		opts.view(view)
+	else
+		UIKit.icon(view, "Fish", 110, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ImageColor3 = species.color })
+	end
+	UIKit.text(body, species.name, 19, { Position = UDim2.fromOffset(6, 166), Size = UDim2.new(1, -12, 0, 24), TextScaled = true })
+	UIKit.text(body, Format.kg(opts.weight), 17, { Position = UDim2.fromOffset(0, 192), Size = UDim2.new(1, 0, 0, 22),
+		color = Color3.fromRGB(205, 220, 255) })
+	UIKit.slots(body, opts.slots or 1, 15, { Position = UDim2.fromOffset(0, 216) })
+	local price = make("Frame", { Name = "Price", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 244), Size = UDim2.new(1, 0, 0, 32) }, body)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, price)
+	UIKit.coin(price, 28, { LayoutOrder = 1 })
+	UIKit.text(price, Format.thousands(opts.value), 24, { Size = UDim2.new(0, 0, 0, 30), AutomaticSize = Enum.AutomaticSize.X, color = UIKit.Gold, LayoutOrder = 2 })
+	UIKit.rarityTag(holder, species.rarity, 30, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 2), ZIndex = 5 })
+	local self = { holder = holder, body = body, halo = halo, view = view, border = border, selected = false }
+	if opts.onClick then
+		local hit = make("TextButton", { Name = "Hit", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 60 }, holder)
+		UIKit.pressable(holder, hit, function()
+			UIKit.sound("click")
+			opts.onClick(self)
+		end)
+	end
+	-- sélection : coche verte + contour blanc épais
+	local check = make("Frame", { Name = "Check", Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -10, 0, 10),
+		Size = UDim2.fromOffset(44, 44), BackgroundColor3 = UIKit.White, ZIndex = 50 }, holder)
+	UIKit.corner(check, 22)
+	UIKit.stroke(check, 4)
+	UIKit.gradient(check, "green")
+	UIKit.text(check, "✓", 30, { Size = UDim2.fromScale(1, 1) })
+	function self:setSelected(on: boolean)
+		self.selected = on
+		check.Visible = on
+		if on then
+			Tween.punch(check, 1.4, 0.25)
 		end
 	end
+	return self
+end
+
+---------------------------------------------------------------- Barres
+
+-- Barre à rayures qui défilent. :set(fraction, texte). opts : size, position, anchor, color, radius, textSize, name, track (couleur du fond)
+function UIKit.bar(parent: Instance, opts)
+	local radius = opts.radius or 10
+	local holder = make("Frame", { Name = opts.name or "Bar", Size = opts.size, Position = opts.position or UDim2.new(), AnchorPoint = opts.anchor or Vector2.zero,
+		BackgroundColor3 = opts.track or hex(0x0A1D5C) }, parent)
+	UIKit.corner(holder, radius)
+	UIKit.stroke(holder, opts.stroke or 3)
+	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = UIKit.White, ClipsDescendants = true }, holder)
+	UIKit.corner(fill, radius)
+	UIKit.gradient(fill, opts.color or "green")
+	local stripes = make("Frame", { Name = "Stripes", Size = UDim2.new(1, 80, 1, 0), BackgroundTransparency = 1 }, fill)
+	local stripesTex = GameConfig.texture("Stripes")
+	if stripesTex ~= "" then
+		make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = stripesTex, ImageTransparency = 0.72,
+			ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(40, 40) }, stripes)
+	end
 	Tween.every(stripes, function(t)
-		stripes.Position = UDim2.fromOffset(-((t * 30) % 24) - 24, 0)
+		stripes.Position = UDim2.fromOffset(-((t * 30) % 40) - 40, 0)
 	end)
-	local label = UIKit.text(body, "", opts.textSize or 18, { Size = UDim2.fromScale(1, 1), ZIndex = holder.ZIndex + 4 })
-	local self = { holder = holder, body = body, fill = fill, label = label }
+	-- reflet sur le remplissage
+	local shine = make("Frame", { Name = "Shine", Size = UDim2.new(1, 0, 0.45, 0), BackgroundColor3 = UIKit.White }, fill)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.55, 1) }, shine)
+	local label = UIKit.text(holder, "", opts.textSize or 18, { Size = UDim2.fromScale(1, 1) })
+	local self = { holder = holder, body = holder, fill = fill, label = label }
 	function self:set(fraction: number, text: string?, instant: boolean?)
 		local size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+		-- un remplissage presque vide laisse déborder les rayures (coins arrondis plus larges que lui)
+		fill.Visible = fraction > 0.03
 		if instant then
 			fill.Size = size
 		else
-			Tween.play(fill, 0.5, { Size = size })
+			Tween.play(fill, 0.5, { Size = size }, Tween.Back, Tween.Out)
 		end
 		if text then
 			label.Text = text
@@ -447,7 +657,7 @@ end
 
 ---------------------------------------------------------------- Fenêtres
 
-local dim = make("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = c(5, 8, 20), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 0 },
+local dim = make("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 0 },
 	UIKit.windows.Parent)
 local blur = make("BlurEffect", { Name = "UIBlur", Size = 0, Enabled = true }, Lighting)
 local current = nil
@@ -457,48 +667,76 @@ function UIKit.isOpen(): boolean
 	return current ~= nil
 end
 
--- Fenêtre : en-tête (grosse icône qui déborde et se balance, titre, X), contenu, onglets verticaux facultatifs.
--- opts : title, icon (nom pour UIKit.icon), color, size, tabs = { { id, text, color } }, onTab(id)
+-- Fenêtre : corps #3C82FF -> #1D4CC8 (coins 42, contour 7, rebord 14), en-tête cyan de 104 et ligne encre de 6,
+-- contenu #0A1D5C à 60 % (coins 28), icône de 180 qui déborde en haut à gauche inclinée de 10°, titre LuckiestGuy 68,
+-- bouton fermer en haut à droite, inclinaison −1,5°, onglets verticaux qui débordent à droite.
+-- opts : title, icon, size, header (dégradé de l'en-tête), tabs = { { id, text } }, onTab(id), onOpen, onClose
 function UIKit.window(opts)
-	local size = opts.size or Vector2.new(820, 520)
-	local body, holder = UIKit.panel(UIKit.windows, {
-		color = opts.color or "blue", size = UDim2.fromOffset(size.X, size.Y), position = UDim2.fromScale(0.5, 0.52),
-		anchor = Vector2.new(0.5, 0.5), radius = 18, stroke = 4, name = opts.title,
+	local size = opts.size or Vector2.new(1400, 820)
+	-- La fenêtre est dessinée dans un CanvasGroup : Roblox ne découpe pas (ClipsDescendants) le contenu d'un cadre incliné,
+	-- alors qu'un CanvasGroup découpe à plat puis s'incline en entier. Marges : icône, onglets et bouton fermer qui débordent.
+	local M = { l = 140, t = 120, r = if opts.tabs then 240 else 70, b = 40 }
+	local group = make("CanvasGroup", { Name = opts.title, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (M.r - M.l) / 2, 0.53, (M.b - M.t) / 2),
+		Size = UDim2.fromOffset(size.X + M.l + M.r, size.Y + M.t + M.b), BackgroundTransparency = 1, Visible = false }, UIKit.windows)
+	local body, inner = UIKit.panel(group, {
+		color = "window", size = UDim2.fromOffset(size.X, size.Y), position = UDim2.fromOffset(M.l, M.t),
+		radius = 42, stroke = 7, lip = 14, name = "Panel", zIndex = 2, shine = false,
 	})
-	holder.Visible = false
-	holder.ZIndex = 2
+	local holder = group
 	local scale = make("UIScale", { Scale = 0 }, holder)
-	-- en-tête
-	local header = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 1, ZIndex = 4 }, body)
-	local icon = UIKit.icon(header, opts.icon or "Shop", 84, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(20, 10), ZIndex = 6 })
+	-- en-tête : haut arrondi, bas droit (complément au même dégradé), ligne encre dessous
+	local headerColors = colorsOf(opts.header or "header")
+	-- un seul cadre arrondi plus haut que l'en-tête, découpé à 104 : haut arrondi, bas droit, sans jointure
+	local header = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 104), BackgroundTransparency = 1, ZIndex = 3 }, body)
+	local headerClip = make("Frame", { Name = "Clip", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0 }, header)
+	local headerFill = make("Frame", { Name = "Fill", Size = UDim2.new(1, 0, 0, 150), BackgroundColor3 = UIKit.White, ZIndex = 0 }, headerClip)
+	UIKit.corner(headerFill, 36)
+	local function headerGradient(cs)
+		return ColorSequence.new({ ColorSequenceKeypoint.new(0, cs[1]), ColorSequenceKeypoint.new(104 / 150, cs[2]), ColorSequenceKeypoint.new(1, cs[2]) })
+	end
+	make("UIGradient", { Rotation = 90, Color = headerGradient(headerColors) }, headerFill)
+	local headerShine = make("Frame", { Name = "Shine", Position = UDim2.fromOffset(30, 4), Size = UDim2.new(1, -60, 0, 40), BackgroundColor3 = UIKit.White, ZIndex = 0 }, header)
+	UIKit.corner(headerShine, 20)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.5, 1) }, headerShine)
+	make("Frame", { Name = "Line", Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = UIKit.Ink, BorderSizePixel = 0, ZIndex = 3 }, body)
+	local icon = UIKit.icon(inner, opts.icon or "Shop", 180, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(60, 22), Rotation = -10, ZIndex = 30 })
 	Tween.every(icon, function(t)
-		icon.Rotation = math.sin(t * 1.6) * 8
+		icon.Rotation = -10 + math.sin(t * 1.8) * 4
+		icon.Position = UDim2.fromOffset(60, 22 + math.sin(t * 2.4) * 4)
 	end)
-	UIKit.text(header, opts.title, 42, { FontFace = UIKit.TitleFont, Position = UDim2.fromOffset(72, 8), Size = UDim2.new(1, -150, 0, 48),
-		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 })
-	local self = { holder = holder, body = body, scale = scale }
-	UIKit.closeButton(holder, function()
+	local title = UIKit.text(header, opts.title, 68, { title = true, Position = UDim2.fromOffset(165, 14), Size = UDim2.new(1, -380, 0, 80),
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 })
+	local self = { holder = holder, body = body, scale = scale, header = header, title = title, icon = icon }
+	-- change l'en-tête (couleur, titre, icône) : un onglet peut avoir sa propre couleur
+	function self:setHeader(color, text: string?, iconName: string?)
+		local cs = colorsOf(color)
+		headerFill.UIGradient.Color = headerGradient(cs)
+		if text then
+			title.Text = text
+		end
+		local tex = iconName and GameConfig.Textures["Icon" .. iconName]
+		if tex and icon:IsA("ImageLabel") then
+			icon.Image = tex.id
+		end
+	end
+	UIKit.closeButton(inner, function()
 		self:close()
 	end)
-	-- contenu (fond sombre arrondi)
-	local tabsWidth = if opts.tabs then 150 else 0
-	local content = make("Frame", { Name = "Content", Position = UDim2.fromOffset(14, 66), Size = UDim2.new(1, -28 - tabsWidth, 1, -80),
-		BackgroundColor3 = c(10, 20, 50), BackgroundTransparency = 0.55, ZIndex = 3 }, body)
-	UIKit.corner(content, 12)
+	-- contenu
+	local content = make("Frame", { Name = "Content", Position = UDim2.fromOffset(28, 132), Size = UDim2.new(1, -56, 1, -158),
+		BackgroundColor3 = hex(0x0A1D5C), BackgroundTransparency = 0.4, ZIndex = 3 }, body)
+	UIKit.corner(content, 28)
 	self.content = content
 
-	-- onglets verticaux à droite : l'actif est plus grand et lumineux, un indicateur glisse jusqu'à lui
+	-- onglets verticaux qui débordent à droite : actif 210 × 86 or, inactif 190 × 74 bleu
 	if opts.tabs then
-		local column = make("Frame", { Name = "Tabs", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 70), Size = UDim2.new(0, 140, 1, -90),
-			BackgroundTransparency = 1, ZIndex = 3 }, body)
-		local indicator = make("Frame", { Name = "Indicator", Size = UDim2.fromOffset(8, 44), Position = UDim2.fromOffset(-8, 6), BackgroundColor3 = UIKit.White,
-			ZIndex = 9 }, column)
-		UIKit.corner(indicator, 4)
+		local column = make("Frame", { Name = "Tabs", Position = UDim2.new(1, -40, 0, 150), Size = UDim2.new(0, 220, 1, -170),
+			BackgroundTransparency = 1, ZIndex = 3 }, inner)
 		self.tabs = {}
 		for i, tab in opts.tabs do
-			local y = (i - 1) * 62
-			local btn = UIKit.button(column, { text = tab.text, textSize = 20, color = tab.color or "orange", size = UDim2.fromOffset(128, 52),
-				position = UDim2.fromOffset(6, y), zIndex = 4, onClick = function()
+			local y = (i - 1) * 100
+			local btn = UIKit.button(column, { text = tab.text, textSize = 28, color = "tabOff", size = UDim2.fromOffset(190, 74),
+				position = UDim2.fromOffset(0, y), radius = 22, stroke = 5, lip = 7, zIndex = 1, name = tab.id, onClick = function()
 					self:selectTab(tab.id)
 				end })
 			self.tabs[tab.id] = { button = btn, y = y }
@@ -507,19 +745,17 @@ function UIKit.window(opts)
 			self.tab = id
 			for tabId, tab in self.tabs do
 				local active = tabId == id
-				Tween.play(tab.button.holder, 0.15, { Size = UDim2.fromOffset(if active then 136 else 120, if active then 56 else 50),
-					Position = UDim2.fromOffset(if active then 0 else 8, tab.y) })
-				tab.button.body.BackgroundTransparency = 0
-				tab.button.body.Parent.Shadow.BackgroundTransparency = if active then 0.2 else 0.5
-				Tween.play(tab.button.body, 0.15, { BackgroundColor3 = if active then UIKit.White else c(170, 170, 185) })
+				tab.button:setColor(if active then "tabOn" else "tabOff")
+				Tween.play(tab.button.holder, 0.22, { Size = if active then UDim2.fromOffset(210, 86) else UDim2.fromOffset(190, 74),
+					Position = UDim2.fromOffset(if active then 10 else 0, tab.y - (if active then 6 else 0)) }, Tween.Back, Tween.Out)
 			end
-			Tween.play(indicator, 0.15, { Position = UDim2.fromOffset(-8, self.tabs[id].y + 6) }, Tween.Back, Tween.Out)
 			if opts.onTab then
 				opts.onTab(id)
 			end
 		end
 	end
 
+	local openId = 0
 	function self:open()
 		if self.open_ then
 			return
@@ -529,19 +765,27 @@ function UIKit.window(opts)
 		end
 		current = self
 		self.open_ = true
+		openId += 1
+		local myId = openId
 		UIKit.sound("open")
+		-- 1) fond flouté et assombri en 0,2 s ; 2) échelle 0 -> 1,1 -> 1 avec inclinaison −6° -> −1,5°
 		dim.Visible = true
-		Tween.play(dim, 0.2, { BackgroundTransparency = 0.55 })
-		Tween.play(blur, 0.2, { Size = 12 })
+		Tween.play(dim, 0.2, { BackgroundTransparency = 0.45 })
+		Tween.play(blur, 0.2, { Size = 16 })
 		holder.Visible = true
 		holder.Rotation = -6
 		scale.Scale = 0
-		Tween.back(scale, 0.22, { Scale = 1.1 })
-		Tween.play(holder, 0.34, { Rotation = 0 }, Tween.Back, Tween.Out)
-		task.delay(0.22, function()
-			if self.open_ then
-				Tween.play(scale, 0.12, { Scale = 1 })
+		task.delay(if dim.BackgroundTransparency < 0.6 then 0 else 0.2, function()
+			if not self.open_ or openId ~= myId then
+				return
 			end
+			Tween.play(scale, 0.22, { Scale = 1.1 }, Tween.Back, Tween.Out)
+			Tween.play(holder, 0.34, { Rotation = -1.5 }, Tween.Back, Tween.Out)
+			task.delay(0.22, function()
+				if self.open_ and openId == myId then
+					Tween.play(scale, 0.12, { Scale = 1 })
+				end
+			end)
 		end)
 		if opts.onOpen then
 			opts.onOpen()
@@ -558,7 +802,8 @@ function UIKit.window(opts)
 			current = nil
 		end
 		UIKit.sound("close")
-		Tween.backIn(scale, 0.15, { Scale = 0 })
+		Tween.play(scale, 0.15, { Scale = 0 }, Tween.Back, Tween.In)
+		Tween.play(holder, 0.15, { Rotation = 4 })
 		task.delay(0.15, function()
 			if not self.open_ then
 				holder.Visible = false
@@ -613,44 +858,77 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
+-- Pilule sombre (porte-monnaie, consignes, stats) : #24398A -> #121F52, contour 5.
+function UIKit.pill(parent: Instance, opts)
+	local body, holder = UIKit.panel(parent, { color = opts.color or "pill", size = opts.size, position = opts.position, anchor = opts.anchor,
+		radius = opts.radius or 34, stroke = opts.stroke or 5, lip = opts.lip or 6, name = opts.name or "Pill", rotation = opts.rotation })
+	return body, holder
+end
+
 ---------------------------------------------------------------- AVANT > APRÈS
 
--- Deux cases (AVANT grise, APRÈS brillante dans la couleur de l'amélioration) et une flèche « > » qui pulse.
--- set(avant, après, couleur) ; play(nouvelAvant, nouvelAprès) joue l'animation d'achat.
--- Une case = { title = "Capacité", lines = { "10 poissons", "×1 revenu" } }
+-- Deux cases : AVANT (sombre) et APRÈS (lumineuse, verte), grosse flèche « > » jaune qui pulse.
+-- Une case = { title = "Niveau 2", lines = { { "Capacité", "10" }, { "Revenu", "x1" } }, scene = fonction(frame) facultative }
 function UIKit.beforeAfter(parent: Instance, opts)
-	local frame = make("Frame", { Name = "BeforeAfter", Size = opts.size or UDim2.new(1, -20, 0, 210), Position = opts.position or UDim2.fromOffset(10, 10),
-		BackgroundTransparency = 1, ClipsDescendants = false }, parent)
-	local W = opts.boxWidth or 230
-	local function box(color, x: number)
-		local body, holder = UIKit.panel(frame, { color = color, size = UDim2.new(0, W, 1, 0), position = UDim2.new(0.5, x, 0, 0), anchor = Vector2.new(0.5, 0), radius = 16 })
-		local head = UIKit.text(body, "", 26, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 30), FontFace = UIKit.TitleFont })
-		local lines = UIKit.text(body, "", 22, { Position = UDim2.fromOffset(8, 44), Size = UDim2.new(1, -16, 1, -52), TextWrapped = true,
-			TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.15 })
-		return { holder = holder, body = body, head = head, lines = lines, x = x }
+	local frame = make("Frame", { Name = "BeforeAfter", Size = opts.size or UDim2.new(1, -40, 0, 380), Position = opts.position or UDim2.fromOffset(20, 20),
+		BackgroundTransparency = 1 }, parent)
+	local W = opts.boxWidth or 440
+	local function box(color, x: number, bright: boolean)
+		local body, holder = UIKit.panel(frame, { color = color, size = UDim2.new(0, W, 1, 0), position = UDim2.new(0.5, x, 0, 0), anchor = Vector2.new(0.5, 0),
+			radius = 32, stroke = 6, lip = 10 })
+		local head = UIKit.text(body, "", 40, { title = true, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 46) })
+		local scene = make("Frame", { Name = "Scene", BackgroundColor3 = hex(0x0A1D5C), BackgroundTransparency = 0.35, Position = UDim2.fromOffset(24, 70),
+			Size = UDim2.new(1, -48, 0, 120), ClipsDescendants = true }, body)
+		UIKit.corner(scene, 20)
+		local list = make("Frame", { Name = "Lines", BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 204), Size = UDim2.new(1, -48, 1, -220) }, body)
+		make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+		return { holder = holder, body = body, head = head, scene = scene, list = list, x = x, bright = bright }
 	end
-	local before = box("gray", -W / 2 - 40)
-	local after = box(opts.color or "green", W / 2 + 40)
-	-- halo derrière APRÈS
-	local glow = make("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 30, 1, 30),
-		BackgroundColor3 = UIKit.White, BackgroundTransparency = 0.6, ZIndex = 0 }, after.holder)
-	UIKit.corner(glow, 26)
+	local before = box("pill", -W / 2 - 70, false)
+	local after = box("green", W / 2 + 70, true)
+	local glow = make("ImageLabel", { Name = "Glow", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = hex(0x9BFF6E),
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 160, 1, 160), ZIndex = 0 }, after.holder)
+	after.holder.Body.ZIndex = 1
 	Tween.every(glow, function(t)
-		glow.BackgroundTransparency = 0.55 + 0.25 * math.sin(t * 4)
+		glow.ImageTransparency = 0.25 + 0.2 * math.sin(t * 4)
 	end)
-	local arrow = UIKit.text(frame, ">", 64, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(60, 70),
-		FontFace = UIKit.TitleFont, TextColor3 = c(255, 235, 90) })
+	local arrow = UIKit.text(frame, ">", 130, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 140),
+		gradient = { hex(0xFFF08A), hex(0xFFB22E) } })
 	local arrowScale = make("UIScale", {}, arrow)
 	Tween.every(arrow, function(t)
-		arrowScale.Scale = 1 + 0.18 * math.abs(math.sin(t * 3))
+		arrowScale.Scale = 1 + 0.16 * math.abs(math.sin(t * 3))
+		arrow.Position = UDim2.new(0.5, math.sin(t * 6) * 6, 0.5, 0)
 	end)
-	local self = { frame = frame, before = before, after = after, color = opts.color }
+	local self = { frame = frame, before = before, after = after, arrow = arrow }
 
 	local function fill(b, data)
 		b.head.Text = data.title or ""
-		b.lines.Text = table.concat(data.lines or {}, "\n")
+		for _, child in b.list:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		for i, line in data.lines or {} do
+			local row = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, if line.wide then 64 else 40), LayoutOrder = i }, b.list)
+			if line.wide then
+				-- ligne pleine largeur (nouveaux éléments)
+				UIKit.text(row, line[2], 28, { title = true, Size = UDim2.fromScale(1, 1), TextWrapped = true, color = UIKit.hex(0xFFF08A) })
+				continue
+			end
+			UIKit.text(row, line[1], 26, { Size = UDim2.fromScale(0.6, 1), TextXAlignment = Enum.TextXAlignment.Left })
+			UIKit.text(row, line[2], 34, { title = true, Position = UDim2.fromScale(0.4, 0), Size = UDim2.fromScale(0.6, 1), TextXAlignment = Enum.TextXAlignment.Right,
+				color = if b.bright and line[3] then UIKit.IncomeGreen else UIKit.White })
+		end
+		for _, child in b.scene:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		if data.scene then
+			data.scene(b.scene)
+		end
 	end
-	function self:set(beforeData, afterData, color)
+	function self:set(beforeData, afterData)
 		fill(before, beforeData)
 		if afterData then
 			fill(after, afterData)
@@ -660,29 +938,21 @@ function UIKit.beforeAfter(parent: Instance, opts)
 			after.holder.Visible = false
 			arrow.Visible = false
 		end
-		if color then
-			UIKit.recolor(after.body, color)
-			glow.BackgroundColor3 = colorsOf(color)[1]
-		end
 	end
 
-	-- À l'achat : AVANT glisse à gauche et s'efface, APRÈS prend sa place (et devient grise), confettis,
-	-- puis les valeurs suivantes arrivent dans une nouvelle case APRÈS.
+	-- À l'achat : AVANT glisse à gauche et s'efface, APRÈS prend sa place, confettis, puis les valeurs suivantes arrivent.
 	function self:play(nextBefore, nextAfter)
-		Tween.play(before.holder, 0.3, { Position = UDim2.new(0.5, before.x - 260, 0, 0) }, Tween.Back, Tween.In)
-		Tween.play(before.body, 0.3, { BackgroundTransparency = 1 })
+		Tween.play(before.holder, 0.3, { Position = UDim2.new(0.5, before.x - 500, 0, 0) }, Tween.Back, Tween.In)
 		Tween.play(after.holder, 0.35, { Position = UDim2.new(0.5, before.x, 0, 0) }, Tween.Back, Tween.Out, 0.15)
 		UIKit.sound("upgrade")
 		task.delay(0.35, function()
-			UIKit.confetti(frame, 40)
+			UIKit.confetti(frame, 50)
 			UIKit.sound("reward")
 		end)
-		task.delay(0.6, function()
-			-- remise en place sans saut : on réécrit les cases puis on refait entrer APRÈS par la droite
+		task.delay(0.7, function()
 			before.holder.Position = UDim2.new(0.5, before.x, 0, 0)
-			before.body.BackgroundTransparency = 0
 			fill(before, nextBefore)
-			after.holder.Position = UDim2.new(0.5, after.x + 260, 0, 0)
+			after.holder.Position = UDim2.new(0.5, after.x + 500, 0, 0)
 			if nextAfter then
 				fill(after, nextAfter)
 				Tween.play(after.holder, 0.35, { Position = UDim2.new(0.5, after.x, 0, 0) }, Tween.Back, Tween.Out)
@@ -699,21 +969,22 @@ end
 
 ---------------------------------------------------------------- Confettis
 
-local CONFETTI = { c(255, 90, 90), c(255, 210, 60), c(90, 220, 110), c(80, 170, 255), c(200, 110, 255), c(255, 140, 210) }
+local CONFETTI = { hex(0xFF4D6D), hex(0xFFB22E), hex(0xFFF04D), hex(0x4DFF88), hex(0x4DC9FF), hex(0xB04DFF) }
 function UIKit.confetti(parent: GuiObject, count: number)
-	for i = 1, count do
-		local piece = make("Frame", { Size = UDim2.fromOffset(math.random(8, 14), math.random(5, 9)), AnchorPoint = Vector2.new(0.5, 0.5),
+	for _ = 1, count do
+		local piece = make("Frame", { Size = UDim2.fromOffset(math.random(12, 20), math.random(7, 12)), AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.45), BackgroundColor3 = CONFETTI[math.random(#CONFETTI)], BorderSizePixel = 0, ZIndex = 30,
 			Rotation = math.random(0, 360) }, parent)
 		local angle = math.rad(math.random(-160, -20))
-		local speed = math.random(180, 420)
+		local speed = math.random(280, 640)
 		local vx, vy = math.cos(angle) * speed, math.sin(angle) * speed
 		local x, y = 0, 0
 		local life = 0
 		local spin = math.random(-500, 500)
 		Tween.every(piece, function(_, dt)
 			life += dt
-			vy += 900 * dt
+			vy += 1300 * dt
+			vx *= 0.99
 			x += vx * dt
 			y += vy * dt
 			piece.Position = UDim2.new(0.5, x, 0.45, y)
@@ -728,32 +999,50 @@ end
 
 ---------------------------------------------------------------- Notifications
 
-local stack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(520, 400),
+-- Notification bleue inclinée en haut à droite (icône + texte LuckiestGuy), empilées.
+-- opts facultatif : { icon = "Rod", time = 3, buttons = { { text, color, onClick } } }
+local stack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40, 0, 170), Size = UDim2.fromOffset(560, 600),
 	BackgroundTransparency = 1 }, UIKit.top)
 local notes = {}
-local KINDS = { info = "blue", success = "green", warning = "orange", reward = "yellow", error = "red" }
+local KINDS = { info = "blue", success = "green", warning = "orange", reward = "orange", error = "red" }
 
 local function layoutNotes()
-	for i, note in notes do
-		Tween.play(note, 0.25, { Position = UDim2.new(0.5, 0, 0, (i - 1) * 62) }, Tween.Back, Tween.Out)
+	local y = 0
+	for _, note in notes do
+		Tween.play(note, 0.25, { Position = UDim2.new(1, 0, 0, y) }, Tween.Back, Tween.Out)
+		y += note.Size.Y.Offset + 22
 	end
 end
 
-function UIKit.notify(text: string, kind: string?)
-	local body, holder = UIKit.panel(stack, { color = KINDS[kind or "info"] or "blue", size = UDim2.fromOffset(480, 52), anchor = Vector2.new(0.5, 0),
-		position = UDim2.new(0.5, 0, 0, -80), radius = 14, stroke = 3 })
-	UIKit.text(body, text, 22, { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), TextWrapped = true })
+function UIKit.notify(text: string, kind: string?, opts)
+	opts = opts or {}
+	local height = if opts.buttons then 170 else 92
+	local body, holder = UIKit.panel(stack, { color = KINDS[kind or "info"] or "blue", size = UDim2.fromOffset(500, height), anchor = Vector2.new(1, 0),
+		position = UDim2.new(1, 700, 0, 0), radius = 26, stroke = 5, lip = 8, rotation = 2 })
+	local iconName = opts.icon or (if kind == "reward" then "Coin" elseif kind == "error" or kind == "warning" then nil else "Fish")
+	if iconName then
+		UIKit.icon(body, iconName, 76, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(50, 46), Rotation = -12 })
+	end
+	UIKit.text(body, text, 30, { title = true, Position = UDim2.fromOffset(if iconName then 96 else 20, 10), Size = UDim2.new(1, if iconName then -112 else -40, 0, 72),
+		TextWrapped = true, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left })
+	if opts.buttons then
+		for i, b in opts.buttons do
+			UIKit.button(body, { text = b.text, color = b.color or "green", textSize = 24, size = UDim2.fromOffset(224, 56),
+				position = UDim2.fromOffset(16 + (i - 1) * 238, 96), onClick = function()
+					b.onClick()
+				end })
+		end
+	end
 	table.insert(notes, 1, holder)
 	while #notes > 4 do
 		local old = table.remove(notes)
 		old:Destroy()
 	end
-	Tween.pop(holder)
 	layoutNotes()
 	UIKit.sound(if kind == "error" or kind == "warning" then "error" else "tick")
-	task.delay(3, function()
+	task.delay(opts.time or 3, function()
 		if holder.Parent then
-			Tween.play(holder, 0.3, { Position = holder.Position + UDim2.fromOffset(600, 0) }, Tween.Back, Tween.In)
+			Tween.play(holder, 0.3, { Position = holder.Position + UDim2.fromOffset(700, 0) }, Tween.Back, Tween.In)
 			task.delay(0.3, function()
 				local index = table.find(notes, holder)
 				if index then
@@ -764,6 +1053,7 @@ function UIKit.notify(text: string, kind: string?)
 			end)
 		end
 	end)
+	return holder
 end
 
 Net.on("Notify", function(text, kind)

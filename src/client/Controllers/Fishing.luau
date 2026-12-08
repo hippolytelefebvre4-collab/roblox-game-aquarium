@@ -14,10 +14,14 @@ local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local FishModel = require(Shared.FishModel)
+local Hud = require(script.Parent.Hud)
 local RarityReveal = require(script.Parent.RarityReveal)
+local State = require(script.Parent.State)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
 local VFX = require(script.Parent.VFX)
+
+local Fishing = {}
 
 local player = Players.LocalPlayer
 local make = UIKit.make
@@ -155,7 +159,7 @@ local function makeBobber(rod)
 	-- traînée de la couleur de la canne
 	local a0 = make("Attachment", { Position = Vector3.new(0, 0.2, 0) }, top)
 	local a1 = make("Attachment", { Position = Vector3.new(0, -0.2, 0) }, top)
-	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(rod.color, rod.color2), LightEmission = 1, Lifetime = 0.35,
+	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(rod.glow, rod.color2), LightEmission = 1, Lifetime = 0.35,
 		Transparency = NumberSequence.new(0.2, 1), WidthScale = NumberSequence.new(1, 0.2), FaceCamera = true }, top)
 	model.Parent = workspace
 	local function place(cf: CFrame)
@@ -171,58 +175,177 @@ local function makeLine(rod)
 	local a0 = make("Attachment", { Name = "LineStart" }, workspace.Terrain)
 	local a1 = make("Attachment", { Name = "LineEnd" }, workspace.Terrain)
 	local beam = make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 0.05, Width1 = 0.05, FaceCamera = true, LightEmission = 0.6,
-		Color = ColorSequence.new(Color3.fromRGB(235, 240, 255), rod.color), Segments = 16, CurveSize0 = 0, CurveSize1 = 0 }, a0)
+		Color = ColorSequence.new(Color3.fromRGB(235, 240, 255), rod.glow), Segments = 16, CurveSize0 = 0, CurveSize1 = 0 }, a0)
 	return { a0 = a0, a1 = a1, beam = beam }
 end
 
 ---------------------------------------------------------------- Interface du mini-jeu
 
-local gameRoot = make("Frame", { Name = "Minigame", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 300, 0.5, -20), Size = UDim2.fromOffset(330, 470),
-	BackgroundTransparency = 1, Visible = false }, UIKit.hud)
--- jauge verticale (dégradé vert -> rouge)
-local gaugeBody, gaugeHolder, gaugeStroke = UIKit.panel(gameRoot, { color = { Color3.fromRGB(255, 70, 60), Color3.fromRGB(80, 230, 90) }, size = UDim2.fromOffset(80, 400),
-	position = UDim2.fromOffset(20, 30), radius = 20, stroke = 4, name = "Gauge" })
-gaugeBody.ClipsDescendants = true
-local gaugeInner = make("Frame", { Size = UDim2.new(1, -16, 1, -16), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, ZIndex = 3 }, gaugeBody)
-local zone = make("Frame", { Name = "Max", Size = UDim2.new(1, 0, 0.3, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 160), ZIndex = 4 }, gaugeInner)
-UIKit.corner(zone, 10)
-local zoneStroke = make("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, zone)
-UIKit.text(zone, "MAX", 22, { Size = UDim2.fromScale(1, 1), ZIndex = 5, FontFace = UIKit.TitleFont })
-local cursor = make("Frame", { Name = "Cursor", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 26, 0, 12), Position = UDim2.fromScale(0.5, 1),
-	BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 7 }, gaugeInner)
-UIKit.corner(cursor, 6)
-UIKit.stroke(cursor, 3)
-local chargeLabel = UIKit.text(gameRoot, "CHARGE", 30, { Position = UDim2.fromOffset(0, -8), Size = UDim2.fromOffset(120, 36), FontFace = UIKit.TitleFont })
-local shotsLabel = UIKit.text(gameRoot, "", 26, { Position = UDim2.fromOffset(110, 30), Size = UDim2.fromOffset(200, 34) })
--- gros bouton rond « TIRER »
-local fireBody, fireHolder = UIKit.panel(gameRoot, { color = "red", size = UDim2.fromOffset(170, 170), position = UDim2.fromOffset(130, 200), radius = 85, stroke = 5, name = "Fire" })
-UIKit.text(fireBody, "TIRER", 40, { Size = UDim2.fromScale(1, 1), ZIndex = 5, FontFace = UIKit.TitleFont })
-local fireScale = make("UIScale", {}, fireHolder)
-local fireHit = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 9 }, fireHolder)
-Tween.every(fireHolder, function(t)
-	if not fireHolder:GetAttribute("Pressed") then
-		fireScale.Scale = 1 + 0.06 * math.sin(t * 8)
-	end
-end)
-local hint = UIKit.text(gameRoot, if UIKit.touch then "Touche TIRER dans la zone MAX" else "Clic ou Espace dans la zone MAX", 18,
-	{ Position = UDim2.fromOffset(110, 380), Size = UDim2.fromOffset(220, 40), TextWrapped = true })
-
--- « FERRER ! » pendant la touche
-local strike = make("Frame", { Name = "Strike", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromOffset(280, 90),
-	BackgroundTransparency = 1, Visible = false }, UIKit.hud)
-local strikeBody = UIKit.panel(strike, { color = "orange", size = UDim2.fromScale(1, 1), radius = 24, stroke = 4 })
-UIKit.text(strikeBody, "FERRER !", 46, { Size = UDim2.fromScale(1, 1), ZIndex = 5, FontFace = UIKit.TitleFont })
-UIKit.sweep(strikeBody, 1)
-local strikeHit = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 9 }, strike)
-
+-- Écran 2 (references/figma/ecran-2-mini-jeu.png). Calque plein écran, base 1920 × 1080.
+local hex = UIKit.hex
 local pressed = Instance.new("BindableEvent") -- tir (clic, toucher, Espace)
 
-fireHit.Activated:Connect(function()
-	pressed:Fire()
+local gameRoot = make("Frame", { Name = "Minigame", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, UIKit.hud)
+
+-- titre « FERRE-LE ! » 96, dégradé #FFF08A -> #FF8A1F
+local title = UIKit.text(gameRoot, "FERRE-LE !", 96, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 80),
+	Size = UDim2.fromOffset(900, 110), gradient = { hex(0xFFF08A), hex(0xFF8A1F) } })
+Tween.every(title, function(t)
+	title.Rotation = math.sin(t * 3) * 2
 end)
-strikeHit.Activated:Connect(function()
-	pressed:Fire()
+
+-- pastilles de tirs + « 2 / 3 TIRS »
+local shotsRow = make("Frame", { Name = "Shots", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 190), Size = UDim2.fromOffset(500, 56),
+	BackgroundTransparency = 1 }, gameRoot)
+make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 16), SortOrder = Enum.SortOrder.LayoutOrder }, shotsRow)
+local shotDots = {}
+for i = 1, 3 do
+	local dot = make("Frame", { Name = "Dot" .. i, Size = UDim2.fromOffset(44, 44), BackgroundColor3 = UIKit.White, LayoutOrder = i }, shotsRow)
+	UIKit.corner(dot, 22)
+	make("UIStroke", { Thickness = 5, Color = UIKit.Ink }, dot)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(hex(0xFFE36B), hex(0xFF9F1C)) }, dot)
+	shotDots[i] = dot
+end
+local shotsLabel = UIKit.text(shotsRow, "", 40, { title = true, Size = UDim2.fromOffset(0, 46), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 10 })
+
+local function setShots(done: number, total: number)
+	for i, dot in shotDots do
+		dot.Visible = i <= total
+		local filled = i <= done
+		dot.UIGradient.Enabled = filled
+		dot.BackgroundColor3 = if filled then UIKit.White else hex(0x0A1D5C)
+		dot.BackgroundTransparency = if filled then 0 else 0.4
+		dot.UIStroke.Color = if filled then UIKit.Ink else Color3.fromRGB(190, 200, 225)
+	end
+	shotsLabel.Text = string.format("%d / %d TIRS", done, total)
+end
+
+-- jauge 180 × 640 à droite : fond encre (coins 56), barre en dégradé haut -> bas, graduations
+local GAUGE_H, BAR_PAD = 640, 22
+local gaugeHolder = make("Frame", { Name = "Gauge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -176, 0.5, -20), Size = UDim2.fromOffset(180, GAUGE_H),
+	BackgroundColor3 = UIKit.Ink }, gameRoot)
+UIKit.corner(gaugeHolder, 56)
+local gaugeStroke = make("UIStroke", { Thickness = 6, Color = hex(0x24398A) }, gaugeHolder)
+local bar = make("Frame", { Name = "Bar", Position = UDim2.fromOffset(BAR_PAD, BAR_PAD), Size = UDim2.new(1, -BAR_PAD * 2, 1, -BAR_PAD * 2), BackgroundColor3 = UIKit.White }, gaugeHolder)
+UIKit.corner(bar, 40)
+local barGradient = make("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, hex(0xFF3B5C)), ColorSequenceKeypoint.new(0.3, hex(0xFFC93C)),
+	ColorSequenceKeypoint.new(0.68, hex(0x7CF04A)), ColorSequenceKeypoint.new(1, hex(0x1FA84A)),
+}) }, bar)
+local barShine = make("Frame", { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.35, 0, 1, 0), BackgroundColor3 = UIKit.White }, bar)
+make("UIGradient", { Transparency = NumberSequence.new(0.65, 1) }, barShine)
+for i = 1, 7 do
+	make("Frame", { Name = "Tick", Position = UDim2.new(0, -4, i / 8, 0), Size = UDim2.fromOffset(28, 4), BackgroundColor3 = UIKit.Ink,
+		BackgroundTransparency = 0.25, BorderSizePixel = 0 }, bar)
+end
+-- zone MAX blanche lumineuse
+local zone = make("Frame", { Name = "Max", Size = UDim2.new(1, 16, 0.2, 0), Position = UDim2.fromOffset(-8, 0), BackgroundColor3 = UIKit.White, ZIndex = 3 }, bar)
+UIKit.corner(zone, 26)
+local zoneStroke = make("UIStroke", { Thickness = 6, Color = Color3.fromRGB(255, 255, 255) }, zone)
+local zoneGlow = make("ImageLabel", { Name = "Glow", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1.8, 0, 1, 120), ZIndex = 2 }, zone)
+UIKit.text(gaugeHolder, "MAX", 64, { title = true, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -8), Size = UDim2.fromOffset(240, 70),
+	gradient = { hex(0xFFF08A), hex(0xFF8A1F) } })
+UIKit.text(gaugeHolder, "CHARGE", 44, { title = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 14), Size = UDim2.fromOffset(240, 50) })
+-- curseur : triangle blanc à gauche + ligne blanche lumineuse
+local cursor = make("Frame", { Name = "Cursor", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0),
+	BackgroundTransparency = 1, ZIndex = 6 }, bar)
+local line = make("Frame", { Name = "Line", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 8),
+	BackgroundColor3 = UIKit.White, ZIndex = 6 }, cursor)
+UIKit.corner(line, 4)
+make("UIStroke", { Thickness = 3, Color = UIKit.Ink }, line)
+make("ImageLabel", { Name = "Glow", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.new(1.6, 0, 0, 70), ZIndex = 5 }, line)
+local triangle = make("Frame", { Name = "Triangle", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -BAR_PAD - 10, 0.5, 0), Size = UDim2.fromOffset(44, 64),
+	BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 6 }, cursor)
+local diamond = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(45, 45), Rotation = 45,
+	BackgroundColor3 = UIKit.White, ZIndex = 6 }, triangle)
+UIKit.corner(diamond, 6)
+make("UIStroke", { Thickness = 5, Color = UIKit.Ink }, diamond)
+
+-- bouton rond TIRER ! de 250 (#FFB15A -> #E5292F, contour 9) avec anneau qui pulse
+local fireRing = make("Frame", { Name = "FireRing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -590, 1, -230), Size = UDim2.fromOffset(300, 300),
+	BackgroundTransparency = 1 }, gameRoot)
+UIKit.corner(fireRing, 150)
+local fireRingStroke = make("UIStroke", { Thickness = 7, Color = hex(0xFFB15A) }, fireRing)
+local fire = UIKit.button(gameRoot, { color = "fire", size = UDim2.fromOffset(250, 250), radius = 125, stroke = 9, lip = 12, text = "TIRER !", textSize = 72,
+	anchor = Vector2.new(0.5, 0.5), position = UDim2.new(1, -590, 1, -236), name = "Fire", onClick = function()
+		pressed:Fire()
+	end })
+Tween.every(fireRing, function(t)
+	local k = (t % 0.9) / 0.9
+	fireRing.Size = UDim2.fromOffset(270 + k * 90, 270 + k * 90)
+	fireRingStroke.Transparency = k
 end)
+
+-- consigne en bas dans une pilule sombre
+local hintBody, hintHolder = UIKit.pill(gameRoot, { size = UDim2.fromOffset(760, 64), anchor = Vector2.new(0.5, 1), position = UDim2.new(0.5, 0, 1, -40), lip = 0, stroke = 4 })
+local hint = UIKit.text(hintBody, "", 32, { Size = UDim2.fromScale(1, 1) })
+
+local function showGauge(on: boolean)
+	if on then
+		gaugeHolder.Visible = true
+		gaugeHolder.Position = UDim2.new(1, 300, 0.5, -20)
+		Tween.play(gaugeHolder, 0.35, { Position = UDim2.new(1, -176, 0.5, -20) }, Tween.Back, Tween.Out)
+	else
+		gaugeHolder.Visible = false
+	end
+	shotsRow.Visible = on
+end
+
+local function showGameUI(on: boolean)
+	if on then
+		gameRoot.Visible = true
+		Hud.setVisible(false)
+		Tween.pop(title, 0, 1.25)
+		Tween.pop(fire.holder, 0.08, 1.15)
+		Tween.pop(hintHolder, 0.12)
+	else
+		gameRoot.Visible = false
+		Hud.setVisible(true)
+	end
+end
+
+---------------------------------------------------------------- Bouton LANCER (Écran 1)
+
+-- Gros bouton rond vert de 220 en bas à droite : icône canne + « LANCER », onde qui pulse, bulle « APPUIE POUR LANCER ! ».
+local castRoot = make("Frame", { Name = "Cast", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -180, 1, -210), Size = UDim2.fromOffset(220, 220),
+	BackgroundTransparency = 1, Visible = false }, UIKit.hud)
+local castOuter = make("Frame", { Name = "Outer", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(266, 266),
+	BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 0.45 }, castRoot)
+UIKit.corner(castOuter, 133)
+make("UIStroke", { Thickness = 5, Color = hex(0x25AE2C), Transparency = 0.3 }, castOuter)
+local wave = make("Frame", { Name = "Wave", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(220, 220),
+	BackgroundTransparency = 1 }, castRoot)
+UIKit.corner(wave, 200)
+local waveStroke = make("UIStroke", { Thickness = 8, Color = hex(0x8CF55A) }, wave)
+local castBtn = UIKit.button(castRoot, { color = "green", size = UDim2.fromOffset(220, 220), radius = 110, stroke = 7, lip = 10, name = "Button", onClick = function()
+	Fishing.castFromButton()
+end })
+local castIcon = UIKit.icon(castBtn.body, "Rod", 112, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 72) })
+UIKit.text(castBtn.body, "LANCER", 52, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 150), Size = UDim2.fromOffset(220, 60) })
+Tween.every(wave, function(t)
+	local k = (t % 1.3) / 1.3
+	wave.Size = UDim2.fromOffset(220 + k * 120, 220 + k * 120)
+	waveStroke.Transparency = k
+	castIcon.Rotation = math.sin(t * 2.5) * 8
+end)
+-- bulle blanche « APPUIE POUR LANCER ! »
+local bubble = make("Frame", { Name = "Bubble", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 40, 0, -40), Size = UDim2.fromOffset(330, 64),
+	BackgroundColor3 = UIKit.White, Rotation = -4 }, castRoot)
+UIKit.corner(bubble, 22)
+make("UIStroke", { Thickness = 5, Color = UIKit.Ink }, bubble)
+local bubbleText = make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "APPUIE POUR LANCER !", TextSize = 30, FontFace = UIKit.TitleFont,
+	TextColor3 = UIKit.Ink }, bubble)
+make("UIPadding", { PaddingBottom = UDim.new(0, -4) }, bubbleText)
+Tween.every(bubble, function(t)
+	bubble.Position = UDim2.new(1, 40, 0, -40 + math.sin(t * 3.2) * 6)
+end)
+
+function Fishing.showBubble(on: boolean)
+	bubble.Visible = on
+end
 
 ---------------------------------------------------------------- Déroulé
 
@@ -276,97 +399,104 @@ local function escape(text: string)
 		VFX.splash(session.bobber.top.Position, Color3.fromRGB(200, 220, 255), 0.6)
 	end
 	UIKit.notify(text, "warning")
+	showGameUI(false)
 	armReset()
 	clearCast()
 	state = "idle"
 end
 
 -- Mini-jeu CHARGE / MAX. Renvoie vrai si tous les tirs sont réussis.
+-- « PARFAIT ! » vert incliné qui pop avec deux étincelles, puis s'envole.
+local function perfectPop(shot: number)
+	local perfect = UIKit.text(gameRoot, "PARFAIT !", 84, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -660 + shot * 30, 0.5, -130),
+		Size = UDim2.fromOffset(560, 100), Rotation = -9, gradient = { hex(0xB6FF7A), hex(0x2DC93A) } })
+	Tween.pop(perfect, 0, 1.35)
+	local s1 = VFX.sparkle(gameRoot, UIKit.White, 60, UDim2.new(1, -930 + shot * 30, 0.5, -110))
+	local s2 = VFX.sparkle(gameRoot, UIKit.White, 44, UDim2.new(1, -400 + shot * 30, 0.5, -160))
+	Tween.play(s1, 0.6, { Rotation = 90 })
+	Tween.play(s2, 0.6, { Rotation = -90 })
+	Tween.play(perfect, 0.7, { Position = perfect.Position - UDim2.fromOffset(0, 70), Rotation = -4 }, Tween.Quad, Tween.Out, 0.35)
+	Tween.play(perfect, 0.35, { TextTransparency = 1 }, Tween.Quad, Tween.In, 0.7)
+	task.delay(1.1, function()
+		perfect:Destroy()
+		s1:Destroy()
+		s2:Destroy()
+	end)
+end
+
+-- Mini-jeu CHARGE / MAX. Renvoie vrai si tous les tirs sont réussis.
+-- La zone MAX est en haut de la jauge ; le curseur monte et redescend (aller-retour).
 local function minigame(def): boolean
-	gameRoot.Visible = true
-	Tween.pop(gameRoot)
-	UIKit.recolor(gaugeBody, { Color3.fromRGB(255, 70, 60), Color3.fromRGB(80, 230, 90) })
+	showGauge(true)
+	hint.Text = "Appuie quand le curseur est dans la zone MAX"
+	barGradient.Enabled = true
 	local zoneSize = def.zone
+	local zoneTop = 0.96 -- haut de la zone MAX (part de la jauge, depuis le bas)
+	local zoneBottom = zoneTop - zoneSize
+	zone.Size = UDim2.new(1, 16, zoneSize, 0)
+	zone.Position = UDim2.new(0, -8, 1 - zoneTop, 0)
 	local lastAuto = os.clock()
 	local position = 0 -- curseur de 0 (bas) à 1 (haut)
 	local direction = 1
-	local zoneBottom = 0
-	local function newZone()
-		zoneBottom = 0.35 + math.random() * (0.65 - zoneSize)
-		Tween.play(zone, 0.2, { Position = UDim2.fromScale(0, 1 - zoneBottom - zoneSize), Size = UDim2.fromScale(1, zoneSize) }, Tween.Back, Tween.Out)
-	end
-	newZone()
 	local moving = true
 	local conn = RunService.RenderStepped:Connect(function(dt)
 		if moving then
-			position += direction * def.speed * 2 * dt
+			-- un peu plus lent en bas, plus vif en haut : la « charge » monte
+			position += direction * def.speed * 2 * dt * (0.75 + 0.5 * position)
 			if position >= 1 then
 				position, direction = 1, -1
 			elseif position <= 0 then
 				position, direction = 0, 1
 			end
 		end
-		cursor.Position = UDim2.fromScale(0.5, 1 - position)
+		cursor.Position = UDim2.fromScale(0, 1 - position)
 		if autoFish() and moving and os.clock() - lastAuto > GameConfig.Fishing.MinShotTime + 0.15
 			and math.abs(position - (zoneBottom + zoneSize / 2)) < zoneSize * 0.3 then
 			lastAuto = os.clock()
 			pressed:Fire()
 		end
 		local t = os.clock()
-		zone.BackgroundTransparency = 0.15 + 0.15 * math.sin(t * 10)
-		zoneStroke.Transparency = 0.3 * math.sin(t * 10)
+		local inZone = position >= zoneBottom and position <= zoneTop
+		zone.BackgroundTransparency = (if inZone then 0 else 0.15) + 0.1 * math.sin(t * 12)
+		zoneGlow.ImageTransparency = if inZone then 0 else 0.4 + 0.2 * math.sin(t * 12)
 	end)
 	local ok = true
+	setShots(0, def.shots)
 	for shot = 1, def.shots do
-		shotsLabel.Text = string.format("Tir %d / %d", shot, def.shots)
-		Tween.punch(shotsLabel, 1.2)
 		if not waitPress(GameConfig.Fishing.MaxShotTime - 0.5) then
 			ok = false
 			break
 		end
-		fireHolder:SetAttribute("Pressed", true)
-		fireScale.Scale = 0.88
-		Tween.play(fireScale, 0.2, { Scale = 1 }, Tween.Back, Tween.Out)
-		task.delay(0.2, function()
-			fireHolder:SetAttribute("Pressed", nil)
-		end)
-		if position >= zoneBottom and position <= zoneBottom + zoneSize then
-			-- tir réussi : la jauge tremble, flash, « PARFAIT ! », son qui monte
-			Tween.shake(gaugeHolder, 6, 0.25)
-			VFX.flash(Color3.new(1, 1, 1), 0.2, 0.6)
+		if position >= zoneBottom and position <= zoneTop then
+			-- tir réussi : pastille remplie, la jauge tremble, flash bref, « PARFAIT ! », son qui monte
+			setShots(shot, def.shots)
+			Tween.punch(shotDots[shot], 1.5, 0.3)
+			Tween.shake(gaugeHolder, 8, 0.25)
+			VFX.flash(Color3.new(1, 1, 1), 0.12, 0.7)
 			UIKit.sound("perfect", 1 + shot * 0.15)
-			local perfect = UIKit.text(gameRoot, "PARFAIT !", 44, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(60, 30 + (1 - position) * 400),
-				Size = UDim2.fromOffset(260, 50), FontFace = UIKit.TitleFont, TextColor3 = Color3.fromRGB(255, 240, 90), ZIndex = 20 })
-			Tween.pop(perfect, 0, 1.3)
-			Tween.play(perfect, 0.8, { Position = perfect.Position - UDim2.fromOffset(0, 50), TextTransparency = 1 }, Tween.Quad, Tween.Out, 0.3)
-			Tween.play(perfect.UIStroke, 0.8, { Transparency = 1 }, Tween.Quad, Tween.Out, 0.3)
-			task.delay(1.2, function()
-				perfect:Destroy()
-			end)
-			if shot < def.shots then
-				newZone()
-			end
+			perfectPop(shot)
+			Fishing.onShot(true)
 		else
 			-- raté : la jauge devient rouge et secoue
 			ok = false
 			moving = false
-			UIKit.recolor(gaugeBody, "red")
-			Tween.shake(gaugeHolder, 14, 0.5)
-			gaugeStroke.Color = Color3.fromRGB(120, 0, 0)
-			task.delay(0.5, function()
-				gaugeStroke.Color = UIKit.Ink
-			end)
-			waitFor(0.5)
+			barGradient.Enabled = false
+			bar.BackgroundColor3 = hex(0xFF3B5C)
+			Tween.shake(gaugeHolder, 16, 0.5)
+			gaugeStroke.Color = hex(0xFF3B5C)
+			hint.Text = "Raté…"
+			waitFor(0.6)
+			gaugeStroke.Color = hex(0x24398A)
+			bar.BackgroundColor3 = UIKit.White
 			break
 		end
 	end
 	conn:Disconnect()
-	Tween.backIn(Tween.scaleOf(gameRoot), 0.15, { Scale = 0 })
-	task.delay(0.16, function()
-		gameRoot.Visible = false
-	end)
 	return ok
 end
+
+-- Rappelé à chaque tir réussi (tension de la canne).
+function Fishing.onShot(_success: boolean) end
 
 -- Effet de prise propre à la canne, autour du point d'eau.
 local function rodCatchFX(rod, at: Vector3)
@@ -385,13 +515,13 @@ local function rodCatchFX(rod, at: Vector3)
 		return d
 	end
 	if rod.id == "Ocean" then
-		VFX.burst(water, { color = rod.color, color2 = rod.color2, count = 50, speed = 10, size = 0.8, lifetime = 1.6, texture = "Bubble", gravity = -6, spread = 40 })
-		VFX.ripple(water, rod.color, 18, 1.2, 14)
+		VFX.burst(water, { color = rod.glow, color2 = rod.color2, count = 50, speed = 10, size = 0.8, lifetime = 1.6, texture = "Bubble", gravity = -6, spread = 40 })
+		VFX.ripple(water, rod.glow, 18, 1.2, 14)
 	elseif rod.id == "Lava" then
 		-- l'eau devient orange et lumineuse
 		local d = disc(Color3.fromRGB(255, 110, 20), 9, 1.6)
 		make("PointLight", { Color = Color3.fromRGB(255, 140, 40), Range = 26, Brightness = 4 }, d)
-		VFX.burst(water, { color = rod.color2, color2 = rod.color, count = 60, speed = 16, size = 0.5, lifetime = 1.2, gravity = 25, spread = 50 })
+		VFX.burst(water, { color = rod.color2, color2 = rod.glow, count = 60, speed = 16, size = 0.5, lifetime = 1.2, gravity = 25, spread = 50 })
 	elseif rod.id == "Celestial" then
 		-- disque d'eau qui devient un ciel étoilé violet, anneau doré
 		local d = disc(Color3.fromRGB(70, 20, 120), 11, 2.2, Enum.Material.Glass)
@@ -400,17 +530,17 @@ local function rodCatchFX(rod, at: Vector3)
 		VFX.ripple(water + Vector3.new(0, 0.1, 0), rod.color2, 24, 1.4, 16)
 		task.delay(0.3, VFX.ripple, water + Vector3.new(0, 0.1, 0), rod.color2, 16, 1.2, 10)
 	elseif rod.id == "Neon" then
-		VFX.ripple(water, rod.color, 16, 0.9, 16)
+		VFX.ripple(water, rod.glow, 16, 0.9, 16)
 		task.delay(0.12, VFX.ripple, water, rod.color2, 12, 0.9, 12)
-		VFX.burst(water, { color = rod.color, color2 = rod.color2, count = 40, speed = 14, size = 0.4, lifetime = 1, spread = 40 })
+		VFX.burst(water, { color = rod.glow, color2 = rod.color2, count = 40, speed = 14, size = 0.4, lifetime = 1, spread = 40 })
 	elseif rod.id == "Aurora" then
-		local d = disc(rod.color, 9, 1.4)
+		local d = disc(rod.glow, 9, 1.4)
 		Tween.every(d, function(t)
 			d.Color = Color3.fromHSV((0.4 + 0.2 * math.sin(t * 3)) % 1, 0.6, 1)
 		end)
-		VFX.burst(water, { color = rod.color, color2 = rod.color2, count = 50, speed = 12, size = 0.5, lifetime = 1.4, spread = 60 })
+		VFX.burst(water, { color = rod.glow, color2 = rod.color2, count = 50, speed = 12, size = 0.5, lifetime = 1.4, spread = 60 })
 	elseif rod.id == "Willow" then
-		VFX.burst(water, { color = rod.color, color2 = Color3.fromRGB(60, 160, 70), count = 30, speed = 10, size = 0.6, lifetime = 1.4, gravity = 8, spread = 60 })
+		VFX.burst(water, { color = rod.glow, color2 = Color3.fromRGB(60, 160, 70), count = 30, speed = 10, size = 0.6, lifetime = 1.4, gravity = 8, spread = 60 })
 	end
 end
 
@@ -515,7 +645,7 @@ local function cast()
 	line.beam.CurveSize0 = 1.5
 	bobber.trail.Enabled = false
 	-- impact : éclaboussure, 2 ondes, son
-	VFX.splash(target, rod.color, 1)
+	VFX.splash(target, rod.glow, 1)
 	VFX.sound3D("splash", target)
 	armPose(math.rad(45), 0.3)
 	if state ~= "casting" then
@@ -549,16 +679,21 @@ local function cast()
 	end)
 	VFX.burst(target - Vector3.new(0, 1, 0), { color = Color3.new(1, 1, 1), color2 = rarity.color, count = 14, speed = 3, size = 0.35, lifetime = 1,
 		texture = "Bubble", gravity = -4, spread = 25 })
-	local mark = make("BillboardGui", { Size = UDim2.fromOffset(120, 140), StudsOffsetWorldSpace = Vector3.new(0, 3.5, 0), AlwaysOnTop = true, LightInfluence = 0 }, bobber.top)
-	local markLabel = UIKit.text(mark, "!", 110, { Size = UDim2.fromScale(1, 1), FontFace = UIKit.TitleFont, TextColor3 = Color3.fromRGB(255, 225, 60) })
-	Tween.pop(markLabel, 0, 1.4)
+	-- « ! » jaune géant au-dessus du flotteur, qui rebondit et penche
+	local mark = make("BillboardGui", { Size = UDim2.fromOffset(170, 200), StudsOffsetWorldSpace = Vector3.new(0, 4, 0), AlwaysOnTop = true, LightInfluence = 0 }, bobber.top)
+	local markLabel = UIKit.text(mark, "!", 170, { title = true, Size = UDim2.fromScale(1, 1), color = hex(0xFFE14D) })
+	Tween.pop(markLabel, 0, 1.5)
 	Tween.every(markLabel, function(t)
-		markLabel.Position = UDim2.fromOffset(0, -math.abs(math.sin(t * 9)) * 14)
+		markLabel.Position = UDim2.fromOffset(0, -math.abs(math.sin(t * 9)) * 18)
+		markLabel.Rotation = 8 + math.sin(t * 9) * 6
 	end)
 	UIKit.sound("bite")
 	VFX.sound3D("splash", target, 1.4)
-	strike.Visible = true
-	Tween.pop(strike)
+	-- écran « FERRE-LE ! » : titre, bouton TIRER, consigne (la jauge arrive après le ferrage)
+	showGauge(false)
+	hint.Text = if UIKit.touch then "Touche TIRER ! pour ferrer" else "TIRER ! (clic ou Espace) pour ferrer"
+	showGameUI(true)
+	castRoot.Visible = false
 	task.spawn(function()
 		for _ = 1, 2 do
 			if state ~= "bite" then
@@ -573,7 +708,6 @@ local function cast()
 		end
 	end)
 	local struck = waitPress(response.react)
-	strike.Visible = false
 	mark:Destroy()
 	if not struck or state ~= "bite" then
 		reel(false)
@@ -593,6 +727,9 @@ local function cast()
 	end)
 	local won = minigame(response)
 	tension:Disconnect()
+	if won then
+		showGameUI(false)
+	end
 	if not won then
 		reel(false)
 		escape("Raté ! Le poisson s'est enfui…")
@@ -609,7 +746,7 @@ local function cast()
 
 	-- prise : grosse éclaboussure, le poisson saute vers le joueur, effet de la canne
 	state = "reveal"
-	VFX.splash(target, rod.color, 1.8)
+	VFX.splash(target, rod.glow, 1.8)
 	VFX.sound3D("bigSplash", target)
 	rodCatchFX(rod, target)
 	fishJump(result.species, target)
@@ -638,8 +775,7 @@ local function hookTool(tool: Instance)
 				if session and session.token then
 					task.spawn(reel, false)
 				end
-				gameRoot.Visible = false
-				strike.Visible = false
+				showGameUI(false)
 				armReset()
 				clearCast()
 				state = "idle"
@@ -687,4 +823,47 @@ if RunService:IsStudio() then
 	end)
 end
 
-return {}
+---------------------------------------------------------------- Bouton LANCER
+
+-- Lance depuis le gros bouton : sort la canne si elle est dans le sac.
+function Fishing.castFromButton()
+	if state ~= "idle" then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and not rodTool() then
+		local tool = player.Backpack:FindFirstChild("FishingRod")
+		if tool then
+			humanoid:EquipTool(tool)
+			task.wait(0.1)
+		end
+	end
+	task.spawn(cast)
+end
+
+-- Visible au repos, près du ponton, sans fenêtre ouverte ni révélation.
+local castShown = false
+RunService.Heartbeat:Connect(function()
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local near = hrp ~= nil and (hrp.Position - Layout.dockEnd()).Magnitude <= GameConfig.Fishing.DockDistance + 6
+	local show = near and state == "idle" and not UIKit.isOpen() and not RarityReveal.busy()
+	if show ~= castShown then
+		castShown = show
+		if show then
+			castRoot.Visible = true
+			Tween.pop(castRoot, 0, 1.15)
+			local data = State.data
+			bubble.Visible = data ~= nil and (data.Stats.Caught or 0) < 3
+		else
+			Tween.play(Tween.scaleOf(castRoot), 0.15, { Scale = 0 }, Tween.Back, Tween.In)
+			task.delay(0.15, function()
+				if not castShown then
+					castRoot.Visible = false
+				end
+			end)
+		end
+	end
+end)
+
+return Fishing

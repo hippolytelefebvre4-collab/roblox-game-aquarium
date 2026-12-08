@@ -104,4 +104,17 @@ function Odds.aquariumIncome(data): number
 	return total * level.income
 end
 
+-- Places occupées et places totales de l'aquarium d'un profil.
+function Odds.slots(data): (number, number)
+	local used = 0
+	for _, uid in data.Aquarium.Fish do
+		local fish = data.Inventory[uid]
+		if fish and GameConfig.FishById[fish.Species] then
+			used += GameConfig.slotsOf(fish.Species)
+		end
+	end
+	local level = GameConfig.Aquarium.Levels[data.Aquarium.Level] or GameConfig.Aquarium.Levels[1]
+	return used, level.capacity
+end
+
 return Odds
