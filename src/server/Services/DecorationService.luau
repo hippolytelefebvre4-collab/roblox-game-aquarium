@@ -1,5 +1,5 @@
 -- Décorations (sections 6.1 et 6.3) : achat à la Couveuse, pose sur les 12 emplacements de la parcelle.
--- Les décorations sont des formes simples (placeholders) construites par le serveur et nommées par leur id.
+-- Les décorations sont des modèles 3D (Map/DecoModels) construits par le serveur et nommés par leur id.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,7 +16,7 @@ local ProgressService = require(script.Parent.ProgressService)
 
 local DecorationService = {}
 
-local SHAPES = { Ball = Enum.PartType.Ball, Block = Enum.PartType.Block, Cylinder = Enum.PartType.Cylinder }
+local DecoModels = require(script.Parent.Parent.Map.DecoModels)
 
 -- Reconstruit les décorations posées sur la parcelle du joueur.
 function DecorationService.render(player: Player)
@@ -35,21 +35,7 @@ function DecorationService.render(player: Player)
 	for slot, decoId in data.Aquarium.Decorations do
 		local deco = Decorations.ById[decoId]
 		if deco then
-			local p = Instance.new("Part")
-			p.Name = deco.id
-			p.Anchored = true
-			p.Shape = SHAPES[deco.shape]
-			p.Size = if deco.shape == "Cylinder" then Vector3.new(deco.size.Y, deco.size.X, deco.size.Z) else deco.size
-			p.Color = deco.color
-			local base = Layout.decoration(plot.index, tonumber(slot)) * CFrame.new(0, deco.size.Y / 2, 0)
-			p.CFrame = if deco.shape == "Cylinder" then base * CFrame.Angles(0, 0, math.rad(90)) else base
-			if deco.light then
-				local light = Instance.new("PointLight")
-				light.Color = deco.color
-				light.Range = 12
-				light.Parent = p
-			end
-			p.Parent = folder
+			DecoModels.build(deco, Layout.decoration(plot.index, tonumber(slot))).Parent = folder
 		end
 	end
 	AquariumService.refreshSign(player)

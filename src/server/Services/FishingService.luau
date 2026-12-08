@@ -193,7 +193,66 @@ Net.handle("BuyRod", function(player, rodId)
 	return { ok = true }
 end)
 
--- Canne dans le sac du joueur (outil vide : le client gère le lancer et le mini-jeu).
+-- Modèle de la canne (8 pièces) : poignée en liège (Handle, tenue en main), scion effilé à la couleur de la canne,
+-- moulinet, anneaux, fil et flotteur qui pend au bout. L'attachement RodTip sert au fil pendant un lancer.
+local function rodPart(tool: Tool, handle: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Shape = shape or Enum.PartType.Block
+	p.Material = Enum.Material.SmoothPlastic
+	p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, true
+	p.CastShadow = false
+	p.CFrame = handle.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = p
+	weld.Parent = p
+	p.Parent = tool
+	return p
+end
+
+local function buildRod(tool: Tool, color: Color3)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Shape = Enum.PartType.Cylinder
+	handle.Size = Vector3.new(1.6, 0.38, 0.38) -- axe X = longueur du cylindre
+	handle.Color = Color3.fromRGB(176, 130, 82) -- liège
+	handle.Material = Enum.Material.Wood
+	handle.CanCollide, handle.CanQuery, handle.Massless = false, false, true
+	handle.CFrame = CFrame.new() * CFrame.Angles(0, 0, math.rad(90)) -- couché sur l'axe Y du Tool
+	handle.Parent = tool
+	-- le cylindre de la poignée est couché : son axe X local suit l'axe Y de la prise
+	local up = function(y: number)
+		return CFrame.new(y, 0, 0)
+	end
+	rodPart(tool, handle, "Butt", Vector3.new(0.3, 0.46, 0.46), up(-0.9), Color3.fromRGB(40, 40, 50), Enum.PartType.Cylinder)
+	rodPart(tool, handle, "Blank", Vector3.new(3.2, 0.2, 0.2), up(2.4), color, Enum.PartType.Cylinder)
+	rodPart(tool, handle, "Tip", Vector3.new(2.4, 0.11, 0.11), up(5.2), color:Lerp(Color3.new(1, 1, 1), 0.25), Enum.PartType.Cylinder)
+	rodPart(tool, handle, "Reel", Vector3.new(0.35, 0.6, 0.6), up(0.55) * CFrame.new(0, 0, 0.42) * CFrame.Angles(0, math.rad(90), 0),
+		Color3.fromRGB(200, 205, 215), Enum.PartType.Cylinder)
+	for i, y in { 1.8, 3.6 } do
+		rodPart(tool, handle, "Guide" .. i, Vector3.new(0.08, 0.3, 0.3), up(y), Color3.fromRGB(220, 220, 230), Enum.PartType.Cylinder)
+	end
+	-- fil qui pend du bout de la canne, et son flotteur rouge. DOWN = la verticale vers le bas dans le repère de la
+	-- poignée quand la canne est tenue (mesurée en jeu avec cette prise).
+	local TIP = Vector3.new(6.35, 0, 0)
+	local DOWN = Vector3.new(-0.63, 0, -0.78).Unit
+	local hang = CFrame.lookAt(Vector3.zero, DOWN).Rotation * CFrame.Angles(math.rad(90), 0, 0)
+	local line = rodPart(tool, handle, "Line", Vector3.new(0.04, 1.8, 0.04), CFrame.new(TIP + DOWN * 0.9) * hang,
+		Color3.fromRGB(240, 240, 240))
+	line.Transparency = 0.2
+	local float = rodPart(tool, handle, "Float", Vector3.new(0.4, 0.4, 0.4), CFrame.new(TIP + DOWN * 1.9),
+		Color3.fromRGB(230, 60, 60), Enum.PartType.Ball)
+	float.Material = Enum.Material.SmoothPlastic
+	local tip = Instance.new("Attachment")
+	tip.Name = "RodTip"
+	tip.Position = Vector3.new(6.4, 0, 0)
+	tip.Parent = handle
+end
+
+-- Canne dans le sac du joueur (outil sans script : le client gère le lancer et le mini-jeu).
 function FishingService.giveRod(player: Player)
 	local data = DataService.get(player)
 	local backpack = player:FindFirstChildOfClass("Backpack")
@@ -211,14 +270,10 @@ function FishingService.giveRod(player: Player)
 	tool.Name = "FishingRod"
 	tool.ToolTip = rod.name
 	tool.CanBeDropped = false
-	tool.Grip = CFrame.new(0, -2, 0) * CFrame.Angles(math.rad(-60), 0, 0)
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.3, 6, 0.3)
-	handle.Color = rod.color
-	handle.CanCollide = false
-	handle.Massless = true
-	handle.Parent = tool
+	-- tenue dans la main, la canne pointe vers l'avant et le haut
+	-- (la poignée est un cylindre : sa longueur suit son axe X, ramené sur l'axe Y de la prise)
+	tool.Grip = CFrame.Angles(0, 0, math.rad(-90)) * CFrame.Angles(math.rad(50), 0, 0)
+	buildRod(tool, rod.color)
 	tool:SetAttribute("Rod", rod.id)
 	tool.Parent = backpack
 end

@@ -32,8 +32,9 @@ local powerBar = UI.make("Frame", {
 local powerFill = UI.make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 200, 80) }, powerBar)
 
 local hint = UI.make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -200), Size = UDim2.fromOffset(420, 40),
-	BackgroundTransparency = 1, TextSize = 26, TextStrokeTransparency = 0.3, Visible = false,
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -200), Size = UDim2.fromOffset(560, 60),
+	BackgroundTransparency = 1, TextSize = 24, TextStrokeTransparency = 0.3, TextWrapped = true, Visible = false,
+	TextYAlignment = Enum.TextYAlignment.Bottom,
 }, UI.gui)
 
 local game_ = UI.make("Frame", {
@@ -57,6 +58,38 @@ local function say(text: string?)
 	hint.Text = text or ""
 end
 
+-- Commandes selon l'appareil : clic (PC), bouton 🎣 à l'écran (tactile), R2 (manette). Le texte d'aide suit
+-- le dernier appareil utilisé.
+local function device(): string
+	local last = UserInputService:GetLastInputType()
+	if last == Enum.UserInputType.Touch then
+		return "touch"
+	elseif last.Name:match("^Gamepad") then
+		return "gamepad"
+	end
+	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "mouse"
+end
+local HOLD = { mouse = "le clic", touch = "le bouton 🎣", gamepad = "R2" }
+local PRESS = { mouse = "Clique", touch = "Touche 🎣", gamepad = "Appuie sur R2" }
+
+-- Bouton tactile : au-dessus du bouton de saut, visible quand la canne est en main sur un écran tactile.
+local touchButton = UI.make("TextButton", {
+	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -24, 1, -200), Size = UDim2.fromOffset(96, 96),
+	BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.15, Text = "🎣", TextSize = 46, AutoButtonColor = false, Visible = false,
+}, UI.gui)
+touchButton:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(1, 0)
+UI.make("UIStroke", { Color = UI.Stroke, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, touchButton)
+UI.make("TextLabel", {
+	Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, TextSize = 16, Text = "Pêcher",
+	TextStrokeTransparency = 0.3,
+}, touchButton)
+
+-- Consigne au-dessus de la barre du mini-jeu (en dessous, elle passerait sous les boutons du bas)
+local gameHint = UI.make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.new(1, 40, 0, 24), BackgroundTransparency = 1,
+	TextSize = 18, TextStrokeTransparency = 0.3, TextWrapped = true,
+}, game_)
+
 ---------------------------------------------------------------- Déroulé
 
 local function equippedRod(): Tool?
@@ -65,11 +98,45 @@ local function equippedRod(): Tool?
 	return if tool and tool.Name == "FishingRod" then tool else nil
 end
 
+-- Pendant un lancer, le fil et le flotteur qui pendent de la canne sont cachés : un fil (Beam) part du bout
+-- de la canne (attachement RodTip) jusqu'au bouchon sur l'eau.
+local function showHangingLine(visible: boolean)
+	local rod = equippedRod()
+	for _, name in { "Line", "Float" } do
+		local part = rod and rod:FindFirstChild(name)
+		if part then
+			part.LocalTransparencyModifier = if visible then 0 else 1
+		end
+	end
+end
+
+local function attachLine(target: BasePart)
+	local rod = equippedRod()
+	local tip = rod and rod:FindFirstChild("Handle") and rod.Handle:FindFirstChild("RodTip")
+	if not tip then
+		return
+	end
+	local a1 = Instance.new("Attachment")
+	a1.Parent = target
+	local line = Instance.new("Beam")
+	line.Attachment0 = tip
+	line.Attachment1 = a1
+	line.Width0, line.Width1 = 0.05, 0.05
+	line.Color = ColorSequence.new(Color3.fromRGB(240, 240, 240))
+	line.Transparency = NumberSequence.new(0.15)
+	line.CurveSize0 = -2 -- léger ventre du fil
+	line.FaceCamera = true
+	line.Segments = 12
+	line.Parent = target
+	showHangingLine(false)
+end
+
 local function clearBobber()
 	if bobber then
 		bobber:Destroy()
 		bobber = nil
 	end
+	showHangingLine(true)
 end
 
 local function finish(success: boolean)
@@ -101,6 +168,7 @@ local function playMinigame()
 	zone.Size = UDim2.fromScale(zoneWidth, 1)
 	local zonePos, zoneTarget = 0.5 - zoneWidth / 2, math.random() * (1 - zoneWidth)
 	local cursorPos, velocity, progress, elapsed = 0.5, 0, 0, 0
+	gameHint.Text = "Maintiens " .. HOLD[device()] .. " : garde le curseur blanc dans le vert !"
 	game_.Visible = true
 	while mode == "game" and session == settings do
 		local dt = RunService.RenderStepped:Wait()
@@ -160,6 +228,7 @@ local function cast(power: number)
 	bobber.CanQuery = false
 	bobber.Position = Vector3.new(target.X, MapConfig.SeaLevel + 0.2, target.Z)
 	bobber.Parent = workspace
+	attachLine(bobber)
 	say("Patience…")
 	task.wait(response.biteIn)
 	if session ~= current or mode ~= "waiting" then
@@ -167,7 +236,7 @@ local function cast(power: number)
 	end
 	-- touche : le bouchon plonge
 	mode = "bite"
-	say("❗ Clique pour ferrer !")
+	say("❗ " .. PRESS[device()] .. " pour ferrer !")
 	if bobber then
 		TweenService:Create(bobber, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 4, true),
 			{ Position = bobber.Position - Vector3.new(0, 0.6, 0) }):Play()
@@ -202,14 +271,28 @@ local function pressed()
 	end
 end
 
+-- Clic, toucher l'écran ou gâchette R2 de la manette. Pas en nageant (R2 sert alors à descendre).
 local function isPress(input: InputObject): boolean
 	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+		or input.KeyCode == Enum.KeyCode.ButtonR2
+end
+
+local function swimming(): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid:GetState() == Enum.HumanoidStateType.Swimming
+end
+
+local function press()
+	if swimming() then
+		return
+	end
+	holding = true
+	task.spawn(pressed)
 end
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if isPress(input) and not processed then
-		holding = true
-		task.spawn(pressed)
+	if isPress(input) and (not processed or input.KeyCode == Enum.KeyCode.ButtonR2) then
+		press()
 	end
 end)
 UserInputService.InputEnded:Connect(function(input)
@@ -217,10 +300,38 @@ UserInputService.InputEnded:Connect(function(input)
 		holding = false
 	end
 end)
+touchButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		press()
+	end
+end)
+touchButton.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+		holding = false
+	end
+end)
 
--- Ranger la canne annule la pêche en cours.
+-- Près d'une bouée (ou du poste de pêche) ? Même règle que le serveur.
+local function nearSpot(): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local pier = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Pier")
+	if not root or not pier then
+		return false
+	end
+	for _, child in pier:GetChildren() do
+		if child.Name:match("^FishingSpot") and (child.Position - root.Position).Magnitude <= Fishing.SpotDistance then
+			return true
+		end
+	end
+	return false
+end
+
+-- Ranger la canne annule la pêche en cours. Canne en main et rien en cours : consigne selon l'endroit.
+local nextHint = 0
 RunService.Heartbeat:Connect(function()
-	if mode ~= "idle" and mode ~= "game" and not equippedRod() then
+	local rod = equippedRod()
+	touchButton.Visible = UserInputService.TouchEnabled and (rod ~= nil or mode == "game") and not swimming()
+	if mode ~= "idle" and mode ~= "game" and not rod then
 		say(nil)
 		powerBar.Visible = false
 		if session then
@@ -228,7 +339,32 @@ RunService.Heartbeat:Connect(function()
 		else
 			mode = "idle"
 		end
+	elseif mode == "idle" and os.clock() >= nextHint then
+		nextHint = os.clock() + 0.4
+		if not rod then
+			if hint.Visible then
+				say(nil)
+			end
+		elseif nearSpot() then
+			say("🎣 Maintiens " .. HOLD[device()] .. " puis relâche pour lancer")
+		else
+			say("Approche-toi d'une bouée du Ponton des Pêcheurs pour lancer")
+		end
 	end
+end)
+
+-- Invite « Pêcher » du poste au bout du ponton : sort la canne et explique.
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if prompt.Name ~= "FishPrompt" then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local tool = player.Backpack:FindFirstChild("FishingRod")
+	if humanoid and tool then
+		humanoid:EquipTool(tool)
+	end
+	UI.toast("🎣 Tourne-toi vers la mer, maintiens " .. HOLD[device()] .. " puis relâche !", "info")
 end)
 
 ---------------------------------------------------------------- Boutique de Papy Ancre

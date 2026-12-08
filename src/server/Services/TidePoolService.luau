@@ -35,7 +35,8 @@ end
 
 local function setEgg(pool, eggType: string?)
 	pool.eggType = eggType
-	EggModel.paint(pool.egg, if eggType then Eggs.ById[eggType].color else nil, eggType ~= nil)
+	EggModel.paint(pool.egg, if eggType then Eggs.ById[eggType].color else nil, eggType ~= nil,
+		if eggType then Eggs.ById[eggType].tier else nil)
 	pool.prompt.Enabled = eggType ~= nil
 	pool.prompt.ObjectText = if eggType then Eggs.ById[eggType].name else ""
 	pool.bubbles.Enabled = eggType ~= nil

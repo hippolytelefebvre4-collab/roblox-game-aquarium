@@ -119,7 +119,7 @@ local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 -- Nuit « clair de lune » : bleutée mais lisible (l'aquarium et les chemins restent visibles).
-local NIGHT = { ambient = rgb(80, 92, 135), outdoor = rgb(120, 138, 190), brightness = 1.7, color = rgb(70, 95, 150),
+local NIGHT = { ambient = rgb(105, 116, 158), outdoor = rgb(150, 165, 212), brightness = 2.1, color = rgb(80, 105, 160),
 	decay = rgb(50, 65, 110), haze = 0.9, tint = rgb(205, 215, 255), water = rgb(35, 105, 185) }
 local DAY = { ambient = rgb(70, 80, 95), outdoor = rgb(150, 165, 180), brightness = 3, color = rgb(205, 232, 255),
 	decay = rgb(110, 170, 210), haze = 0.6, tint = rgb(255, 250, 245), water = rgb(40, 200, 210) }
@@ -132,7 +132,7 @@ local KEYS = {
 	{ 16, DAY },
 	{ 18.2, { ambient = rgb(120, 80, 90), outdoor = rgb(210, 140, 130), brightness = 2.2, color = rgb(255, 170, 140),
 		decay = rgb(200, 110, 130), haze = 1.8, tint = rgb(255, 210, 195), water = rgb(70, 140, 200) } }, -- coucher
-	{ 19.5, { ambient = rgb(85, 80, 125), outdoor = rgb(135, 125, 185), brightness = 1.7, color = rgb(130, 110, 180),
+	{ 19.5, { ambient = rgb(100, 95, 140), outdoor = rgb(150, 142, 200), brightness = 1.9, color = rgb(130, 110, 180),
 		decay = rgb(70, 60, 120), haze = 1.2, tint = rgb(210, 200, 255), water = rgb(40, 100, 180) } }, -- crépuscule
 	{ 24, NIGHT },
 }

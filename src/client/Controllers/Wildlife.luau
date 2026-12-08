@@ -151,6 +151,48 @@ for i = 1, 3 do
 	end)
 end
 
+-- Poissons sauvages autour de l'épave : un petit banc qui tourne autour de la coque, à différentes profondeurs.
+-- Animés seulement quand la caméra est à moins de 220 studs (sinon on ne les déplace pas).
+local Layout = require(ReplicatedStorage.Shared.Layout)
+local FishConfig = require(ReplicatedStorage.Shared.Config.Fish)
+local FishModel = require(ReplicatedStorage.Shared.FishModel)
+local wreckCenter = Layout.zone("Wreck").Position
+local WILD = { "Guppy", "Neon", "Clownfish", "Butterflyfish", "Angelfish", "Goby", "Guppy", "Neon", "Clownfish", "Stingray" }
+local school = {}
+for i, id in WILD do
+	local species = FishConfig.ById[id]
+	if species then
+		local rig = FishModel.build(species, species.size * (0.8 + (i % 3) * 0.15), "Wild" .. i)
+		for _, p in rig.parts do
+			p.CanQuery = false
+		end
+		rig.model.Parent = folder
+		table.insert(school, {
+			rig = rig,
+			radius = 18 + (i * 7) % 24,
+			depth = SEA - 6 - (i * 5) % 13,
+			speed = (0.12 + (i % 4) * 0.03) * (if i % 2 == 0 then 1 else -1),
+			phase = i * 1.7,
+		})
+	end
+end
+RunService.RenderStepped:Connect(function()
+	local camera = workspace.CurrentCamera
+	if not camera or (camera.CFrame.Position - wreckCenter).Magnitude > 220 then
+		return
+	end
+	local t = os.clock()
+	for _, fish in school do
+		local a = t * fish.speed + fish.phase
+		local function at(angle: number): Vector3
+			return wreckCenter + Vector3.new(math.cos(angle) * fish.radius, 0, math.sin(angle) * fish.radius)
+				+ Vector3.new(0, fish.depth - wreckCenter.Y + math.sin(angle * 3) * 1.5, 0)
+		end
+		local here, ahead = at(a), at(a + 0.05 * math.sign(fish.speed))
+		FishModel.pose(fish.rig, CFrame.lookAt(here, ahead), t + fish.phase, 1)
+	end
+end)
+
 RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
 	table.clear(parts)

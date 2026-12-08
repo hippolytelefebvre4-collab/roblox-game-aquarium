@@ -102,12 +102,13 @@ function Props.light(adornee: BasePart, color: Color3, range: number, brightness
 end
 
 -- Texte flottant au-dessus d'un élément. Taille mixte (studs + pixels) : il rapetisse avec la distance comme
--- l'objet qu'il nomme, au lieu de garder 300 pixels et de recouvrir les étals voisins.
+-- l'objet qu'il nomme, au lieu de garder 300 pixels et de recouvrir les étals voisins. Part en pixels réduite
+-- et portée raccourcie (×0,7) : plus de textes énormes au loin ni coupés par les bords de l'écran.
 function Props.label(adornee: BasePart, text: string, height: number, maxDistance: number?)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(5, 90, 0.8, 15)
+	gui.Size = UDim2.new(3.5, 50, 0.6, 9)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = maxDistance or 150
+	gui.MaxDistance = math.floor((maxDistance or 100) * 0.7)
 	gui.LightInfluence = 0
 	gui.Adornee = adornee
 	local text_ = Instance.new("TextLabel")
@@ -124,13 +125,14 @@ function Props.label(adornee: BasePart, text: string, height: number, maxDistanc
 end
 
 -- Panneau de lieu : pastille sombre, icône et nom. Taille fixe à l'écran : gardée petite (sinon coupée par les
--- bords quand on est tout près) et visible jusqu'à 250 studs (les lieux voisins, sans empiler ceux de l'horizon).
+-- bords quand on est tout près, ni caché derrière la barre de boutons) et visible jusqu'à 170 studs
+-- (les lieux voisins, sans empiler ceux de l'horizon).
 function Props.marker(adornee: BasePart, icon: string, title: string, height: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "ZoneMarker"
-	gui.Size = UDim2.fromOffset(180, 40)
+	gui.Size = UDim2.fromOffset(132, 28)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = 250
+	gui.MaxDistance = 170
 	gui.LightInfluence = 0
 	gui.Adornee = adornee
 	local frame = Instance.new("Frame")
@@ -226,25 +228,43 @@ function Props.palm(cf: CFrame, height: number, parent: Instance, rng: Random)
 		local width = 2.4 - i * 0.18
 		cylinder("Trunk", c * CFrame.new(0, segment / 2, 0), segment + 0.4, width,
 			if i % 2 == 0 then C.trunk else C.trunk:Lerp(C.darkWood, 0.25), model, { Material = Enum.Material.Wood })
-		cylinder("TrunkRing", c * CFrame.new(0, segment * 0.08, 0), 0.35, width + 0.25, C.darkWood, model, { Material = Enum.Material.Wood })
+		if i % 2 == 1 then
+			cylinder("TrunkRing", c * CFrame.new(0, segment * 0.08, 0), 0.35, width + 0.25, C.darkWood, model, { Material = Enum.Material.Wood })
+		end
 		c *= CFrame.new(0, segment, 0)
 	end
 	local crown = CFrame.new(c.Position) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0)
 	ball("Crown", crown, Vector3.new(2.2, 1.4, 2.2), C.darkLeaf, model, { CanCollide = false })
-	-- chaque palme : 3 tronçons de plus en plus inclinés et étroits (arc qui retombe)
-	for k = 1, 8 do
-		local color = if k % 2 == 0 then C.leaf else C.darkLeaf
-		local f = crown * CFrame.Angles(0, k * math.pi / 4 + rng:NextNumber(-0.15, 0.15), 0) * CFrame.Angles(math.rad(rng:NextNumber(10, 24)), 0, 0)
-		for j, seg in { { 4.5, 2.2 }, { 4, 2.6 }, { 3, 1.5 } } do
-			f *= CFrame.Angles(math.rad(-10 * j), 0, 0)
-			part({ Name = "Leaf", Size = Vector3.new(seg[2], 0.3, seg[1]), CanCollide = false, Color = color,
-				CFrame = f * CFrame.new(0, 0, -seg[1] / 2), Parent = model })
-			if j < 3 then
-				part({ Name = "LeafRib", Size = Vector3.new(0.25, 0.4, seg[1]), CanCollide = false, Color = C.darkLeaf:Lerp(C.trunk, 0.3),
-					CFrame = f * CFrame.new(0, 0.05, -seg[1] / 2), Parent = model })
+	-- tirages des palmes dans un générateur dérivé, en consommant autant de tirages que l'ancienne version (16) :
+	-- la suite du décor aléatoire de la carte ne se décale pas
+	local fr = Random.new(rng:NextInteger(1, 2 ^ 30))
+	for _ = 1, 15 do
+		rng:NextNumber()
+	end
+	-- palmes : 7 grandes qui s'arquent puis retombent (3 tronçons, le dernier en pointe), 2 jeunes palmes dressées.
+	-- Chaque tronçon est replié en V le long de la nervure (inclinaison latérale alternée) pour casser l'effet planche.
+	for k = 1, 7 do
+		local color = (if k % 2 == 0 then C.leaf else C.darkLeaf):Lerp(C.gold, fr:NextNumber(0, 0.12))
+		local f = crown * CFrame.Angles(0, k * math.pi * 2 / 7 + fr:NextNumber(-0.2, 0.2), 0)
+			* CFrame.Angles(math.rad(fr:NextNumber(14, 26)), 0, 0)
+		for j, seg in { { 4.2, 2.4 }, { 4.2, 2.1 }, { 3.4, 1.4 } } do
+			f *= CFrame.Angles(math.rad(-13 * j), 0, 0)
+			local tipCf = f * CFrame.new(0, 0, -seg[1] / 2) * CFrame.Angles(0, 0, math.rad(if j % 2 == 0 then 12 else -12))
+			if j == 3 then
+				-- pointe : coin couché (le bord épais côté tige, la pointe vers l'extérieur)
+				part({ Name = "Leaf", Size = Vector3.new(0.25, seg[2], seg[1]), CanCollide = false, Color = color:Lerp(C.gold, 0.1),
+					CFrame = tipCf * CFrame.Angles(0, 0, math.rad(90)), Parent = model }, "WedgePart")
+			else
+				part({ Name = "Leaf", Size = Vector3.new(seg[2], 0.25, seg[1]), CanCollide = false, Color = color,
+					CFrame = tipCf, Parent = model })
 			end
-			f *= CFrame.new(0, 0, -seg[1] + 0.2)
+			f *= CFrame.new(0, 0, -seg[1] + 0.15)
 		end
+	end
+	for k = 1, 2 do
+		local f = crown * CFrame.Angles(0, k * math.pi + 0.6, 0) * CFrame.Angles(math.rad(62), 0, 0)
+		part({ Name = "Leaf", Size = Vector3.new(1.2, 0.25, 3.2), CanCollide = false, Color = C.leaf:Lerp(C.gold, 0.2),
+			CFrame = f * CFrame.new(0, 0, -1.6), Parent = model })
 	end
 	for k = 1, 3 do
 		local a = k * math.pi * 2 / 3
@@ -448,14 +468,40 @@ end
 
 -- Barque posée sur l'eau (ou le sable). L'avant regarde -Z.
 function Props.boat(cf: CFrame, color: Color3, parent: Instance)
+	-- Barque en bois creuse : fond, flancs évasés avec bande blanche et plat-bord, proue effilée, tableau arrière,
+	-- deux bancs et deux rames posées dedans. 19 pièces.
 	local model = Props.model("Boat", parent)
-	part({ Name = "Hull", Size = Vector3.new(5, 1.6, 10), Color = color, CFrame = cf * CFrame.new(0, 0.8, 1), Parent = model })
-	-- proue en pointe : un carré tourné de 45°
-	part({ Name = "Bow", Size = Vector3.new(3.54, 1.6, 3.54), Color = color, CFrame = cf * CFrame.new(0, 0.8, -4) * CFrame.Angles(0, math.rad(45), 0),
+	local planks = Enum.Material.WoodPlanks
+	part({ Name = "Hull", Size = Vector3.new(3.2, 0.4, 10), Color = color, Material = planks, CFrame = cf * CFrame.new(0, 0.2, 1), Parent = model })
+	part({ Name = "Floor", Size = Vector3.new(3, 0.15, 9.6), Color = C.lightWood, Material = planks, CFrame = cf * CFrame.new(0, 0.45, 1),
 		Parent = model })
-	part({ Name = "Rim", Size = Vector3.new(5.4, 0.3, 10.4), Color = C.white, CFrame = cf * CFrame.new(0, 1.7, 1), Parent = model })
-	part({ Name = "Floor", Size = Vector3.new(4, 0.2, 9), Color = C.lightWood, CFrame = cf * CFrame.new(0, 1.65, 1), Parent = model })
-	part({ Name = "Seat", Size = Vector3.new(4, 0.4, 1.2), Color = C.wood, CFrame = cf * CFrame.new(0, 2, 2), Parent = model })
+	for _, s in { -1, 1 } do
+		local side = cf * CFrame.new(s * 1.9, 1.1, 1) * CFrame.Angles(0, 0, math.rad(-s * 15))
+		part({ Name = "Side", Size = Vector3.new(0.35, 2, 10), Color = color, Material = planks, CFrame = side, Parent = model })
+		part({ Name = "Stripe", Size = Vector3.new(0.4, 0.35, 10.02), Color = C.white, CFrame = side * CFrame.new(s * 0.03, 0.5, 0), Parent = model })
+		part({ Name = "Gunwale", Size = Vector3.new(0.55, 0.25, 10.1), Color = C.darkWood, Material = Enum.Material.Wood,
+			CFrame = side * CFrame.new(0, 1.05, 0), Parent = model })
+		-- proue : flanc oblique jusqu'à l'étrave
+		local from, to = (cf * CFrame.new(s * 2.05, 1.2, -4)).Position, (cf * CFrame.new(0, 1.35, -6.7)).Position
+		local bow = CFrame.lookAt((from + to) / 2, to)
+		part({ Name = "Bow", Size = Vector3.new(0.35, 2.2, (to - from).Magnitude + 0.3), Color = color, Material = planks,
+			CFrame = bow, Parent = model })
+		part({ Name = "Gunwale", Size = Vector3.new(0.5, 0.25, (to - from).Magnitude + 0.3), Color = C.darkWood, Material = Enum.Material.Wood,
+			CFrame = bow * CFrame.new(0, 1.15, 0), Parent = model })
+	end
+	part({ Name = "BowFloor", Size = Vector3.new(2.6, 0.4, 2.6), Color = color, Material = planks,
+		CFrame = cf * CFrame.new(0, 0.25, -4.7) * CFrame.Angles(0, math.rad(45), 0), Parent = model })
+	part({ Name = "Stem", Size = Vector3.new(0.4, 2.6, 0.4), Color = C.darkWood, CFrame = cf * CFrame.new(0, 1.4, -6.7), Parent = model })
+	part({ Name = "Transom", Size = Vector3.new(4.4, 2, 0.35), Color = color, Material = planks, CFrame = cf * CFrame.new(0, 1.1, 6), Parent = model })
+	for _, z in { -1.2, 3 } do
+		part({ Name = "Seat", Size = Vector3.new(4, 0.3, 1), Color = C.wood, Material = planks, CFrame = cf * CFrame.new(0, 1.5, z), Parent = model })
+	end
+	-- rames rangées le long des bancs
+	for _, s in { -1, 1 } do
+		local oar = cf * CFrame.new(s * 1, 1.8, 1) * CFrame.Angles(0, math.rad(s * 4), 0)
+		cylinder("Oar", oar * CFrame.Angles(math.rad(90), 0, 0), 7, 0.22, C.lightWood, model)
+		part({ Name = "OarBlade", Size = Vector3.new(0.7, 0.1, 1.6), Color = C.lightWood, CFrame = oar * CFrame.new(0, 0, s * 3.6), Parent = model })
+	end
 	return model
 end
 
@@ -485,31 +531,6 @@ function Props.signpost(cf: CFrame, entries: { { text: string, target: Vector3 }
 		Props.sign(board, entry.text, Enum.NormalId.Back, C.darkWood)
 	end
 	return model
-end
-
--- Guirlande de fanions entre deux points (légère courbe). Un fanion tous les 5 studs : assez pour la fête,
--- sans nuée de losanges devant la caméra.
-function Props.bunting(from: Vector3, to: Vector3, parent: Instance)
-	local colors = { C.coral, C.gold, C.turquoise, C.white, C.pink }
-	local length = (to - from).Magnitude
-	local count = math.floor(length / 5)
-	-- la corde, visible : sans elle, les fanions semblent flotter comme des confettis
-	local previous = from
-	for k = 1, count do
-		local t = k / count
-		local p = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * length * 0.06, 0)
-		part({ Name = "Rope", Size = Vector3.new(0.12, 0.12, (p - previous).Magnitude), Color = C.white, CanCollide = false,
-			CanQuery = false, CastShadow = false, CFrame = CFrame.lookAt((p + previous) / 2, p), Parent = parent })
-		previous = p
-	end
-	for k = 1, count - 1 do
-		local t = k / count
-		local p = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * length * 0.06, 0)
-		-- fanion en losange, dans le plan vertical de la guirlande
-		part({ Name = "Flag", Size = Vector3.new(0.1, 1.1, 1.1), Color = colors[k % #colors + 1], CanCollide = false, CanQuery = false,
-			CFrame = CFrame.lookAt(p, p + (to - from)) * CFrame.new(0, -0.75, 0) * CFrame.Angles(math.rad(45), 0, 0),
-			Parent = parent })
-	end
 end
 
 function Props.seaweed(cf: CFrame, parent: Instance, rng: Random)

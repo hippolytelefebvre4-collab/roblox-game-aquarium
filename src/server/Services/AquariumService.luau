@@ -181,7 +181,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 		part({ Name = "ChestCoin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), Color = gold, Material = Enum.Material.Metal,
 			CFrame = chestCf * CFrame.new(offset) * CFrame.Angles(0, k, math.rad(70)), CanCollide = false, Parent = model })
 	end
-	local chestLabel = billboard(chest, 4.8, UDim2.fromOffset(160, 40), 80)
+	local chestLabel = billboard(chest, 4.8, UDim2.fromOffset(130, 32), 70)
 	chestLabel.Text = "💰 0"
 	local chestPrompt = Instance.new("ProximityPrompt")
 	chestPrompt.Name = "ChestPrompt"
@@ -197,7 +197,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	end
 	local beam = part({ Name = "ArchBeam", Size = Vector3.new(22, 2, 2), Color = accent, CFrame = cf * CFrame.new(0, 14, -half + 1), Parent = model })
 	-- taille mixte (studs + pixels) : rapetisse avec la distance au lieu de déborder de l'écran
-	local sign = billboard(beam, 4, UDim2.new(6, 110, 1.2, 20), 150)
+	local sign = billboard(beam, 4, UDim2.new(4.5, 70, 0.9, 12), 110)
 	local heart = part({ Name = "LikeHeart", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Material = Enum.Material.Neon,
 		Color = Color3.fromRGB(255, 90, 140), CFrame = cf * CFrame.new(12, 5, -half + 1), Parent = model })
 	local likePrompt = Instance.new("ProximityPrompt")
@@ -212,7 +212,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	local pad = part({ Name = "TeleportPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 7, 7), Material = Enum.Material.Neon,
 		Color = Color3.fromRGB(80, 220, 255), CFrame = cf * CFrame.new(-16, 0.3, -half + 9) * CFrame.Angles(0, 0, math.rad(90)),
 		CanCollide = false, Parent = model })
-	billboard(pad, 3, UDim2.fromOffset(200, 36), 60).Text = "Retour à la place"
+	billboard(pad, 3, UDim2.fromOffset(160, 30), 50).Text = "Retour à la place"
 	local lastTeleport = {}
 	pad.Touched:Connect(function(hit)
 		local player = Players:GetPlayerFromCharacter(hit.Parent)

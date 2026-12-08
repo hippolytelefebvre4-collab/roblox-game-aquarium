@@ -150,9 +150,60 @@ local function thousands(n: number): string
 end
 Hud.thousands = thousands
 
+-- Gain de pièces : « +X » (icône pièce) qui s'élève sous le compteur, le compteur rebondit, et des pièces
+-- volent vers lui si l'action ne l'a pas déjà fait (FX.coins).
+local coinPill = coins.Parent :: Frame
+local coinPop = UI.make("UIScale", {}, coinPill)
+local lastCoins: number? = nil
+
+local function floatGain(amount: number)
+	local float = UI.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(0, 34),
+		AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, ZIndex = 8,
+	}, coinPill)
+	UI.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4),
+	}, float)
+	local label = UI.make("TextLabel", {
+		Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, TextSize = 26,
+		Text = "+" .. thousands(amount), TextColor3 = UI.Gold, ZIndex = 8,
+	}, float)
+	local icon = UI.icon("coin", { Size = UDim2.fromOffset(30, 30), ZIndex = 8 }, float, "💰")
+	local info = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(float, info, { Position = UDim2.new(0.5, 0, 1, 40) }):Play()
+	task.delay(0.6, function()
+		local fade = TweenInfo.new(0.5)
+		TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+		local stroke = label:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+		end
+		if icon:IsA("ImageLabel") then
+			TweenService:Create(icon, fade, { ImageTransparency = 1 }):Play()
+		elseif icon:IsA("TextLabel") then
+			TweenService:Create(icon, fade, { TextTransparency = 1 }):Play()
+		end
+	end)
+	task.delay(1.2, float.Destroy, float)
+	coinPop.Scale = 1.15
+	TweenService:Create(coinPop, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+end
+
 State.watch(function()
 	coins.Text = thousands(State.data.Coins)
 	pearls.Text = thousands(State.data.Pearls)
+	local now = State.data.Coins
+	if lastCoins and now > lastCoins then
+		floatGain(now - lastCoins)
+		local FX = require(script.Parent.FX)
+		local count = math.clamp(math.ceil(math.log10(now - lastCoins + 1)) * 2, 3, 10)
+		task.delay(0.4, function() -- la réponse de l'action (qui lance parfois FX.coins) peut arriver juste après
+			if os.clock() - FX.lastCoins > 1.4 then
+				FX.coins(count)
+			end
+		end)
+	end
+	lastCoins = now
 end)
 
 ---------------------------------------------------------------- Colonne de gauche
@@ -163,6 +214,7 @@ local infos = UI.make("Frame", {
 	AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 }, UI.gui)
 UI.make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, infos)
+Hud.infos = infos -- la carte du tutoriel s'y range, sous les minuteurs
 
 -- Minuteurs : repliés, une petite pastille ronde par minuteur (icône + chrono) ; un toucher déplie la liste complète.
 local timers = UI.make("Frame", {
@@ -178,7 +230,7 @@ local chips = UI.make("TextButton", {
 	Size = UDim2.fromOffset(230, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", LayoutOrder = 1,
 }, timers)
 UI.make("UIGridLayout", {
-	CellSize = UDim2.fromOffset(108, 32), CellPadding = UDim2.fromOffset(6, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+	CellSize = UDim2.fromOffset(108, 48), CellPadding = UDim2.fromOffset(6, 4), SortOrder = Enum.SortOrder.LayoutOrder,
 }, chips)
 local full = UI.make("TextButton", {
 	Size = UDim2.fromOffset(230, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "",
@@ -202,15 +254,28 @@ full.Activated:Connect(function()
 	setExpanded(false)
 end)
 
--- Version courte d'un texte de minuteur : son emoji et son chrono (ou « ! » quand c'est prêt).
-local function short(text: string): (string, string)
+-- Version courte d'un texte de minuteur : son emoji, son chrono (ou « ! » quand c'est prêt) et un libellé très
+-- court qui dit de quoi il s'agit (« 🔔 Marée basse 6:34 » → « Marée basse », « ☀️ Jour · nuit dans 4:00 » → « Nuit »).
+local function short(text: string): (string, string, string)
 	local line = string.match(text, "^[^\n]*") or ""
 	local emoji = string.match(line, "^(%S+)") or "•"
 	local clock = nil
 	for c in string.gmatch(line, "%d+:%d%d[:%d]*") do
 		clock = c
 	end
-	return emoji, clock or (if string.find(line, "!") then "!" else "…")
+	local words = string.gsub(line, "^%S+%s*", "") -- sans l'emoji
+	words = string.match(words, "^(.-)%s*%d+:%d%d") or words -- ce qui précède le chrono
+	local caption = ""
+	for part in string.gmatch(words, "[^·]+") do -- dernier morceau non vide entre les « · »
+		part = string.gsub(part, "[!…]", "")
+		part = string.gsub(part, "%s*dans%s*$", "")
+		part = string.match(part, "^%s*(.-)%s*$") or ""
+		if part ~= "" then
+			caption = part
+		end
+	end
+	caption = string.upper(string.sub(caption, 1, 1)) .. string.sub(caption, 2)
+	return emoji, clock or (if string.find(line, "!") then "!" else "…"), caption
 end
 
 -- Minuteur : le contrôleur écrit dans le libellé complet renvoyé ; la pastille compacte le recopie.
@@ -224,20 +289,25 @@ function Hud.addInfo(text: string, order: number?)
 	UI.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 8) }, label)
 
 	local chip = UI.make("Frame", { BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.15, LayoutOrder = order or 0 }, chips)
-	chip.UICorner.CornerRadius = UDim.new(0.5, 0)
+	chip.UICorner.CornerRadius = UDim.new(0, 16)
 	UI.make("UIStroke", { Color = UI.Stroke, Transparency = 0.4, Thickness = 2 }, chip)
 	local round = UI.make("Frame", {
-		Position = UDim2.fromOffset(2, 2), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = UI.Panel,
+		Position = UDim2.fromOffset(3, 2), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = UI.Panel,
 	}, chip)
 	round.UICorner.CornerRadius = UDim.new(0.5, 0)
 	local icon = UI.icon(nil, { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(20, 20) }, round, "")
 	local clock = UI.make("TextLabel", {
-		Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -40, 1, 0), BackgroundTransparency = 1, TextSize = 16,
+		Position = UDim2.fromOffset(34, 1), Size = UDim2.new(1, -40, 0, 28), BackgroundTransparency = 1, TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Center,
+	}, chip)
+	-- libellé très court sous le chrono (« Marée basse », « Cadeau »…)
+	local caption = UI.make("TextLabel", {
+		Position = UDim2.fromOffset(6, 29), Size = UDim2.new(1, -12, 0, 16), BackgroundTransparency = 1, TextSize = 14,
+		TextColor3 = UI.Soft, TextTruncate = Enum.TextTruncate.AtEnd,
 	}, chip)
 
 	local function mirror()
-		icon.Text, clock.Text = short(label.Text)
+		icon.Text, clock.Text, caption.Text = short(label.Text)
 		chip.Visible = label.Visible and label.Text ~= ""
 	end
 	label:GetPropertyChangedSignal("Text"):Connect(mirror)

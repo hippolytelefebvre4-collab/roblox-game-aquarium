@@ -1,4 +1,5 @@
 -- Poissons côté client (section 4.7) : dessinés et animés ici à partir de l'état publié par le serveur.
+--   - modèles de Shared.FishModel (une silhouette par famille), queue et nageoires qui ondulent ;
 --   - nage douce (bruit de Perlin) à l'intérieur du bassin, taille selon le stade ;
 --   - au plus MAX_ANIMATED poissons animés, les plus proches de la caméra ; les autres restent immobiles ;
 --   - mutations visibles (géant, doré, néon, cristal, ombre, arc-en-ciel), traînée de particules des rares ;
@@ -14,6 +15,7 @@ local AquariumConfig = require(Shared.Config.Aquarium)
 local FishConfig = require(Shared.Config.Fish)
 local Mutations = require(Shared.Config.Mutations)
 local Rarities = require(Shared.Config.Rarities)
+local FishModel = require(Shared.FishModel)
 local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
@@ -61,13 +63,15 @@ local function traitsText(fish): string
 	return kg
 end
 
--- Apparence selon la mutation.
+-- Apparence selon la mutation : le corps (skin) change de matière, les nageoires suivent pour Doré, Néon, Cristal.
+-- Les yeux restent visibles : la mutation se voit sans effacer le visage.
 local function applyMutation(info, mutationId: string?)
 	local mutation = mutationId and Mutations.ById[mutationId]
 	if not mutation then
 		return
 	end
-	for _, part in { info.body, info.tail } do
+	local rig = info.rig
+	local function paint(part: BasePart)
 		if mutationId == "Golden" then
 			part.Color = mutation.color
 			part.Material = Enum.Material.Foil
@@ -84,17 +88,25 @@ local function applyMutation(info, mutationId: string?)
 			part.Color = Color3.fromRGB(25, 20, 35)
 		end
 	end
+	for _, part in rig.skin do
+		paint(part)
+	end
+	if mutationId == "Golden" or mutationId == "Neon" or mutationId == "Crystal" then
+		for _, part in rig.fins do
+			paint(part)
+		end
+	end
 	if mutationId == "Shadow" then
 		local light = Instance.new("PointLight")
 		light.Color = mutation.color
 		light.Range = 6
 		light.Brightness = 2
-		light.Parent = info.body
+		light.Parent = rig.parts[1]
 	end
 	info.rainbow = info.rainbow or mutationId == "Rainbow"
 end
 
--- Petite traînée de particules derrière les poissons rares et plus.
+-- Petite traînée de particules derrière les poissons rares et plus (discrète : 5 à 9 par seconde).
 local function addTrail(info, rarity)
 	if rarity.order < 3 then
 		return
@@ -106,40 +118,26 @@ local function addTrail(info, rarity)
 	trail.Size = NumberSequence.new(0.25, 0)
 	trail.Lifetime = NumberRange.new(0.6, 1)
 	trail.Speed = NumberRange.new(0)
-	trail.Rate = 4 + rarity.order * 2
-	trail.Parent = info.body
+	trail.Rate = 2 + rarity.order
+	trail.Parent = info.rig.parts[1]
 end
 
--- Modèle placeholder : corps ovale + queue, à la couleur de l'espèce. La longueur suit l'axe Z.
-local function buildModel(uid: string, species)
-	local model = Instance.new("Model")
-	model.Name = uid
-	local body = Instance.new("Part")
-	body.Name = "Body"
-	body.Anchored = true
-	body.CanCollide = false
-	body.Color = species.color
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = body
-	body.Parent = model
-	local tail = Instance.new("WedgePart")
-	tail.Name = "Tail"
-	tail.Anchored = true
-	tail.CanCollide = false
-	tail.Color = species.color
-	tail.Parent = model
-	model.PrimaryPart = body
-	body:SetAttribute("FishId", uid)
-	tail:SetAttribute("FishId", uid)
-	return model, body, tail
-end
-
--- Ajuste la taille au stade actuel.
+-- (Re)construit le modèle à la longueur voulue (au premier affichage et à chaque changement de stade).
 local function resize(info, length: number)
-	info.body.Size = Vector3.new(0.35, 0.55, 1) * length
-	info.tail.Size = Vector3.new(0.08, 0.45, 0.3) * length
+	local parent = if info.rig then info.rig.model.Parent else nil
+	if info.rig then
+		info.rig.model:Destroy()
+	end
+	local rig = FishModel.build(info.species, length, info.uid)
+	for _, part in rig.parts do
+		part:SetAttribute("FishId", info.uid)
+	end
+	info.rig = rig
 	info.length = length
+	info.upright = FishModel.upright(rig)
+	applyMutation(info, info.mutation)
+	addTrail(info, Rarities.ById[info.species.rarity])
+	rig.model.Parent = parent
 end
 
 -- Position de nage à l'instant t : bruit de Perlin dans le volume du bassin, loin des bords.
@@ -161,9 +159,13 @@ end
 local function place(info, t: number)
 	local here = swimPosition(info, t)
 	local ahead = swimPosition(info, t + 0.3)
-	local cf = if (ahead - here).Magnitude > 1e-3 then CFrame.lookAt(here, ahead) else CFrame.new(here)
-	info.body.CFrame = cf
-	info.tail.CFrame = cf * CFrame.new(0, 0, info.length * 0.6) * CFrame.Angles(0, math.rad(90), 0)
+	local dir = ahead - here
+	if info.upright then
+		dir = Vector3.new(dir.X, 0, dir.Z) -- méduses et hippocampes restent debout
+	end
+	local cf = if dir.Magnitude > 1e-3 then CFrame.lookAt(here, here + dir) else CFrame.new(here)
+	-- battement plus rapide quand il nage vite
+	FishModel.pose(info.rig, cf, t + info.seed, 0.7 + math.min((ahead - here).Magnitude / math.max(info.length, 0.5), 1.5))
 end
 
 local function addFish(entry: Folder, plotIndex: number)
@@ -172,23 +174,20 @@ local function addFish(entry: Folder, plotIndex: number)
 	if not species then
 		return
 	end
-	local model, body, tail = buildModel(entry.Name, species)
 	local seed = 0
 	for i = 1, #entry.Name do
 		seed += string.byte(entry.Name, i) * i
 	end
-	local info = { model = model, body = body, tail = tail, plotIndex = plotIndex, seed = seed % 1000, entry = entry }
+	local info = { uid = entry.Name, species = species, mutation = fish.Mutation, plotIndex = plotIndex, seed = seed % 1000, entry = entry }
 	-- taille et position tout de suite, pour ne jamais l'afficher au mauvais endroit
 	local stage = Growth.stage(fish, State.now())
 	info.stageId = stage.id
 	info.rainbow = species.rarity == "Secret"
 	info.scale = species.size * (if fish.Mutation and Mutations.ById[fish.Mutation] then Mutations.ById[fish.Mutation].size or 1 else 1)
-	applyMutation(info, fish.Mutation)
-	addTrail(info, Rarities.ById[species.rarity])
 	resize(info, info.scale * stage.size)
 	place(info, os.clock())
 	fishes[entry] = info
-	model.Parent = folder
+	info.rig.model.Parent = folder
 end
 
 local function watchPlot(state: Folder)
@@ -203,7 +202,7 @@ local function watchPlot(state: Folder)
 	list.ChildRemoved:Connect(function(entry)
 		local info = fishes[entry]
 		if info then
-			info.model:Destroy()
+			info.rig.model:Destroy()
 			fishes[entry] = nil
 		end
 	end)
@@ -251,8 +250,9 @@ RunService.RenderStepped:Connect(function()
 			place(info, t)
 			if info.rainbow then
 				local color = Color3.fromHSV((t * 0.2 + info.seed / 1000) % 1, 0.7, 1)
-				info.body.Color = color
-				info.tail.Color = color
+				for _, part in info.rig.skin do
+					part.Color = color
+				end
 			end
 		end
 	end
@@ -391,7 +391,7 @@ local function find(screenPosition): Folder?
 	local uid = result and result.Instance:GetAttribute("FishId")
 	if uid then
 		for entry, fishInfo in fishes do
-			if fishInfo.model.Name == uid then
+			if fishInfo.uid == uid then
 				return entry
 			end
 		end
