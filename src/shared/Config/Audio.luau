@@ -1,30 +1,34 @@
--- Sons et musiques. Les musiques sont des ids d'assets audio à remplir (Creator Store, licence OK) :
--- 0 = pas de musique pour cette zone. Les sons courts utilisent les sons intégrés en attendant mieux.
+-- Sons. id = asset audio (Creator Store, licence OK) ; pitch / volume par défaut.
+-- Plusieurs sons réutilisent le même asset à une autre hauteur, en attendant des sons dédiés.
+
+local CLICK = "rbxassetid://88442833509532"
+local SWOOSH = "rbxassetid://9126229255"
+local REWARD = "rbxassetid://8630860073"
+local COINS = "rbxassetid://93529351909119"
+local SPLASH = "rbxasset://sounds/impact_water.mp3"
 
 return {
-	-- Musique d'ambiance selon la zone la plus proche (Config/Map.Zones) ; "Default" ailleurs.
-	Music = {
-		Default = 0,
-		Spawn = 0,
-		Hatchery = 0,
-		Pier = 0,
-		TidePools = 0,
-		Wreck = 0, -- plus mystérieuse
-		PublicAquarium = 0,
-		Night = 0, -- remplace les autres la nuit
-	},
-	MusicVolume = 0.3,
-	ZoneRadius = 90, -- distance à une zone pour basculer sur sa musique
-
-	-- Sons courts (Creator Store, gratuits). Les anciens rbxasset://sounds/clickfast.wav, swoosh.wav et
-	-- electronicpingshort.wav n'existent pas dans Roblox : ils ne jouaient rien.
+	Music = 0, -- musique d'ambiance de nuit (0 = aucune)
+	MusicVolume = 0.25,
 	Sounds = {
-		click = "rbxassetid://88442833509532", -- clic de bouton
-		pop = "rbxassetid://88442833509532", -- même clic, joué plus aigu
-		swoosh = "rbxassetid://9126229255", -- ouverture de panneau (Pro Sound Effects)
-		splash = "rbxasset://sounds/impact_water.mp3",
-		reward = "rbxassetid://8630860073", -- gain
-		coins = "rbxassetid://93529351909119", -- pièces
-		bell = "rbxassetid://8630860073",
+		click = { id = CLICK, volume = 0.5 },
+		hover = { id = CLICK, pitch = 1.6, volume = 0.15 },
+		open = { id = SWOOSH, pitch = 1.2, volume = 0.35 },
+		close = { id = SWOOSH, pitch = 0.9, volume = 0.25 },
+		coin = { id = COINS, pitch = 1.3, volume = 0.25 },
+		coins = { id = COINS, volume = 0.5 },
+		reward = { id = REWARD, volume = 0.6 },
+		error = { id = CLICK, pitch = 0.5, volume = 0.5 },
+		tick = { id = CLICK, pitch = 2, volume = 0.3 },
+		cast = { id = SWOOSH, pitch = 1.5, volume = 0.5 },
+		splash = { id = SPLASH, volume = 0.6 },
+		bigSplash = { id = SPLASH, pitch = 0.7, volume = 1 },
+		bite = { id = REWARD, pitch = 1.8, volume = 0.7 },
+		perfect = { id = REWARD, pitch = 1.4, volume = 0.6 },
+		fail = { id = SWOOSH, pitch = 0.5, volume = 0.6 },
+		reveal = { id = REWARD, pitch = 1, volume = 0.7 },
+		boom = { id = SPLASH, pitch = 0.45, volume = 1 },
+		whoosh = { id = SWOOSH, pitch = 0.8, volume = 0.7 },
+		upgrade = { id = REWARD, pitch = 0.8, volume = 0.8 },
 	},
 }

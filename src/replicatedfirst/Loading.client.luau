@@ -16,10 +16,10 @@ gui.ResetOnSpawn = false
 
 local background = Instance.new("Frame")
 background.Size = UDim2.fromScale(1, 1)
-background.BackgroundColor3 = Color3.fromRGB(18, 52, 86)
+background.BackgroundColor3 = Color3.fromRGB(10, 18, 40)
 background.Parent = gui
 local gradient = Instance.new("UIGradient")
-gradient.Color = ColorSequence.new(Color3.fromRGB(40, 150, 200), Color3.fromRGB(15, 40, 80))
+gradient.Color = ColorSequence.new(Color3.fromRGB(40, 60, 130), Color3.fromRGB(8, 12, 35))
 gradient.Rotation = 90
 gradient.Parent = background
 
@@ -41,18 +41,18 @@ local function text(content: string, y: number, size: number)
 	return label
 end
 
-text("Grow an Aquarium", 0.38, 64)
-text("Port Corail", 0.48, 30)
-local tip = text("Les poissons grandissent même quand tu n'es pas là !", 0.75, 20)
-local fish = text("🐠", 0.6, 48)
+text("Pêche & Aquarium", 0.38, 64)
+text("Le lac de nuit", 0.48, 30)
+local tip = text("Pêche au bout du ponton, puis place tes poissons dans ton aquarium !", 0.75, 20)
+local fish = text("🎣", 0.6, 48)
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local tips = {
-	"Les poissons grandissent même quand tu n'es pas là !",
-	"La Couveuse se réassortit toutes les 5 minutes.",
-	"À marée basse, les bassins cachent des œufs rares.",
-	"La nuit, certaines mutations n'apparaissent qu'à cette heure-là…",
-	"Deux parents dorés : 20 % de chance d'un bébé doré !",
+	"Pêche au bout du ponton, puis place tes poissons dans ton aquarium !",
+	"Tes poissons rapportent des pièces chaque seconde, même hors ligne.",
+	"Une meilleure canne attrape plus souvent des poissons rares.",
+	"Vise la zone MAX de la jauge pour ne pas laisser filer ta prise.",
+	"Agrandis ton aquarium pour y mettre plus de poissons.",
 }
 local running = true
 task.spawn(function()

@@ -10,7 +10,7 @@
     "Lighting": {
       "$properties": {
         "Technology": "Future",
-        "ClockTime": 14
+        "ClockTime": 0.5
       }
     },
     "ReplicatedStorage": {
