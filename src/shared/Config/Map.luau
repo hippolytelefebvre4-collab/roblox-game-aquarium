@@ -6,7 +6,9 @@
 
 return {
 	SeaLevel = 0,
-	GroundY = 4, -- hauteur du sol de l'île
+	-- Hauteur réelle du sol de l'île (surface du Terrain mesurée en jeu). Le Terrain affleure par tranches :
+	-- 6 est atteignable aussi bien par les blocs que par les cylindres de Terrain (4 ne l'est pas).
+	GroundY = 6,
 	IslandRadius = 340,
 	BorderDistance = 150, -- bordure invisible au large du rivage
 	LagoonRadius = 110,

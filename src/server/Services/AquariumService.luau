@@ -67,8 +67,9 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Plot" .. i
 
-	part({ Name = "Ground", Size = Vector3.new(AquariumConfig.PlotSize, 1, AquariumConfig.PlotSize), Material = Enum.Material.WoodPlanks,
-		Color = Color3.fromRGB(225, 205, 170), CFrame = cf * CFrame.new(0, -0.5, 0), Parent = model })
+	-- plancher posé sur le sol : de G à G + PlotFloor
+	part({ Name = "Ground", Size = Vector3.new(AquariumConfig.PlotSize, Layout.PlotFloor, AquariumConfig.PlotSize), Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(225, 205, 170), CFrame = cf * CFrame.new(0, -Layout.PlotFloor / 2, 0), Parent = model })
 	local accent = ACCENTS[(i - 1) % #ACCENTS + 1]
 	local rng = Random.new(i) -- décor identique à chaque démarrage
 	-- Barrière blanche sur les côtés et devant (portail ouvert au milieu), allée pavée, buissons, fleurs, lampadaires

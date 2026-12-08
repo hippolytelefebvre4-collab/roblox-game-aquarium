@@ -19,6 +19,45 @@ local SEA = MapConfig.SeaLevel
 local M = Enum.Material
 local rng = Random.new(2026) -- graine fixe : le décor est identique à chaque démarrage
 
+-- Le Terrain lisse affleure 2 studs au-dessus du volume solide rempli (mesuré) : pour un sol à G, on remplit jusqu'à FILL.
+-- L'eau, elle, affleure exactement au haut du volume rempli. Et l'eau ne remplace pas un sol déjà posé : on creuse d'abord.
+local LIFT = 2
+local FILL = G - LIFT
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.IgnoreWater = true
+
+-- Hauteur du sol (Terrain seul, fond marin compris) à la verticale de pos.
+-- Sert à poser sur les pentes, les collines et le fond le décor qui n'est pas sur un sol plat à G.
+local function groundHit(pos: Vector3): RaycastResult?
+	groundParams.FilterDescendantsInstances = { workspace.Terrain }
+	return workspace:Raycast(Vector3.new(pos.X, 200, pos.Z), Vector3.new(0, -400, 0), groundParams)
+end
+
+local function groundY(pos: Vector3): number
+	local hit = groundHit(pos)
+	return if hit then hit.Position.Y else pos.Y
+end
+
+-- Au démarrage du serveur, les rayons ne voient le Terrain tout juste rempli qu'après quelques images :
+-- on attend que le sol de la place réponde avant de poser le décor dessus.
+local function waitForTerrain()
+	local probe = Layout.zone("Spawn").Position
+	local deadline = os.clock() + 10
+	while not groundHit(probe) do
+		if os.clock() > deadline then
+			warn("[MapService] Le Terrain ne répond pas aux rayons : décor posé à la hauteur par défaut")
+			return
+		end
+		task.wait()
+	end
+end
+
+local function onGround(pos: Vector3): CFrame
+	return CFrame.new(pos.X, groundY(pos), pos.Z)
+end
+
 -- Collines (angle, distance au centre, rayon) : placées hors des lieux, chemins et parcelles (vérifié sur plan).
 local HILLS = {
 	{ -118, 288, 24 }, { -165, 292, 20 }, { 125, 240, 22 }, { 162, 318, 16 }, { -78, 305, 22 }, { 80, 300, 22 },
@@ -87,14 +126,22 @@ local function fillTiles(half: number, y0: number, y1: number, material: Enum.Ma
 	end
 end
 
--- Bande de sol affleurante (chemin) : remplace la rangée de voxels du dessus, de G-4 à G.
+-- Bande de sol affleurante (chemin) : remplace la rangée de voxels du dessus, de FILL-4 à FILL (surface à G).
 local function strip(from: Vector3, to: Vector3, width: number, material: Enum.Material)
 	local length = (to - from).Magnitude
-	workspace.Terrain:FillBlock(CFrame.lookAt(from, to) * CFrame.new(0, -2, -length / 2), Vector3.new(width, 4, length + width / 2), material)
+	workspace.Terrain:FillBlock(CFrame.lookAt(from, to) * CFrame.new(0, -LIFT - 2, -length / 2), Vector3.new(width, 4, length + width / 2), material)
 end
 
 local function disc(center: Vector3, radius: number, material: Enum.Material)
-	workspace.Terrain:FillCylinder(CFrame.new(center.X, G - 2, center.Z), 4, radius, material)
+	workspace.Terrain:FillCylinder(CFrame.new(center.X, FILL - 2, center.Z), 4, radius, material)
+end
+
+-- Pilotis vertical sous un ponton : du haut (top) jusqu'au sol ou au fond marin réel, sans s'y enfoncer.
+local function piling(at: Vector3, top: number, diameter: number, parent: Instance)
+	local bottom = groundY(at)
+	if top - bottom > 0.5 then
+		P.cylinder("Piling", CFrame.new(at.X, (top + bottom) / 2, at.Z), top - bottom, diameter, C.darkWood, parent, { Material = M.Wood })
+	end
 end
 
 -- Textures de sol maison : une MaterialVariant par matériau dont l'image est renseignée dans MapConfig.Ground.
@@ -125,18 +172,20 @@ end
 local function buildTerrain()
 	local terrain = workspace.Terrain
 	-- Océan : plateau peu profond jusqu'à l'horizon, plus profond autour de l'île (épave, plongée)
+	-- (fond réel : SEA-6 sur le plateau, SEA-22 dans la fosse ; le décor sous-marin est posé dessus avec groundY)
 	fillTiles(2048, SEA - 8, SEA, M.Water)
 	fillTiles(2048, SEA - 12, SEA - 8, M.Sand)
+	fillTiles(768, SEA - 28, SEA, M.Air) -- creuse le plateau : sinon son sable reste et cache l'épave et le récif
 	fillTiles(768, SEA - 24, SEA, M.Water)
 	fillTiles(768, SEA - 28, SEA - 24, M.Sand)
 
 	-- Île : socle de sable, puis plages en pente douce tout autour (boules de sable alignées sur le rivage)
-	terrain:FillCylinder(CFrame.new(0, (SEA - 26 + G) / 2, 0), G - SEA + 26, 330, M.Sand)
+	terrain:FillCylinder(CFrame.new(0, (SEA - 26 + FILL) / 2, 0), FILL - SEA + 26, 330, M.Sand)
 	for angle = 0, 356, 4 do
 		local edge = coast(angle) - 16
 		local r = 322
 		while true do
-			terrain:FillBall(Layout.point(angle, math.min(r, edge)) - Vector3.new(0, 38, 0), 38, M.Sand)
+			terrain:FillBall(Layout.point(angle, math.min(r, edge)) - Vector3.new(0, 38 + LIFT, 0), 38, M.Sand)
 			if r >= edge then
 				break
 			end
@@ -144,19 +193,24 @@ local function buildTerrain()
 		end
 	end
 	-- Pelouse au centre, bord irrégulier qui suit le rivage
-	terrain:FillCylinder(CFrame.new(0, G - 2, 0), 4, 280, M.Grass)
+	terrain:FillCylinder(CFrame.new(0, FILL - 2, 0), 4, 280, M.Grass)
 	for angle = 0, 354, 6 do
 		disc(Layout.point(angle, coast(angle) - 60), 24, M.Grass)
 	end
 	for _, hill in HILLS do
-		terrain:FillBall(Layout.point(hill[1], hill[2]) - Vector3.new(0, hill[3] * 0.6, 0), hill[3], M.Grass)
+		terrain:FillBall(Layout.point(hill[1], hill[2]) - Vector3.new(0, hill[3] * 0.6 + LIFT, 0), hill[3], M.Grass)
 	end
 
-	-- Lagon peu profond, plage autour, îlot central surélevé
-	disc(Vector3.zero, MapConfig.LagoonRadius + 16, M.Sand)
-	terrain:FillCylinder(CFrame.new(0, G - 3, 0), 6, MapConfig.LagoonRadius, M.Water)
-	terrain:FillCylinder(CFrame.new(0, G - 3, 0), 6, MapConfig.IsletRadius + 8, M.Sand)
-	terrain:FillCylinder(CFrame.new(0, G - 1, 0), 6, MapConfig.IsletRadius + 3, M.Sand) -- assez large pour le salon VIP
+	-- Lagon peu profond, plage autour, eau au ras de la plage (G), îlot central 2 studs au-dessus de l'eau.
+	-- Les cylindres de Terrain s'arrondissent par tranches de 4 studs : on remplit trop haut, puis un FillBlock d'air
+	-- (précis, lui) rabote tout au-dessus de G : l'eau affleure à G, et le sable de l'îlot à G + LIFT.
+	local lagoon = MapConfig.LagoonRadius
+	disc(Vector3.zero, lagoon + 16, M.Sand)
+	terrain:FillCylinder(CFrame.new(0, G + 4, 0), 20, lagoon, M.Air) -- cuvette
+	terrain:FillCylinder(CFrame.new(0, G - 4, 0), 12, lagoon, M.Water)
+	terrain:FillCylinder(CFrame.new(0, FILL - 4, 0), 8, MapConfig.IsletRadius + 8, M.Sand) -- pied de l'îlot (mesuré : fond du lagon à G - 4 autour)
+	terrain:FillCylinder(CFrame.new(0, FILL - 1, 0), 6, MapConfig.IsletRadius + 3, M.Sand) -- assez large pour le salon VIP
+	terrain:FillBlock(CFrame.new(0, G + 10, 0), Vector3.new(2 * lagoon, 20, 2 * lagoon), M.Air)
 
 	-- Chemins de sable : anneau autour du lagon, embranchements vers chaque lieu et chaque parcelle
 	local ring = MapConfig.PathRadius
@@ -171,7 +225,7 @@ local function buildTerrain()
 	for _, angle in MapConfig.PlotAngles do
 		strip(Layout.point(angle, ring), Layout.point(angle, MapConfig.PlotRadius - 26), 10, M.Sandstone)
 		-- sous le plancher : pas de pelouse, ses brins d'herbe traverseraient le plancher et cacheraient le bas des objets
-		terrain:FillBlock(Layout.facingCenter(angle, MapConfig.PlotRadius) * CFrame.new(0, -2, 0), Vector3.new(AquariumConfig.PlotSize, 4, AquariumConfig.PlotSize), M.Sandstone)
+		terrain:FillBlock(Layout.facingCenter(angle, MapConfig.PlotRadius) * CFrame.new(0, -LIFT - 2, 0), Vector3.new(AquariumConfig.PlotSize, 4, AquariumConfig.PlotSize), M.Sandstone)
 	end
 
 	-- Places pavées, sable des bassins, rocher du phare
@@ -182,11 +236,16 @@ local function buildTerrain()
 	for _, plaza in plazas do
 		disc(Layout.zone(plaza[1]).Position, plaza[2], plaza[3])
 	end
-	terrain:FillBall(Layout.zone("Lighthouse").Position - Vector3.new(0, 10, 0), 13, M.Rock) -- dépasse de 3 : le socle reste visible
+	-- Rochers au pied du phare, en couronne : le socle reste posé à plat sur le sol, les rochers l'entourent
+	local lighthouse = Layout.zone("Lighthouse")
+	for k = 0, 6 do
+		local a = k * math.pi * 2 / 7 + 0.4
+		terrain:FillBall((lighthouse * CFrame.new(math.cos(a) * 11, -LIFT - 2, math.sin(a) * 11)).Position, 4.5 + (k % 3) * 0.5, M.Rock)
+	end
 	local pools = Layout.zone("TidePools")
 	for k = 0, 9 do
 		local a = k * math.pi / 5 + 0.3
-		terrain:FillBall((pools * CFrame.new(math.cos(a) * 44, -3, math.sin(a) * 44)).Position, rng:NextNumber(5, 8), M.Rock)
+		terrain:FillBall((pools * CFrame.new(math.cos(a) * 44, -3 - LIFT, math.sin(a) * 44)).Position, rng:NextNumber(5, 8), M.Rock)
 	end
 
 	terrain:SetMaterialColor(M.Grass, Color3.fromRGB(116, 196, 92))
@@ -366,7 +425,7 @@ local function buildSpawn(map: Instance)
 	P.part({ Name = "WheelPointer", Size = Vector3.new(1, 2.2, 0.4), Color = C.coral, CFrame = wheelCf * CFrame.new(0, 8.6, -1.1), Parent = f })
 	for _, side in { -1, 1 } do
 		P.part({ Name = "WheelLeg", Size = Vector3.new(1, 10, 1), Color = C.wood,
-			CFrame = wheelCf * CFrame.new(side * 2.5, -4.5, 1) * CFrame.Angles(0, 0, math.rad(side * 15)), Parent = f })
+			CFrame = wheelCf * CFrame.new(side * 2.5, -4, 1) * CFrame.Angles(0, 0, math.rad(side * 15)), Parent = f })
 	end
 	P.label(wheel, "Roue de la Fortune", 10, 90)
 	P.prompt(wheel, "WheelPrompt", "Tourner la roue", "Roue du Phare", 16)
@@ -387,9 +446,10 @@ local function buildSpawn(map: Instance)
 
 	-- Bouteille des codes, à moitié enfoncée dans un tas de sable avec des coquillages
 	P.ball("SandPile", cf * CFrame.new(20, 0.4, 22), Vector3.new(7, 2, 7), C.sand, f)
-	local bottle = P.cylinder("CodesBottle", cf * CFrame.new(20, 4, 22) * CFrame.Angles(math.rad(20), 0, 0), 8, 3.5,
+	-- (le cul de la bouteille inclinée touche le sol, sans passer dessous)
+	local bottle = P.cylinder("CodesBottle", cf * CFrame.new(20, 4.4, 22) * CFrame.Angles(math.rad(20), 0, 0), 8, 3.5,
 		Color3.fromRGB(120, 200, 150), f, { Material = M.Glass, Transparency = 0.3 })
-	P.cylinder("Cork", cf * CFrame.new(20, 4, 22) * CFrame.Angles(math.rad(20), 0, 0) * CFrame.new(0, 4.4, 0), 1, 1.6, C.wood, f)
+	P.cylinder("Cork", cf * CFrame.new(20, 4.4, 22) * CFrame.Angles(math.rad(20), 0, 0) * CFrame.new(0, 4.4, 0), 1, 1.6, C.wood, f)
 	for k = 1, 3 do
 		P.ball("Shell", cf * CFrame.new(17 + k * 1.6, 1.2, 25), Vector3.new(1, 0.5, 1), if k == 2 then C.pink else C.pearl, f)
 	end
@@ -476,11 +536,10 @@ local function buildPier(map: Instance)
 	P.part({ Name = "EndDeck", Size = Vector3.new(20, 1, 12), Material = M.WoodPlanks, Color = C.lightWood,
 		CFrame = tip * CFrame.new(0, 0.5, 0), Parent = f })
 
-	-- Pilotis jusqu'au fond, corde le long des bords
-	local pileHeight = G - SEA + 25.5
+	-- Pilotis jusqu'au sol ou au fond, corde le long des bords
 	for z = -length / 2, length / 2, 10 do
 		for _, side in { -1, 1 } do
-			P.cylinder("Piling", cf * CFrame.new(side * 5.2, 1.5 - pileHeight / 2, z), pileHeight, 1.3, C.darkWood, f, { Material = M.Wood })
+			piling((cf * CFrame.new(side * 5.2, 0, z)).Position, G + 1.5, 1.3, f)
 			P.part({ Name = "RailPost", Size = Vector3.new(0.5, 3, 0.5), Color = C.darkWood, CFrame = cf * CFrame.new(side * 4.7, 2.5, z), Parent = f })
 		end
 	end
@@ -533,7 +592,7 @@ local function buildTidePools(map: Instance)
 		P.cylinder("Rock" .. i, pos * CFrame.new(0, 0.7, 0), 1.6, 10, C.rock, f, { Material = M.Rock })
 		P.cylinder("Pool" .. i, pos * CFrame.new(0, 1.4, 0), 0.6, 7.5, C.turquoise, f,
 			{ Material = M.Glass, Transparency = 0.25, CanCollide = false })
-		P.rock(pos * CFrame.new(math.cos(a) * 6, 0, math.sin(a) * 6), 2.5, decor, rng)
+		P.rock(onGround((pos * CFrame.new(math.cos(a) * 6, 0, math.sin(a) * 6)).Position), 2.5, decor, rng)
 		if i % 2 == 0 then
 			P.starfish(pos * CFrame.new(2.2, 1.7, 1), if i % 4 == 0 then C.coral else C.gold, decor)
 		else
@@ -573,10 +632,9 @@ local function buildWreck(map: Instance)
 	local jetty = 50
 	P.part({ Name = "Jetty", Size = Vector3.new(8, 1, jetty), Material = M.WoodPlanks, Color = C.lightWood,
 		CFrame = dock * CFrame.new(0, 0.5, 9 + jetty / 2), Parent = f })
-	local pileHeight = G - SEA + 25.5
 	for z = 12, 9 + jetty, 10 do
 		for _, side in { -1, 1 } do
-			P.cylinder("Piling", dock * CFrame.new(side * 4.2, 1.5 - pileHeight / 2, z), pileHeight, 1.2, C.darkWood, f, { Material = M.Wood })
+			piling((dock * CFrame.new(side * 4.2, 0, z)).Position, G + 1.5, 1.2, f)
 		end
 	end
 	for _, x in { -3.5, 3.5 } do
@@ -591,7 +649,7 @@ local function buildWreck(map: Instance)
 
 	-- Galion englouti : coque ouverte posée sur le fond, cales avec coffres, salle du capitaine fermée.
 	-- Le mât et le drapeau déchiré dépassent de l'eau.
-	local base = CFrame.new(wreck.Position.X, SEA - 23.5, wreck.Position.Z) * CFrame.Angles(0, math.rad(30), 0)
+	local base = CFrame.new(wreck.Position.X, groundY(wreck.Position) + 0.5, wreck.Position.Z) * CFrame.Angles(0, math.rad(30), 0)
 	local wood = Color3.fromRGB(90, 70, 50)
 	local hull = P.folder("Hull", f)
 	P.part({ Name = "Deck", Size = Vector3.new(26, 1, 70), Color = wood, Material = M.Wood, CFrame = base, Parent = hull })
@@ -640,17 +698,20 @@ local function buildWreck(map: Instance)
 	local reef = P.folder("Reef", f)
 	for _ = 1, 16 do
 		local a, d = rng:NextNumber(0, math.pi * 2), rng:NextNumber(24, 48)
-		local spot = CFrame.new(wreck.Position.X + math.cos(a) * d, SEA - 24, wreck.Position.Z + math.sin(a) * d)
+		local spot = onGround(Vector3.new(wreck.Position.X + math.cos(a) * d, 0, wreck.Position.Z + math.sin(a) * d))
 		if rng:NextNumber() < 0.6 then
 			P.coral(spot, reef, rng)
 		else
 			P.seaweed(spot, reef, rng)
 		end
 	end
-	-- le mât et le drapeau dépassent de l'eau
-	local mast = P.part({ Name = "Mast", Size = Vector3.new(2, 40, 2), Color = Color3.fromRGB(110, 85, 60), Material = M.Wood,
-		CFrame = CFrame.new(wreck.Position.X, SEA + 6, wreck.Position.Z) * CFrame.Angles(0, 0, math.rad(12)), Parent = f })
-	P.part({ Name = "Flag", Size = Vector3.new(0.2, 6, 9), Color = C.gold, CFrame = mast.CFrame * CFrame.new(0, 16, 4.5), Parent = f })
+	-- le mât part du pont, penché ; lui et le drapeau dépassent de l'eau
+	local mastTop, mastBottom = SEA + 26, base.Position.Y + 0.5
+	local mastLength = (mastTop - mastBottom) / math.cos(math.rad(12))
+	local mast = P.part({ Name = "Mast", Size = Vector3.new(2, mastLength, 2), Color = Color3.fromRGB(110, 85, 60), Material = M.Wood,
+		CFrame = CFrame.new(wreck.Position.X, mastBottom, wreck.Position.Z) * CFrame.Angles(0, 0, math.rad(12)) * CFrame.new(0, mastLength / 2, 0),
+		Parent = f })
+	P.part({ Name = "Flag", Size = Vector3.new(0.2, 6, 9), Color = C.gold, CFrame = mast.CFrame * CFrame.new(0, mastLength / 2 - 4, 4.5), Parent = f })
 	P.marker(mast, "⚓", MapConfig.Zones.Wreck.name, 24)
 end
 
@@ -790,10 +851,10 @@ end
 
 local function buildLagoon(map: Instance)
 	local f = P.folder("Lagoon", map)
-	local top = G + 2 -- dessus de l'îlot
-	P.palm(CFrame.new(-2, top, 7), 20, f, rng)
-	P.palm(CFrame.new(9, top, 5), 16, f, rng)
-	P.rock(CFrame.new(-10, top, 3), 4, f, rng)
+	local top = G + LIFT -- dessus de l'îlot (voir buildTerrain)
+	P.palm(onGround(Vector3.new(-2, 0, 7)), 20, f, rng)
+	P.palm(onGround(Vector3.new(9, 0, 5)), 16, f, rng)
+	P.rock(onGround(Vector3.new(-10, 0, 3)), 4, f, rng)
 	P.marker(invisibleAnchor(CFrame.new(0, top + 20, 0), f), "🏝️", "Lagon des Événements", 4)
 	local shop = P.stall(CFrame.new(-6, top, -5) * CFrame.Angles(0, math.pi, 0), "ShellShop", C.pink, C.white, f, 6)
 	P.label(shop, "🐚 Boutique des coquillages", 8, 60)
@@ -815,16 +876,18 @@ local function buildLagoon(map: Instance)
 	P.part({ Name = "VIPRoof", Size = Vector3.new(11, 0.6, 11), Color = Color3.fromRGB(150, 90, 210), CFrame = lounge.CFrame * CFrame.new(0, 6.6, 0), Parent = f })
 	P.bench(lounge.CFrame * CFrame.new(0, 0.3, 2.5), f)
 
-	-- Passerelle depuis la place jusqu'à l'îlot, sur pilotis
+	-- Passerelle depuis la place jusque sur l'îlot, sur pilotis. Le Terrain arrondit le bord de l'îlot :
+	-- son sable est à G + LIFT jusqu'à r ≈ 10 (mesuré). La passerelle monte en pente douce pour arriver à niveau.
 	local from = Layout.point(180, MapConfig.LagoonRadius + 18)
-	local to = Layout.point(180, MapConfig.IsletRadius - 2)
+	local to = Layout.point(180, MapConfig.IsletRadius - 4) + Vector3.new(0, 0.8, 0)
 	local length = (to - from).Magnitude
 	local bridge = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
 	P.part({ Name = "Bridge", Size = Vector3.new(8, 0.8, length), Material = M.WoodPlanks, Color = C.lightWood,
 		CFrame = bridge * CFrame.new(0, 1, 0), Parent = f })
 	for z = -length / 2 + 4, length / 2 - 4, 12 do
 		for _, side in { -1, 1 } do
-			P.cylinder("Piling", bridge * CFrame.new(side * 3.6, -2.5, z), 7, 0.9, C.darkWood, f)
+			local under = (bridge * CFrame.new(side * 3.6, 0.6, z)).Position -- sous le tablier
+			piling(under, under.Y, 0.9, f)
 			P.part({ Name = "RailPost", Size = Vector3.new(0.4, 2.6, 0.4), Color = C.darkWood, CFrame = bridge * CFrame.new(side * 3.8, 2.6, z), Parent = f })
 		end
 	end
@@ -838,12 +901,12 @@ local function buildLagoon(map: Instance)
 		if angle == 180 then
 			continue -- la passerelle
 		end
-		P.palm(CFrame.new(Layout.point(angle + rng:NextNumber(-6, 6), MapConfig.LagoonRadius + 9)), rng:NextNumber(14, 20), f, rng)
+		P.palm(onGround(Layout.point(angle + rng:NextNumber(-6, 6), MapConfig.LagoonRadius + 9)), rng:NextNumber(14, 20), f, rng)
 	end
 	P.boat(CFrame.new(Layout.point(60, 70)) * CFrame.new(0, -0.6, 0) * CFrame.Angles(0, math.rad(30), 0), C.coral, f)
 	P.boat(CFrame.new(Layout.point(-120, 80)) * CFrame.new(0, -0.6, 0) * CFrame.Angles(0, math.rad(-70), 0), C.white, f)
 	for k = 1, 8 do
-		P.starfish(CFrame.new(Layout.point(k * 45 + 10, MapConfig.LagoonRadius + 4)) * CFrame.new(0, 0.05, 0),
+		P.starfish(onGround(Layout.point(k * 45 + 10, MapConfig.LagoonRadius + 4)) * CFrame.new(0, 0.05, 0),
 			if k % 2 == 0 then C.coral else C.gold, f)
 	end
 end
@@ -857,17 +920,16 @@ local function buildNature(map: Instance)
 		local a = angle + rng:NextNumber(-2, 2)
 		local pos = Layout.point(a, coast(a) - rng:NextNumber(14, 26))
 		if isFree(pos, 6) then
-			P.palm(CFrame.new(pos), rng:NextNumber(16, 24), f, rng)
+			P.palm(onGround(pos), rng:NextNumber(16, 24), f, rng)
 		end
 	end
 	-- Collines boisées
 	for _, hill in HILLS do
 		local center = Layout.point(hill[1], hill[2])
-		local height = hill[3] * 0.4
-		P.tree(CFrame.new(center + Vector3.new(0, height - 1, 0)), rng:NextNumber(9, 13), f, rng)
+		P.tree(onGround(center), rng:NextNumber(9, 13), f, rng)
 		for k = 1, 4 do
 			local a = k * math.pi / 2 + rng:NextNumber(-0.4, 0.4)
-			P.bush(CFrame.new(center + Vector3.new(math.cos(a) * hill[3] * 0.9, 0, math.sin(a) * hill[3] * 0.9)), rng:NextNumber(3, 5), f, rng)
+			P.bush(onGround(center + Vector3.new(math.cos(a) * hill[3] * 0.9, 0, math.sin(a) * hill[3] * 0.9)), rng:NextNumber(3, 5), f, rng, nil, groundY)
 		end
 	end
 	-- Buissons, fleurs, rochers et arbres semés sur la pelouse libre
@@ -881,21 +943,22 @@ local function buildNature(map: Instance)
 		if isFree(pos, 4) then
 			placed += 1
 			local roll = rng:NextNumber()
+			local spot = onGround(pos)
 			if roll < 0.4 then
-				P.bush(CFrame.new(pos), rng:NextNumber(3, 6), f, rng)
+				P.bush(spot, rng:NextNumber(3, 6), f, rng, nil, groundY)
 			elseif roll < 0.7 then
-				P.flowers(CFrame.new(pos), f, rng)
+				P.flowers(spot, f, rng)
 			elseif roll < 0.85 then
-				P.rock(CFrame.new(pos), rng:NextNumber(2, 5), f, rng)
+				P.rock(spot, rng:NextNumber(2, 5), f, rng)
 			else
-				P.tree(CFrame.new(pos), rng:NextNumber(8, 12), f, rng)
+				P.tree(spot, rng:NextNumber(8, 12), f, rng)
 			end
 		end
 	end
-	-- Récif de corail sous l'eau tout autour de l'île
+	-- Récif de corail sous l'eau tout autour de l'île, posé sur le fond
 	for _ = 1, 40 do
 		local a = rng:NextNumber(0, 360)
-		P.coral(CFrame.new(Layout.point(a, coast(a) + rng:NextNumber(30, 70)) * Vector3.new(1, 0, 1) + Vector3.new(0, SEA - 24, 0)), f, rng)
+		P.coral(onGround(Layout.point(a, coast(a) + rng:NextNumber(30, 70))), f, rng)
 	end
 end
 
@@ -978,6 +1041,7 @@ end
 function MapService.build()
 	local map = P.folder("Map", workspace)
 	buildTerrain()
+	waitForTerrain()
 	buildBorder(map)
 	buildSpawn(map)
 	buildHatchery(map)

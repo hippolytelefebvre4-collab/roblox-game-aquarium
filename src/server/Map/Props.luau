@@ -217,7 +217,8 @@ function Props.palm(cf: CFrame, height: number, parent: Instance, rng: Random)
 	local model = Props.model("Palm", parent)
 	local lean = math.rad(rng:NextNumber(10, 24)) / 6
 	local segment = height / 6
-	local c = cf * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	-- chaque tronçon déborde de 0,2 sous sa base (jointure) : on monte d'autant pour que le pied ne s'enfonce pas
+	local c = cf * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
 	for i = 1, 6 do
 		c *= CFrame.Angles(lean, 0, 0)
 		local width = 2.4 - i * 0.18
@@ -269,18 +270,26 @@ function Props.tree(cf: CFrame, size: number, parent: Instance, rng: Random)
 	return model
 end
 
-function Props.bush(cf: CFrame, size: number, parent: Instance, rng: Random, color: Color3?)
+-- groundAt (facultatif) : hauteur du sol sous un point, pour poser chaque boule sur une pente.
+function Props.bush(cf: CFrame, size: number, parent: Instance, rng: Random, color: Color3?, groundAt: ((Vector3) -> number)?)
 	local model = Props.model("Bush", parent)
+	local function base(dx: number, dz: number): CFrame
+		local at = cf * CFrame.new(dx, 0, dz)
+		return if groundAt then CFrame.new(at.X, groundAt(at.Position), at.Z) * at.Rotation else at
+	end
 	for _ = 1, 3 do
 		local s = size * rng:NextNumber(0.6, 1)
-		ball("Leaves", cf * CFrame.new(rng:NextNumber(-0.4, 0.4) * size, s * 0.3, rng:NextNumber(-0.4, 0.4) * size),
+		local dx, dz = rng:NextNumber(-0.4, 0.4) * size, rng:NextNumber(-0.4, 0.4) * size
+		-- boule de hauteur 0,8 s posée sur le sol (centre à 0,4 s)
+		ball("Leaves", base(dx, dz) * CFrame.new(0, s * 0.4, 0),
 			Vector3.new(s, s * 0.8, s), color or (if rng:NextNumber() < 0.5 then C.leaf else C.darkLeaf), model)
 	end
 	-- quelques fleurs posées dessus
 	if rng:NextNumber() < 0.5 then
 		local flower = ({ C.pink, C.gold, C.coral, C.white })[rng:NextInteger(1, 4)]
 		for _ = 1, 3 do
-			ball("Flower", cf * CFrame.new(rng:NextNumber(-0.4, 0.4) * size, size * 0.6, rng:NextNumber(-0.4, 0.4) * size),
+			local dx, dz = rng:NextNumber(-0.4, 0.4) * size, rng:NextNumber(-0.4, 0.4) * size
+			ball("Flower", base(dx, dz) * CFrame.new(0, size * 0.7, 0),
 				Vector3.new(0.8, 0.8, 0.8), flower, model, { CanCollide = false })
 		end
 	end
@@ -294,7 +303,8 @@ function Props.rock(cf: CFrame, size: number, parent: Instance, rng: Random)
 		local s = size * scale * rng:NextNumber(0.85, 1)
 		local spread = if k == 1 then 0 else size * 0.55
 		local a = rng:NextNumber(0, math.pi * 2)
-		ball("Stone", cf * CFrame.new(math.cos(a) * spread, s * 0.2, math.sin(a) * spread)
+		-- galet de hauteur 0,7 s un peu penché : centre à 0,38 s pour qu'il repose sur le sol sans s'y enfoncer
+		ball("Stone", cf * CFrame.new(math.cos(a) * spread, s * 0.38, math.sin(a) * spread)
 			* CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, math.pi), rng:NextNumber(-0.3, 0.3)),
 			Vector3.new(s, s * 0.7, s * 0.9), C.rock:Lerp(Color3.fromRGB(176, 166, 146), rng:NextNumber()), model,
 			{ Material = Enum.Material.Rock })
