@@ -1,0 +1,114 @@
+-- Ambiance de nuit côté client : lanternes qui vacillent, lucioles qui dérivent et clignotent, poussières lumineuses
+-- autour du joueur, musique d'ambiance (Config/Audio.Music).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+
+local Shared = ReplicatedStorage.Shared
+local Audio = require(Shared.Config.Audio)
+local GameConfig = require(Shared.GameConfig)
+
+local player = Players.LocalPlayer
+local Map = GameConfig.Map
+
+-- Lanternes : la lumière vacille doucement (chaque lanterne a sa phase).
+local lanterns = {}
+local function addLantern(light)
+	if light:IsA("Light") then
+		lanterns[light] = { base = light.Brightness, phase = math.random() * 100 }
+	end
+end
+for _, light in CollectionService:GetTagged("Lantern") do
+	addLantern(light)
+end
+CollectionService:GetInstanceAddedSignal("Lantern"):Connect(addLantern)
+CollectionService:GetInstanceRemovedSignal("Lantern"):Connect(function(light)
+	lanterns[light] = nil
+end)
+
+local accumulator = 0
+RunService.Heartbeat:Connect(function(dt)
+	accumulator += dt
+	if accumulator < 1 / 30 then
+		return -- 30 fois par seconde suffit pour un vacillement
+	end
+	accumulator = 0
+	local t = os.clock()
+	for light, info in lanterns do
+		local n = math.noise(t * 2.5, info.phase)
+		light.Brightness = info.base * (0.85 + n * 0.35)
+	end
+end)
+
+-- Émetteur de particules dans une boîte invisible.
+local function field(name: string, center: Vector3, size: Vector3, props)
+	local box = Instance.new("Part")
+	box.Name = name
+	box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch = true, false, false, false
+	box.Transparency = 1
+	box.Size = size
+	box.CFrame = CFrame.new(center)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	for k, v in props do
+		emitter[k] = v
+	end
+	emitter.Parent = box
+	box.Parent = workspace
+	return box
+end
+
+-- Lucioles : points jaunes qui dérivent et clignotent (transparence qui pulse sur leur durée de vie).
+local fireflies = {
+	Texture = GameConfig.texture("Glow"),
+	Color = ColorSequence.new(Color3.fromRGB(255, 240, 120), Color3.fromRGB(200, 255, 120)),
+	LightEmission = 1, LightInfluence = 0,
+	Size = NumberSequence.new(0.35),
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.3, 0.9),
+		NumberSequenceKeypoint.new(0.45, 0.1), NumberSequenceKeypoint.new(0.6, 0.8), NumberSequenceKeypoint.new(0.75, 0.05), NumberSequenceKeypoint.new(1, 1),
+	}),
+	Lifetime = NumberRange.new(5, 9), Speed = NumberRange.new(0.3, 1), SpreadAngle = Vector2.new(180, 180),
+	Rate = 14, Acceleration = Vector3.new(0, 0.05, 0), Drag = 0.5,
+	RotSpeed = NumberRange.new(-30, 30),
+}
+local lake = Map.LakeCenter
+field("Fireflies", Vector3.new(lake.X, Map.GroundY + 4, lake.Z), Vector3.new(Map.LakeRadius * 2.2, 6, Map.LakeRadius * 2.2), fireflies)
+local spawnFlies = table.clone(fireflies)
+spawnFlies.Rate = 6
+field("FirefliesSpawn", Vector3.new(0, Map.GroundY + 3, -30), Vector3.new(110, 5, 90), spawnFlies)
+local plotFlies = table.clone(fireflies)
+plotFlies.Rate = 6
+field("FirefliesPlots", Vector3.new(Map.PlotOrigin.X + Map.PlotSpacing * 1.5, Map.GroundY + 4, 0), Vector3.new(Map.PlotSpacing * 4 + 40, 6, 160), plotFlies)
+
+-- Poussières lumineuses qui suivent le joueur (fines, bleutées).
+local dust = field("Dust", Vector3.zero, Vector3.new(50, 18, 50), {
+	Texture = GameConfig.texture("Sparkle"),
+	Color = ColorSequence.new(Color3.fromRGB(180, 210, 255)),
+	LightEmission = 1, LightInfluence = 0,
+	Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.12), NumberSequenceKeypoint.new(1, 0) }),
+	Transparency = NumberSequence.new(0.3),
+	Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(0.1, 0.4), SpreadAngle = Vector2.new(180, 180), Rate = 18,
+})
+RunService.Heartbeat:Connect(function()
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		dust.CFrame = CFrame.new(hrp.Position + Vector3.new(0, 4, 0))
+	end
+end)
+
+-- Musique d'ambiance
+if Audio.Music ~= 0 then
+	local music = Instance.new("Sound")
+	music.SoundId = "rbxassetid://" .. Audio.Music
+	music.Looped = true
+	music.Volume = Audio.MusicVolume
+	music.Parent = SoundService
+	music:Play()
+end
+
+return {}

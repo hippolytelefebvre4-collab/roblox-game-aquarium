@@ -1,34 +1,71 @@
-# Économie : progression attendue
+# Économie
 
-Simulation (60 parties, script maison) avec les valeurs actuelles de `src/shared/Config` :
-joueur **en ligne en continu**, 3 couveuses, 10 places, il achète l'œuf le plus cher qu'il peut payer **et qui est en stock**
-(réassort toutes les 5 min, stock limité par joueur), vend son poisson le moins rentable quand l'aquarium est plein.
-**Sans** améliorations, pêche, bassins, épave, roue, quêtes, calendrier ni hors ligne : c'est donc un **plafond pessimiste**.
+Tout l'équilibrage est dans `src/shared/GameConfig.luau`. La boucle : **pêcher → remplir l'aquarium → gagner des pièces → acheter une meilleure canne**.
 
-| Rareté | Premier poisson (médiane) | Source principale |
+## Rareté et chance
+
+Chaque rareté a une cote « 1 sur X » avec la canne de base. La chance de la canne divise X : `p = min(1, chance / X)`.
+Les raretés sont tirées de la plus rare à la plus commune (une seule à la fois), donc avec une chance ≥ 4 il n'y a plus de Communs.
+`SelfCheck` (Studio) tire 100 000 lancers par canne et vérifie l'écart aux cotes attendues.
+
+| Rareté | Bambou ×1 | Saule ×1,3 | Océan ×1,8 | Néon ×2,5 | Lave ×3,5 | Aurore ×5 | Céleste ×8 |
+|---|---|---|---|---|---|---|---|
+| Peu commun | 1/4 | 1/3 | 1/3 | 1/2 | 1/2 | 1/2 | 1/2 |
+| Rare | 1/15 | 1/12 | 1/9 | 1/6 | 1/5 | 1/3 | 1/2 |
+| Épique | 1/75 | 1/58 | 1/42 | 1/30 | 1/22 | 1/15 | 1/10 |
+| Légendaire | 1/500 | 1/385 | 1/278 | 1/200 | 1/143 | 1/100 | 1/63 |
+| Mythique | 1/5 000 | 1/3 846 | 1/2 778 | 1/2 000 | 1/1 429 | 1/1 000 | 1/625 |
+
+(Mesuré sur 100 000 lancers. La carte affiche la cote de l'**espèce** : celle de la rareté × le nombre d'espèces de cette rareté.)
+
+## Poissons
+
+18 espèces (5 Communs, 4 Peu communs, 3 Rares, 3 Épiques, 2 Légendaires, 1 Mythique). Le poids est tiré entre un min et un max,
+penché vers les petits poids (`WeightSkew`). Valeur et revenu sont multipliés par un facteur de poids de ×0,6 (plus léger) à ×1,8 (plus lourd).
+
+| Rareté | Valeur de vente | Revenu dans l'aquarium |
 |---|---|---|
-| Commun | tout de suite (œuf de bienvenue, 10 s) | Œuf de Lagon (50 🪙) |
-| Peu commun | ~2 min | Œuf de Lagon (15 %) puis Récif |
-| Rare | ~18 min | Œuf de Récif (10 %), Œuf du Large (37 %) |
-| Épique | ~2 h 20 | Œuf du Large (3 %), Œuf Abyssal (40 %, niveau 10) |
-| Légendaire | ~9 h | Œuf Abyssal (9,5 %), Œuf Doré (28 %, niveau 20) — **et le jour 7 du calendrier en garantit un** |
-| Mythique | ~20 h (seulement 23 % des parties en 60 h) | Œuf Abyssal (0,5 %), Œuf Doré (2 %), série de 60 jours |
-| Secret | événements uniquement (0,1 % de l'Œuf d'Événement) | Œuf d'Événement, croisement secret |
+| Commun | 10 – 26 | 0,5 – 1,2 /s |
+| Peu commun | 70 – 120 | 5 – 8 /s |
+| Rare | 450 – 650 | 25 – 35 /s |
+| Épique | 3 000 – 4 500 | 120 – 180 /s |
+| Légendaire | 30 000 – 40 000 | 900 – 1 200 /s |
+| Mythique | 400 000 | 10 000 /s |
 
-Le goulot n'est pas l'argent mais le **stock** : l'Œuf Abyssal n'est en stock qu'à 5 % des réassorts (≈ 1 fois par 100 min)
-et l'Œuf Doré à 1 % (≈ 1 fois par 8 h).
+## Aquarium
 
-## Ce que les autres sources changent
+Un aquarium par joueur (8 parcelles). Le revenu total = somme des revenus des poissons placés × multiplicateur du niveau.
+Hors ligne : 50 % du revenu, 8 h maximum.
 
-- **Calendrier** : Légendaire garanti au jour 7, Abyssal au jour 14, Doré au jour 30, Mythique au jour 60.
-- **Pêche / bassins / épave** : Œufs Nocturnes et de l'Épave (Rares/Épiques) sans dépendre du stock.
-- **Améliorations** (Filtre, Chauffage) : croissance et incubation jusqu'à ~×2 → les temps ci-dessus baissent d'environ 30-40 %.
-- **Quêtes** : Œuf Abyssal à l'étape 20 de l'histoire (≈ 1re heure) → premier Épique souvent avant 1 h.
+| Niveau | Places | Revenu | Prix |
+|---|---|---|---|
+| 1 | 5 | ×1 | — |
+| 2 | 8 | ×1,25 | 500 |
+| 3 | 12 | ×1,5 | 3 000 |
+| 4 | 16 | ×2 | 15 000 |
+| 5 | 22 | ×2,5 | 75 000 |
+| 6 | 30 | ×3 | 300 000 |
+| 7 | 40 | ×4 | 1 500 000 |
+| 8 | 50 | ×5 | 6 000 000 |
 
-## Réglages proposés si les tests montrent un rythme trop lent
+## Cannes
 
-1. `Eggs.AbyssEgg.stock.chance` 0,05 → 0,08 (premier Épique ~1 h 30, Légendaire ~6 h).
-2. `Eggs.GoldenEgg.stock.chance` 0,01 → 0,02.
-3. Ne pas toucher aux Mythiques : ils doivent rester un objectif de plusieurs jours.
+| Canne | Prix | Chance | Attente de touche |
+|---|---|---|---|
+| Bambou | offerte | ×1 | ×1 (3 – 8 s) |
+| Saule | 750 | ×1,3 | ×0,9 |
+| Océan | 6 000 | ×1,8 | ×0,8 |
+| Néon | 40 000 | ×2,5 | ×0,7 |
+| Lave | 250 000 | ×3,5 | ×0,6 |
+| Aurore | 1 500 000 | ×5 | ×0,5 |
+| Céleste | 10 000 000 | ×8 | ×0,4 |
 
-Relancer la simulation après un changement : demander à Claude « relance la simulation économique ».
+## Progression attendue
+
+- **Premières minutes** : Communs et Peu communs ; un Peu commun placé rapporte autant que 6 à 10 Communs.
+  L'aquarium niveau 2 (500) et la Canne de Saule (750) s'achètent en quelques minutes.
+- **Première heure** : quelques Rares (≈ 30 /s chacun) remplissent l'aquarium ; Océan puis Néon.
+- **Long terme** : chaque palier de canne coûte ≈ 6 fois le précédent, chaque niveau d'aquarium ≈ 4 à 5 fois.
+  Un Légendaire (≈ 1 000 /s) change l'échelle de la partie ; le Mythique est le trophée.
+
+Inventaire : 100 poissons maximum ; au-delà, la prise est vendue automatiquement (la carte le dit).

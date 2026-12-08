@@ -1,10 +1,12 @@
-# Grow an Aquarium (titre provisoire)
+# Pêche & Aquarium (titre provisoire)
 
-Jeu Roblox cozy : élève des poissons qui grandissent en temps réel, même hors ligne, revends-les, achète de nouveaux œufs.
+Jeu Roblox de pêche, de nuit au bord d'un lac : pêche des poissons de plus en plus rares, place-les dans ton aquarium
+pour gagner des pièces chaque seconde (même hors ligne), puis achète de meilleures cannes.
 
 Tout le jeu est en code (projet [Rojo](https://rojo.space)). Il n'y a aucun fichier `.rbxl` à maintenir.
 
 ## Lancer le jeu
+
 
 1. Installer Rojo (par exemple `rokit add rojo-rbx/rojo`) et le plugin Rojo dans Roblox Studio.
 2. Dans ce dossier : `rojo serve`
@@ -14,9 +16,10 @@ Tout le jeu est en code (projet [Rojo](https://rojo.space)). Il n'y a aucun fich
 Pour tester les sauvegardes dans Studio : *Game Settings → Security → Enable Studio Access to API Services*
 (la place doit être publiée). Sans ça, le jeu marche mais ne sauvegarde pas.
 
-Réglage obligatoire dans *Game Settings* : **8 joueurs maximum** par serveur (8 parcelles).
+Tester en Studio (ignoré en jeu publié) : `src/shared/Config/Dev.luau` → `FastBite` (touche en 1 s), `StartCoins`, `ForceRarity`.
+En jeu, **Maj + 1 à 6** force la rareté du prochain poisson (1 = Commun … 6 = Mythique).
+Dans la barre de commande : `workspace:SetAttribute("DevAutoFish", true)` ferre et tire tout seul.
 
-Tester plus vite en Studio : `src/shared/Config/Dev.luau` → `TimeScale = 10` (croissance et éclosions ×10,
 ignoré en jeu publié). Remettre `1` avant de publier.
 
 ## Mise à jour automatique de la place
@@ -38,16 +41,15 @@ Réglage, une seule fois :
 Si la publication échoue avec *409 Server is busy* : fermer la place dans Studio, puis relancer le workflow.
 
 Attention : la publication **remplace** la place. Tout ce qui est ajouté à la main dans Studio est écrasé.
-
 ## Organisation du code
 
 | Dossier | Contenu |
 |---|---|
-| `src/shared/Config` | **Tout l'équilibrage** : `Fish`, `Eggs`, `Rarities`, `Mutations`, `Economy`, `Aquarium`, `Upgrades`, `Decorations`, `Levels`, `Breeding`, `Quests`, `Index`, `Fishing`, `TidePools`, `Wreck`, `Wheel`, `Daily`, `Codes`, `World`, `Social`, `Events` (événements, week-ends, saisons), `Monetization` (ids Robux), `Audio`, `Map`, `Net` (anti-spam par remote), `Data`, `Dev` |
-| `src/shared` | `Growth` (croissance et revenu depuis des horodatages), `Bonuses` (améliorations, beauté, passes), `EventClock`, `World` (jour/nuit, météo), `Rewards`, `IndexProgress`, `Layout`, `Net`, `Weighted`, `Format`, `Util` |
-| `src/server/Map` | `Props` : décor réutilisable (palmiers, lampadaires, étals, barrières, PNJ, panneaux de lieu) utilisé par `MapService` et les parcelles |
-| `src/server/Services` | Données : `DataService` (ProfileStore, migrations) · Monde : `MapService`, `WorldService`, `ClockService` · Aquarium : `AquariumService`, `EggService`, `FishService`, `IncomeService`, `UpgradeService`, `DecorationService`, `BreedingService`, `RebirthService` · Sources d'œufs : `ShopService`, `FishingService`, `TidePoolService`, `WreckService`, `WheelService`, `DailyService`, `CodesService` · Progression : `ProgressService` (relais), `LevelService`, `QuestService`, `IndexService`, `RewardService` · Social : `SocialService`, `TradeService`, `AnnounceService`, `LeaderboardService` · `EventService`, `MonetizationService`, `AnalyticsService` |
-| `src/server` | `init.server` (arrivée des joueurs), `SelfCheck` (vérifications en Studio), `Packages/ProfileStore` |
-| `src/client/Controllers` | Un contrôleur par écran : `Hud`, `UI`, `State`, `Shop`, `Incubators`, `Fish`, `Inventory`, `Fishing`, `Tides`, `Wheel`, `Daily`, `Codes`, `World`, `Index`, `Dive`, `Upgrades`, `Decorations`, `Breeding`, `Rebirth`, `Quests` (tutoriel), `Social`, `Trade`, `Store`, `Events`, `Settings` (musique), `FX` |
+| `src/shared/GameConfig.luau` | **Tout l'équilibrage** : raretés, poissons, cannes, mini-jeu, aquarium, économie, carte, effets par rareté, textures |
+| `src/shared` | `Odds` (tirages, cotes « 1 sur X », valeur et revenu), `RodModel` et `FishModel` (modèles 3D en code), `Layout`, `Net`, `Weighted`, `Format`, `Util`, `Config/Net` (anti-spam par remote), `Config/Audio`, `Config/Dev` |
+| `src/server/Services` | `DataService` (ProfileStore), `MapService` (lac, ponton, boutique, nuit), `AquariumService` (8 parcelles), `IncomeService` (revenu et hors ligne), `FishingService` (tirage au lancer, validation du mini-jeu), `InventoryService` (vente), `RodService` (achat, canne en main) |
+| `src/server` | `init.server` (arrivée des joueurs, téléportation), `SelfCheck` (vérifications et 100 000 lancers par canne en Studio), `Map/Props`, `Packages/ProfileStore` |
+| `src/client/Controllers` | `Tween`, `UIKit` (panneaux, boutons, fenêtres, notifications), `VFX` (effets monde, caméra, écran), `Hud`, `Inventory`, `Shop`, `RodShowcase` (socles et présentation d'achat), `Fishing` (lancer, mini-jeu), `RarityReveal` (moments de rareté), `Fish` (poissons qui nagent), `Ambience`, `Preview`, `State` |
 | `src/replicatedfirst` | Écran de chargement |
-| `docs` | `ECONOMIE.md` (progression attendue), `LANCEMENT.md` (ids à remplir, formats d'images, notifications) |
+| `assets/vfx` | `make_vfx.js` : textures d'effets et icônes en PNG |
+| `docs` | `ECONOMIE.md` (cotes, prix, progression), `LANCEMENT.md` (textures à importer, réglages) |
