@@ -1,11 +1,11 @@
 -- Modèles 3D des poissons (bassins, compagnons) : style cartoon low-poly, une silhouette par famille d'espèces.
--- Seuls les visuels sont ici : identifiants, raretés et valeurs restent dans Config.Fish.
+-- Seuls les visuels sont ici : identifiants, raretés et valeurs restent dans GameConfig.
 --
 -- Un « rig » = des pièces ancrées et leur position de repos par rapport à un repère (nez vers -Z, dos vers +Y),
 -- pour une longueur donnée. FishModel.pose place tout le poisson en un seul BulkMoveTo et fait onduler queue,
 -- nageoires, tentacules ou bras. 8 à 16 pièces par poisson.
 
-local Rarities = require(script.Parent.Config.Rarities)
+local GameConfig = require(script.Parent.GameConfig)
 
 local FishModel = {}
 
@@ -17,7 +17,7 @@ local function c(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
 
--- Silhouette et détails par espèce (couleur principale : Config.Fish). Valeurs en fraction de la longueur.
+-- Silhouette et détails par espèce (couleur principale : GameConfig.Fish). Valeurs en fraction de la longueur.
 --   kind     : famille de silhouette
 --   w, h     : largeur et hauteur du corps
 --   accent   : couleur des bandes / taches / nageoires ; stripes : positions Z des bandes
@@ -31,23 +31,16 @@ local SPECS = {
 	Angelfish = { kind = "disc", w = 0.2, h = 0.85, accent = BLACK, stripes = { -0.15, 0.12 }, longFins = true },
 	Seahorse = { kind = "seahorse" },
 	BlueTang = { kind = "fish", w = 0.3, h = 0.7, accent = BLACK, swoosh = true, fin = c(255, 220, 40) },
-	HermitCrab = { kind = "crab", shell = c(240, 200, 150) },
 	Butterflyfish = { kind = "disc", w = 0.2, h = 0.75, accent = BLACK, eyeSpot = true, fin = c(255, 200, 60) },
-	Sunfish = { kind = "disc", w = 0.3, h = 0.95, fin = c(170, 170, 200), truncated = true },
 	Stingray = { kind = "ray", accent = c(120, 100, 85), dots = true },
 	Lanternfish = { kind = "fish", w = 0.34, h = 0.48, lure = true, accent = c(150, 255, 230), dots = true },
 	RubyJelly = { kind = "jelly" },
-	MandarinOctopus = { kind = "octopus", accent = c(255, 220, 160) },
 	CoralTurtle = { kind = "turtle", shell = c(60, 140, 100), coral = { c(255, 120, 150), c(255, 200, 80), c(120, 220, 255) } },
-	MiniWhaleShark = { kind = "shark", accent = WHITE, dots = true },
 	GhostFish = { kind = "fish", w = 0.34, h = 0.5, ghost = true, bigTail = true },
 	LeafySeadragon = { kind = "seahorse", leafy = true },
 	BabyKraken = { kind = "octopus", accent = c(255, 120, 200), big = true },
 	CelestialManta = { kind = "ray", manta = true, accent = c(255, 255, 200), stars = true },
-	AncientCoelacanth = { kind = "fish", w = 0.38, h = 0.45, accent = c(230, 230, 240), dots = true, lobed = true },
 	PearlLeviathan = { kind = "serpent", accent = c(200, 230, 255), pearly = true },
-	AbyssSiren = { kind = "serpent", accent = c(255, 200, 240), crest = true },
-	EternalRainbow = { kind = "fish", w = 0.36, h = 0.6, bigTail = true, accent = WHITE },
 }
 
 ---------------------------------------------------------------- Construction
@@ -437,7 +430,7 @@ end
 
 ---------------------------------------------------------------- API
 
--- Construit le rig d'une espèce (table de Config.Fish) pour une longueur donnée.
+-- Construit le rig d'une espèce (table de GameConfig.Fish) pour une longueur donnée.
 function FishModel.build(species, length: number, name: string?)
 	local spec = SPECS[species.id] or { kind = "fish", w = 0.38, h = 0.5 }
 	local b = newBuilder(length, species.color)
@@ -453,7 +446,7 @@ function FishModel.build(species, length: number, name: string?)
 	rig.kind = spec.kind
 
 	-- Rareté visible : brillance dès Rare, aura lumineuse et nageoires lumineuses dès Légendaire.
-	local rarity = Rarities.ById[species.rarity]
+	local rarity = GameConfig.RaritiesById[species.rarity]
 	local order = if rarity then rarity.order else 1
 	if order >= 3 then
 		for _, p in rig.skin do
@@ -508,7 +501,14 @@ function FishModel.pose(rig, root: CFrame, t: number, speed: number?)
 			cfBuffer[i] = root * rest
 		end
 	end
-	workspace:BulkMoveTo(rig.parts, cfBuffer, Enum.BulkMoveMode.FireCFrameChanged)
+	if rig.model and rig.model:IsDescendantOf(workspace) then
+		workspace:BulkMoveTo(rig.parts, cfBuffer, Enum.BulkMoveMode.FireCFrameChanged)
+	else
+		-- aperçu dans un ViewportFrame : BulkMoveTo ne vise que le Workspace
+		for i, p in rig.parts do
+			p.CFrame = cfBuffer[i]
+		end
+	end
 end
 
 return FishModel
