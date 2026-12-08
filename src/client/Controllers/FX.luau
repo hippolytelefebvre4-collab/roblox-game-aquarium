@@ -55,7 +55,7 @@ function FX.coins(count: number?)
 		task.delay(i * 0.05, function()
 			local coin = UI.make("TextLabel", {
 				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + (math.random() - 0.5) * 0.2, 0.5 + (math.random() - 0.5) * 0.2),
-				Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, TextSize = 30, Text = "🪙", ZIndex = 28,
+				Size = UDim2.fromOffset(36, 36), BackgroundTransparency = 1, TextSize = 30, Text = "💰", ZIndex = 28,
 			}, UI.gui)
 			TweenService:Create(coin, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 				Position = UDim2.new(0.5, -60, 0, 75), TextTransparency = 0.3,

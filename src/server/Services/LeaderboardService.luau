@@ -30,7 +30,7 @@ end
 local function boards(now: number)
 	local week = (Util.day(now) + 3) // 7
 	return {
-		{ store = "LB_Richest", value = function(data) return data.TotalCoinsEarned end, format = function(v) return v .. " 🪙" end },
+		{ store = "LB_Richest", value = function(data) return data.TotalCoinsEarned end, format = function(v) return v .. " 💰" end },
 		{ store = "LB_Collection", value = function(data) local n = 0 for _ in data.Index do n += 1 end return n end, format = function(v) return v .. " espèces" end },
 		{ store = "LB_Likes_" .. week, value = function(data) return SocialService.weeklyLikes(data, now) end, format = function(v) return v .. " ❤️" end },
 		{ store = "LB_Biggest", value = LeaderboardService.biggest, format = function(v) return string.format("%.2f m", v / 100) end },

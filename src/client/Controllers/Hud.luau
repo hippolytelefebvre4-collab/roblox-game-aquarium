@@ -1,18 +1,21 @@
 -- HUD permanent : pièces, perles, et rangée de boutons en bas (mobile d'abord : rien d'important dans les coins hauts).
 -- Les autres contrôleurs ajoutent leurs boutons avec Hud.addButton.
 
+local TweenService = game:GetService("TweenService")
+
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 
 local Hud = {}
 
--- Monnaies : deux pastilles en haut au centre, icône qui dépasse à gauche.
+-- Monnaies : deux pastilles en haut au centre, icône qui dépasse à gauche (écart assez grand pour
+-- que l'icône des perles ne morde pas sur la pastille des pièces). Barre d'XP en dessous (Upgrades).
 local top = UI.make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 7, 0, 52), Size = UDim2.fromOffset(406, 50),
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 7, 0, 52), Size = UDim2.fromOffset(424, 50),
 	BackgroundTransparency = 1,
 }, UI.gui)
 UI.make("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 26), SortOrder = Enum.SortOrder.LayoutOrder,
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 44), SortOrder = Enum.SortOrder.LayoutOrder,
 }, top)
 
 local function currency(icon: string, emoji: string, order: number)
@@ -27,31 +30,116 @@ local function currency(icon: string, emoji: string, order: number)
 		TextXAlignment = Enum.TextXAlignment.Left, TextSize = 26, Text = "…",
 	}, pill)
 end
-local coins = currency("coin", "🪙", 1)
-local pearls = currency("pearl", "⚪", 2)
+local coins = currency("coin", "💰", 1)
+local pearls = currency("pearl", "🦪", 2)
+
+---------------------------------------------------------------- Barre du bas
+
+-- Boutons gardés dans la barre ; les autres vont dans le tiroir « Plus ».
+local MAIN = { Inventaire = true, ["Améliorer"] = true, Nourrir = true, Index = true, ["Quêtes"] = true, Boutique = true }
 
 -- Rangée de tuiles en bas, défilable au doigt quand l'écran est trop étroit (mobile).
 local bar = UI.make("ScrollingFrame", {
-	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -24, 0, 96),
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -24, 0, 104),
 	BackgroundTransparency = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X,
 	ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 4, ElasticBehavior = Enum.ElasticBehavior.Always,
 }, UI.gui)
 UI.make("UIListLayout", {
 	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
-	HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Top,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Bottom,
 }, bar)
 
--- Tuile : icône en haut, nom en bas. Le texte reçu commence par un emoji (« 🏠 Maison ») :
--- l'emoji sert si l'icône n'a pas encore d'image dans UI.Icons. Le bouton n'affiche que le nom.
-function Hud.addButton(text: string, order: number, onClick, icon: string?)
+-- Tiroir « Plus » : panneau au-dessus de la barre, fermé par défaut.
+local drawer = UI.make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.fromOffset(0, 104),
+	AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.1, Visible = false, ZIndex = 5,
+}, UI.gui)
+drawer.UICorner.CornerRadius = UDim.new(0, 18)
+UI.make("UIStroke", { Color = UI.Stroke, Thickness = 3 }, drawer)
+UI.make("UIPadding", {
+	PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
+}, drawer)
+UI.make("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+}, drawer)
+
+local function tile(text: string, order: number, parent: Instance, onClick, icon: string?)
 	local emoji, label = string.match(text, "^(%S+)%s+(.+)$")
 	local button = UI.button({
 		Size = UDim2.fromOffset(84, 84), BackgroundColor3 = UI.Tile, TextSize = 14, Text = label or "",
 		TextYAlignment = Enum.TextYAlignment.Bottom, LayoutOrder = order,
-	}, bar, onClick)
+	}, parent, onClick)
 	button.UICorner.CornerRadius = UDim.new(0, 16)
 	UI.icon(icon, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(48, 48) },
 		button, emoji or text)
+	return button
+end
+
+local plusButton = tile("➕ Plus", 99, bar, function()
+	drawer.Visible = not drawer.Visible
+end)
+
+-- Pastille animée posée sur une tuile (ex. « Cadeau dispo ! »). Les tuiles du tiroir la recopient sur « Plus ».
+local badges: { [GuiObject]: Frame } = {}
+local inDrawer: { [GuiObject]: boolean } = {}
+
+local function makeBadge(button: GuiObject): Frame
+	local badge = UI.make("Frame", {
+		Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = UI.Coral, ZIndex = 6, Visible = false,
+	}, button)
+	badge.UICorner.CornerRadius = UDim.new(0.5, 0)
+	UI.make("UIStroke", { Color = UI.Ink, Thickness = 2 }, badge)
+	UI.make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, badge)
+	UI.make("TextLabel", {
+		Name = "Text", Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1,
+		TextSize = 13, ZIndex = 6,
+	}, badge)
+	local scale = UI.make("UIScale", {}, badge)
+	TweenService:Create(scale, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.15 }):Play()
+	return badge
+end
+
+local function setBadge(button: GuiObject, text: string?)
+	local badge = badges[button] or makeBadge(button)
+	badges[button] = badge
+	badge.Visible = text ~= nil
+	badge.Text.Text = text or ""
+end
+
+local function refreshPlusBadge()
+	local any = false
+	for button, badge in badges do
+		any = any or (inDrawer[button] == true and badge.Visible)
+	end
+	setBadge(plusButton, if any then "!" else nil)
+end
+
+-- Affiche (texte) ou retire (nil) une pastille sur un bouton de la barre.
+function Hud.setBadge(button: GuiObject, text: string?)
+	setBadge(button, text)
+	refreshPlusBadge()
+end
+
+-- Tuile : icône en haut, nom en bas. Le texte reçu commence par un emoji (« 🏠 Maison ») :
+-- l'emoji sert si l'icône n'a pas encore d'image dans UI.Icons. Le bouton n'affiche que le nom.
+Hud.buttons = {} -- [nom affiché] = tuile (ex. Hud.buttons.Nourrir), pour les pastilles du tutoriel
+
+function Hud.addButton(text: string, order: number, onClick, icon: string?)
+	local label = string.match(text, "^%S+%s+(.+)$") or text
+	if MAIN[label] then
+		Hud.buttons[label] = tile(text, order, bar, onClick, icon)
+		return Hud.buttons[label]
+	end
+	local button = tile(text, order, drawer, function()
+		drawer.Visible = false
+		if onClick then
+			onClick()
+		end
+	end, icon)
+	inDrawer[button] = true
+	Hud.buttons[label] = button
 	return button
 end
 
@@ -67,25 +155,98 @@ State.watch(function()
 	pearls.Text = thousands(State.data.Pearls)
 end)
 
--- Colonne d'informations à gauche (réassort, marée, cadeaux de temps de jeu...).
+---------------------------------------------------------------- Colonne de gauche
+
+-- Colonne d'informations à gauche : étape de quête, minuteurs (repliés), boutons de cadeau.
 local infos = UI.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.45, 0), Size = UDim2.fromOffset(230, 0),
 	AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 }, UI.gui)
 UI.make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, infos)
 
+-- Minuteurs : repliés, une petite pastille ronde par minuteur (icône + chrono) ; un toucher déplie la liste complète.
+local timers = UI.make("Frame", {
+	Size = UDim2.fromOffset(230, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 1,
+}, infos)
+UI.make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, timers)
+
+local expanded = false
+local header = UI.button({
+	Size = UDim2.fromOffset(108, 30), BackgroundColor3 = UI.Panel, TextSize = 15, Text = "⏱ Minuteurs +", LayoutOrder = 0,
+}, timers)
+local chips = UI.make("TextButton", {
+	Size = UDim2.fromOffset(230, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", LayoutOrder = 1,
+}, timers)
+UI.make("UIGridLayout", {
+	CellSize = UDim2.fromOffset(108, 32), CellPadding = UDim2.fromOffset(6, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+}, chips)
+local full = UI.make("TextButton", {
+	Size = UDim2.fromOffset(230, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "",
+	LayoutOrder = 2, Visible = false,
+}, timers)
+UI.make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, full)
+
+local function setExpanded(value: boolean)
+	expanded = value
+	chips.Visible = not value
+	full.Visible = value
+	header.Text = if value then "⏱ Minuteurs –" else "⏱ Minuteurs +"
+end
+header.Activated:Connect(function()
+	setExpanded(not expanded)
+end)
+chips.Activated:Connect(function()
+	setExpanded(true)
+end)
+full.Activated:Connect(function()
+	setExpanded(false)
+end)
+
+-- Version courte d'un texte de minuteur : son emoji et son chrono (ou « ! » quand c'est prêt).
+local function short(text: string): (string, string)
+	local line = string.match(text, "^[^\n]*") or ""
+	local emoji = string.match(line, "^(%S+)") or "•"
+	local clock = nil
+	for c in string.gmatch(line, "%d+:%d%d[:%d]*") do
+		clock = c
+	end
+	return emoji, clock or (if string.find(line, "!") then "!" else "…")
+end
+
+-- Minuteur : le contrôleur écrit dans le libellé complet renvoyé ; la pastille compacte le recopie.
 function Hud.addInfo(text: string, order: number?)
 	local label = UI.make("TextLabel", {
 		Size = UDim2.fromOffset(230, 36), BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.15, TextSize = 17,
 		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Text = text, LayoutOrder = order or 0,
-	}, infos)
+	}, full)
 	UI.make("UICorner", { CornerRadius = UDim.new(0, 18) }, label)
 	UI.make("UIStroke", { Color = UI.Stroke, Transparency = 0.4, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, label)
 	UI.make("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 8) }, label)
+
+	local chip = UI.make("Frame", { BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.15, LayoutOrder = order or 0 }, chips)
+	chip.UICorner.CornerRadius = UDim.new(0.5, 0)
+	UI.make("UIStroke", { Color = UI.Stroke, Transparency = 0.4, Thickness = 2 }, chip)
+	local round = UI.make("Frame", {
+		Position = UDim2.fromOffset(2, 2), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = UI.Panel,
+	}, chip)
+	round.UICorner.CornerRadius = UDim.new(0.5, 0)
+	local icon = UI.icon(nil, { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(20, 20) }, round, "")
+	local clock = UI.make("TextLabel", {
+		Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -40, 1, 0), BackgroundTransparency = 1, TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, chip)
+
+	local function mirror()
+		icon.Text, clock.Text = short(label.Text)
+		chip.Visible = label.Visible and label.Text ~= ""
+	end
+	label:GetPropertyChangedSignal("Text"):Connect(mirror)
+	label:GetPropertyChangedSignal("Visible"):Connect(mirror)
+	mirror()
 	return label
 end
 
--- Bouton dans la colonne d'informations (ex. : cadeau prêt).
+-- Bouton dans la colonne d'informations (ex. : cadeau prêt), toujours visible même minuteurs repliés.
 function Hud.addInfoButton(text: string, order: number?, onClick)
 	return UI.button({
 		Size = UDim2.fromOffset(230, 40), BackgroundColor3 = UI.Green, TextSize = 17, Text = text, LayoutOrder = order or 0,

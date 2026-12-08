@@ -46,7 +46,7 @@ local function openInvites()
 	clear(inviteList)
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
-			UI.button({ Size = UDim2.new(1, -8, 0, 44), TextSize = 18, Text = "🤝 " .. other.DisplayName }, inviteList, function()
+			UI.button({ Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = UI.Green, TextSize = 18, Text = "🤝 " .. other.DisplayName }, inviteList, function()
 				if UI.feedback(Net.request("TradeInvite", other.UserId), "Invitation envoyée à " .. other.DisplayName .. ".") then
 					UI.close(inviteWindow)
 				end
@@ -114,7 +114,7 @@ local function itemText(item): (string, Color3)
 	local mutation = item.Mutation and Mutations.ById[item.Mutation]
 	local text = species.name .. (if mutation then " · " .. mutation.name else "")
 	if item.Value then
-		text ..= " · ~" .. Hud.thousands(item.Value) .. " 🪙"
+		text ..= " · ~" .. Hud.thousands(item.Value) .. " 💰"
 	end
 	return text, Rarities.ById[species.rarity].color
 end

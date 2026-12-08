@@ -272,7 +272,7 @@ State.watch(function()
 			button.Text = "🔒 Niveau " .. rod.level
 			button.BackgroundColor3 = UI.Grey
 		else
-			button.Text = Hud.thousands(rod.price) .. " 🪙"
+			button.Text = Hud.thousands(rod.price) .. " 💰"
 			button.BackgroundColor3 = if State.data.Coins >= rod.price then UI.Green else UI.Grey
 		end
 	end

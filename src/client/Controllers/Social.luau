@@ -33,7 +33,7 @@ local function refreshVisits()
 	end
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
-			UI.button({ Size = UDim2.new(1, -8, 0, 44), TextSize = 18, Text = "🐠 Aquarium de " .. other.DisplayName }, list, function()
+			UI.button({ Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = UI.Green, TextSize = 18, Text = "🐠 Aquarium de " .. other.DisplayName }, list, function()
 				if UI.feedback(Net.request("VisitPlot", other.UserId)) then
 					UI.close(window)
 				end

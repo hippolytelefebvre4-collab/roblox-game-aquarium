@@ -105,17 +105,21 @@ end)
 
 ---------------------------------------------------------------- Notifications d'expérience
 
--- Bouton visible seulement si le joueur peut encore activer les notifications (choix du joueur, jamais forcé).
+-- Bouton proposé une seule fois par session (choix du joueur, jamais forcé) : il disparaît après un clic
+-- ou au bout de 30 s. Une fois que le joueur a répondu, Roblox ne permet plus de le reproposer.
 local notifyButton = Hud.addInfoButton("🔔 Activer les notifications", 40, function()
 	pcall(ExperienceNotificationService.PromptOptIn, ExperienceNotificationService)
 end)
 notifyButton.Visible = false
+notifyButton.Activated:Connect(function()
+	notifyButton:Destroy()
+end)
 task.spawn(function()
 	local ok, can = pcall(ExperienceNotificationService.CanPromptOptInAsync, ExperienceNotificationService)
-	notifyButton.Visible = ok and can == true
-end)
-ExperienceNotificationService.OptInPromptClosed:Connect(function()
-	notifyButton.Visible = false
+	if notifyButton.Parent and ok and can == true then
+		notifyButton.Visible = true
+		task.delay(30, notifyButton.Destroy, notifyButton)
+	end
 end)
 
 return {}

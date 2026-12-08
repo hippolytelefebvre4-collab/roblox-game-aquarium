@@ -21,9 +21,9 @@ end
 function Rewards.describe(reward): string
 	local kind = reward.kind
 	if kind == "Coins" then
-		return thousands(reward.amount) .. " 🪙"
+		return thousands(reward.amount) .. " 💰"
 	elseif kind == "Pearls" then
-		return reward.amount .. " ⚪ perle" .. (if reward.amount > 1 then "s" else "")
+		return reward.amount .. " 🦪 perle" .. (if reward.amount > 1 then "s" else "")
 	elseif kind == "Shells" then
 		return reward.amount .. " 🐚 coquillage" .. (if reward.amount > 1 then "s" else "")
 	elseif kind == "Egg" then

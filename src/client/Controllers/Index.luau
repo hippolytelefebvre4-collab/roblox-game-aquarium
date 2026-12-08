@@ -76,9 +76,7 @@ function refresh()
 		}, milestones, function()
 			local response = Net.request("ClaimIndex", group, milestone)
 			if UI.feedback(response) then
-				FX.sound("reward")
-				FX.confetti(25)
-				UI.toast("📖 Palier " .. milestone .. " % : " .. response.text .. " !", "reward")
+				UI.toast("📖 Palier " .. milestone .. " % de l'Index : " .. response.text .. " !", "big")
 			end
 		end)
 	end
