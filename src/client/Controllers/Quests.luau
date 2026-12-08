@@ -1,5 +1,5 @@
 -- Tableau des Quêtes (📜) : histoire, quotidiennes, hebdomadaires, succès.
--- Tutoriel : l'étape d'histoire en cours s'affiche dans le HUD et une flèche lumineuse montre où aller.
+-- Tutoriel : l'étape d'histoire en cours s'affiche dans le HUD et le faisceau de Guide montre où aller.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -7,10 +7,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Quests = require(Shared.Config.Quests)
+local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local Rewards = require(Shared.Rewards)
 local FX = require(script.Parent.FX)
+local Guide = require(script.Parent.Guide)
 local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
@@ -116,63 +118,135 @@ stepLabel.TextSize = 14
 stepLabel.TextWrapped = true
 stepLabel.Size = UDim2.fromOffset(230, 54)
 
--- Flèche lumineuse : un Beam entre le joueur et la cible.
-local anchor = Instance.new("Part")
-anchor.Name = "TutorialTarget"
-anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.Transparency = true, false, false, 1
-anchor.Size = Vector3.new(1, 1, 1)
-anchor.Parent = workspace
-local targetAttachment = Instance.new("Attachment", anchor)
-local beam = Instance.new("Beam")
-beam.Attachment1 = targetAttachment
-beam.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120))
-beam.Transparency = NumberSequence.new(0.3)
-beam.LightEmission = 1
-beam.Width0, beam.Width1 = 1.2, 0.3
-beam.FaceCamera = true
-beam.Parent = anchor
-
-local function homePosition(): Vector3?
+local function myPlot(): number?
 	local plots = ReplicatedStorage:FindFirstChild("Plots")
 	for _, state in if plots then plots:GetChildren() else {} do
 		if state:GetAttribute("OwnerUserId") == player.UserId then
-			return Layout.plot(tonumber(state.Name)).Position
+			return tonumber(state.Name)
 		end
 	end
 	return nil
 end
 
-local function onCharacter(character: Model)
-	local root = character:WaitForChild("HumanoidRootPart")
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "TutorialAttachment"
-	attachment.Parent = root
-	beam.Attachment0 = attachment
-end
-player.CharacterAdded:Connect(onCharacter)
-if player.Character then
-	task.spawn(onCharacter, player.Character)
+local function homePosition(): Vector3?
+	local index = myPlot()
+	return if index then Layout.plot(index).Position else nil
 end
 
-State.watch(function()
+-- Premiers pas guidés (nouveaux joueurs) : 1. poser l'œuf, 2. nourrir, 3. vendre.
+-- Aucun champ sauvegardé en plus : tout se déduit des données existantes (étape d'histoire, FedAt, Stats.Sold).
+-- Un joueur qui a déjà vendu un poisson, ou fait éclore plus de 3 œufs, ne le voit jamais.
+local card = UI.make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -118), Size = UDim2.fromOffset(470, 64),
+	BackgroundColor3 = UI.Dark, BackgroundTransparency = 0.05, Visible = false,
+}, UI.gui)
+card.UICorner.CornerRadius = UDim.new(0, 16)
+UI.make("UIStroke", { Color = UI.Stroke, Thickness = 3 }, card)
+local cardTitle = UI.make("TextLabel", {
+	Position = UDim2.fromOffset(16, 4), Size = UDim2.new(1, -110, 0, 22), BackgroundTransparency = 1, TextSize = 16,
+	TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = UI.Gold,
+}, card)
+local cardText = UI.make("TextLabel", {
+	Position = UDim2.fromOffset(16, 26), Size = UDim2.new(1, -32, 0, 34), BackgroundTransparency = 1, TextSize = 17,
+	TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true,
+}, card)
+local dots = {}
+for i = 1, 3 do
+	dots[i] = UI.make("Frame", {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16 - (3 - i) * 22, 0, 9), Size = UDim2.fromOffset(14, 14),
+		BackgroundColor3 = UI.Ink,
+	}, card)
+	dots[i].UICorner.CornerRadius = UDim.new(0.5, 0)
+	UI.make("UIStroke", { Color = UI.Stroke, Thickness = 2 }, dots[i])
+end
+local tutorialSeen = false -- vu pendant cette session : on fête la fin
+
+-- Étape (1 à 3), texte et cible du faisceau ; nil si le tutoriel ne concerne pas ce joueur.
+local function tutorialStep(data)
+	local q, stats = data.Quests, data.Stats
+	if (stats.Sold or 0) > 0 or (stats.Hatched or 0) > 3 or q.Story > 8 then
+		return nil
+	end
+	local index = myPlot()
+	if not index then
+		return nil
+	end
+	local tank = Layout.tank(index).Position
+	local eggPlaced = q.Story > 1 or q.StoryProgress >= 1 or (stats.Hatched or 0) > 0
+	if not eggPlaced then
+		return 1, "Va à ton aquarium et pose ton œuf de bienvenue dans une couveuse.", Layout.incubator(index, 1).Position
+	end
+	local now = State.now()
+	local hasFish, adult = false, false
+	for _, fish in data.Fish do
+		if fish.Location == "Aquarium" then
+			hasFish = true
+			adult = adult or Growth.isAdult(fish, now)
+		end
+	end
+	if not hasFish then
+		return 2, "Ton œuf éclot dans la couveuse… encore un peu de patience !", Layout.incubator(index, 1).Position
+	end
+	if (data.Aquarium.FedAt or 0) == 0 then
+		return 2, "Ton poisson a faim : touche « Nourrir » près de ton bassin, il grandira plus vite.", tank
+	end
+	if not adult then
+		return 3, "Ton poisson grandit. Une fois adulte, touche-le dans le bassin pour le vendre.", tank
+	end
+	return 3, "Il est adulte ! Touche-le dans le bassin, puis « Vendre ».", tank
+end
+
+local function refreshGuide()
+	if not State.data then
+		return
+	end
 	local q = State.data.Quests
 	local step = Quests.Story[q.Story]
 	stepLabel.Visible = step ~= nil
-	beam.Enabled = false
-	if not step then
-		return
+	Guide.point(nil)
+	local done = step ~= nil and q.StoryProgress >= step.goal
+	if step then
+		stepLabel.Text = if done then "📖 Étape réussie ! Touche pour récupérer" else "📖 " .. Quests.text(step)
+		stepLabel.BackgroundColor3 = if done then UI.Green else UI.Dark
 	end
-	local done = q.StoryProgress >= step.goal
-	stepLabel.Text = if done then "📖 Étape réussie ! Touche pour récupérer" else "📖 " .. Quests.text(step)
-	stepLabel.BackgroundColor3 = if done then UI.Green else UI.Dark
+
+	local n, text, target = tutorialStep(State.data)
+	card.Visible = n ~= nil
+	stepLabel.Visible = step ~= nil and n == nil -- la carte du tutoriel dit déjà la même chose
+	if Hud.buttons.Nourrir then
+		Hud.setBadge(Hud.buttons.Nourrir, if n == 2 and target ~= nil and (State.data.Aquarium.FedAt or 0) == 0
+			and next(State.data.Fish) ~= nil then "!" else nil)
+	end
+	if n then
+		tutorialSeen = true
+		cardTitle.Text = "🎓 Premiers pas · " .. n .. "/3"
+		cardText.Text = text
+		for i, dot in dots do
+			dot.BackgroundColor3 = if i < n then UI.Green elseif i == n then UI.Gold else UI.Ink
+		end
+		Guide.point(target)
+		return
+	elseif tutorialSeen and (State.data.Stats.Sold or 0) > 0 then
+		tutorialSeen = false
+		UI.toast("🎓 Premiers pas réussis : à toi l'océan !", "big")
+	end
+
 	-- Pas de flèche pour les joueurs qui ont dépassé le tutoriel de base (10 premières étapes).
-	if done or q.Story > 10 then
+	if not step or done or q.Story > 10 then
 		return
 	end
 	local position = if step.target == "Home" then homePosition() else Layout.zone(step.target).Position
-	if position then
-		anchor.Position = position + Vector3.new(0, 3, 0)
-		beam.Enabled = true
+	Guide.point(position)
+end
+
+State.watch(refreshGuide)
+-- Le poisson devient adulte sans que les données changent : on revérifie le tutoriel de temps en temps.
+task.spawn(function()
+	while true do
+		task.wait(5)
+		if card.Visible then
+			refreshGuide()
+		end
 	end
 end)
 

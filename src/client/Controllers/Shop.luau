@@ -88,7 +88,7 @@ for _, egg in Eggs.List do
 			"Éclosion en " .. Format.duration(egg.incubateSeconds / Growth.TimeScale), chancesText(egg.weights), function()
 				UI.feedback(Net.request("BuyEgg", egg.id), egg.name .. " ajouté à ton sac !")
 			end)
-		r.button.Text = Hud.thousands(egg.price) .. " 🪙"
+		r.button.Text = Hud.thousands(egg.price) .. " 💰"
 		rows[egg.id] = r
 	end
 end
@@ -117,7 +117,7 @@ local function refresh()
 		r.stock.TextColor3 = if left > 0 then Color3.fromRGB(160, 255, 170) else Color3.fromRGB(255, 160, 140)
 		local egg = Eggs.ById[id]
 		local locked = State.data.Level < (egg.level or 1)
-		r.button.Text = if locked then "🔒 Niveau " .. egg.level else Hud.thousands(egg.price) .. " 🪙"
+		r.button.Text = if locked then "🔒 Niveau " .. egg.level else Hud.thousands(egg.price) .. " 💰"
 		r.button.BackgroundColor3 = if not locked and left > 0 and coins >= egg.price then UI.Green else UI.Grey
 	end
 
@@ -129,7 +129,7 @@ local function refresh()
 		featured.subtitle.Text = "Espèce garantie · 1 par jour · éclosion en " .. Format.duration(featuredEgg.incubateSeconds / Growth.TimeScale)
 		featured.chances.Text = string.format('<font color="#%s">%s 100 %%</font>', rarity.color:ToHex(), info.name)
 		local done = State.data.Daily.FeaturedDay == Util.day(State.now())
-		featured.button.Text = Hud.thousands(price) .. " 🪙"
+		featured.button.Text = Hud.thousands(price) .. " 💰"
 		featured.stock.Text = if done then "Déjà pris aujourd'hui" else "Disponible"
 		featured.button.BackgroundColor3 = if not done and coins >= price then UI.Green else UI.Grey
 	end

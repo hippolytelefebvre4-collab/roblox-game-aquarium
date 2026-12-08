@@ -1,4 +1,4 @@
--- Décorations : boutique (coin de la Couveuse) et pose sur les 12 emplacements de sa parcelle (bouton 🪸).
+-- Décorations : boutique (coin de la Couveuse) et pose sur les 12 emplacements de sa parcelle (bouton 🐚 Déco, dans « Plus »).
 
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +41,7 @@ local shopRows = {}
 for _, deco in Decorations.List do
 	if deco.price then
 		local _, title, button = row(shopList, deco.order, function()
-			if UI.feedback(Net.request("BuyDecoration", deco.id), deco.name .. " achetée ! Pose-la depuis 🪸.") then
+			if UI.feedback(Net.request("BuyDecoration", deco.id), deco.name .. " achetée ! Pose-la depuis Plus › Déco.") then
 				FX.sound("pop")
 			end
 		end)
@@ -73,7 +73,7 @@ local function refresh()
 	for id, button in shopRows do
 		local deco = Decorations.ById[id]
 		local wallet = if deco.currency == "Pearls" then data.Pearls else data.Coins
-		button.Text = Hud.thousands(deco.price) .. (if deco.currency == "Pearls" then " 🦪" else " 🪙")
+		button.Text = Hud.thousands(deco.price) .. (if deco.currency == "Pearls" then " 🦪" else " 💰")
 		button.BackgroundColor3 = if wallet >= deco.price then UI.Green else UI.Grey
 	end
 
@@ -119,7 +119,7 @@ local function refresh()
 end
 State.watch(refresh)
 
-Hud.addButton("🪸 Déco", 7, function()
+Hud.addButton("🐚 Déco", 7, function()
 	UI.toggle(mine)
 	refresh()
 end, "coral")

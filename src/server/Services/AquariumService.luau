@@ -182,7 +182,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 			CFrame = chestCf * CFrame.new(offset) * CFrame.Angles(0, k, math.rad(70)), CanCollide = false, Parent = model })
 	end
 	local chestLabel = billboard(chest, 4.8, UDim2.fromOffset(160, 40), 80)
-	chestLabel.Text = "🪙 0"
+	chestLabel.Text = "💰 0"
 	local chestPrompt = Instance.new("ProximityPrompt")
 	chestPrompt.Name = "ChestPrompt"
 	chestPrompt.ActionText = "Collecter"
@@ -196,7 +196,8 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 		part({ Name = "ArchPost", Size = Vector3.new(1.5, 14, 1.5), Color = Color3.fromRGB(235, 215, 180), CFrame = cf * CFrame.new(x, 7, -half + 1), Parent = model })
 	end
 	local beam = part({ Name = "ArchBeam", Size = Vector3.new(22, 2, 2), Color = accent, CFrame = cf * CFrame.new(0, 14, -half + 1), Parent = model })
-	local sign = billboard(beam, 4, UDim2.fromOffset(320, 60), 200)
+	-- taille mixte (studs + pixels) : rapetisse avec la distance au lieu de déborder de l'écran
+	local sign = billboard(beam, 4, UDim2.new(6, 110, 1.2, 20), 150)
 	local heart = part({ Name = "LikeHeart", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Material = Enum.Material.Neon,
 		Color = Color3.fromRGB(255, 90, 140), CFrame = cf * CFrame.new(12, 5, -half + 1), Parent = model })
 	local likePrompt = Instance.new("ProximityPrompt")
@@ -234,7 +235,7 @@ end
 local function setFree(plot)
 	plot.owner = nil
 	plot.sign.Text = "Parcelle libre"
-	plot.chestLabel.Text = "🪙 0"
+	plot.chestLabel.Text = "💰 0"
 	plot.state:SetAttribute("OwnerUserId", nil)
 	plot.state:SetAttribute("Incubators", 0)
 	plot.state.Fish:ClearAllChildren()
@@ -360,7 +361,7 @@ end
 function AquariumService.publishChest(player: Player, coins: number)
 	local plot = byPlayer[player]
 	if plot then
-		plot.chestLabel.Text = "🪙 " .. math.floor(coins)
+		plot.chestLabel.Text = "💰 " .. math.floor(coins)
 		plot.state:SetAttribute("ChestCoins", math.floor(coins))
 	end
 end

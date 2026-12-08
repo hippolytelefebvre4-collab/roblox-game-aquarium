@@ -40,6 +40,58 @@ task.spawn(function()
 	end
 end)
 
+-- Revenus qui tombent : toutes les 3 s, « +X 💰 » doré s'élève au-dessus de MON coffre (si je suis à moins de 70 studs).
+-- Lu dans l'attribut ChestCoins publié par le serveur : rien de nouveau côté serveur ni dans la sauvegarde.
+local function floatAbove(part: BasePart, text: string)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(150, 40)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 6, 0) -- au-dessus de l'étiquette « 💰 » du coffre
+	gui.MaxDistance = 70
+	gui.LightInfluence = 0
+	gui.Adornee = part
+	local label = UI.make("TextLabel", {
+		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextSize = 28, Text = text, TextColor3 = UI.Gold,
+	}, gui)
+	gui.Parent = part
+	local rise = TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(gui, rise, { StudsOffsetWorldSpace = Vector3.new(0, 10, 0) }):Play()
+	TweenService:Create(label, TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 1),
+		{ TextTransparency = 1 }):Play()
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		TweenService:Create(stroke, TweenInfo.new(0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 1),
+			{ Transparency = 1 }):Play()
+	end
+	task.delay(1.7, gui.Destroy, gui)
+end
+
+task.spawn(function()
+	local last, pending = nil, 0
+	while true do
+		task.wait(3)
+		for _, state in plotStates:GetChildren() do
+			if state:GetAttribute("OwnerUserId") == player.UserId then
+				local coins = state:GetAttribute("ChestCoins") or 0
+				if last and coins > last then
+					pending += coins - last
+				end
+				last = coins -- une collecte fait baisser le coffre : on repart de là
+				local plots = workspace:FindFirstChild("Plots")
+				local model = plots and plots:FindFirstChild("Plot" .. state.Name)
+				local chest = model and model:FindFirstChild("Chest")
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local near = chest and root and (root.Position - chest.Position).Magnitude < 70
+				if not near then
+					pending = 0 -- loin du coffre : pas de gros chiffre cumulé au retour
+				elseif pending >= 1 then
+					floatAbove(chest, "+" .. Hud.thousands(pending) .. " 💰")
+					pending = 0
+				end
+			end
+		end
+	end
+end)
+
 -- Collecte : gros chiffre qui monte puis disparaît.
 local popup = UI.make("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(400, 70),
@@ -49,7 +101,7 @@ local popup = UI.make("TextLabel", {
 
 Net.on("Collected", function(amount)
 	FX.coins(math.ceil(math.log10(math.max(10, amount))) * 3) -- plus de pièces pour les grosses collectes
-	popup.Text = "+" .. Hud.thousands(amount) .. " 🪙"
+	popup.Text = "+" .. Hud.thousands(amount) .. " 💰"
 	popup.Position = UDim2.fromScale(0.5, 0.42)
 	popup.TextTransparency = 0
 	popup.Visible = true

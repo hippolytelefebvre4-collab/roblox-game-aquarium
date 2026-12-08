@@ -18,6 +18,7 @@ local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
+local FX = require(script.Parent.FX)
 local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
@@ -316,7 +317,7 @@ local function refresh()
 
 	title.Text = fish.Nickname or species.name
 	title.TextColor3 = rarity.color
-	info.Text = string.format("%s · %s · %s<br/>%s<br/>Revenu : %s 🪙/s",
+	info.Text = string.format("%s · %s · %s<br/>%s<br/>Revenu : %s 💰/s",
 		rarity.name, Growth.stage(fish, now).name, traitsText(fish),
 		if adult then "Adulte !" else "Adulte dans " .. Format.duration(Growth.remaining(fish, now)),
 		string.format("%.4g", Growth.incomeRate(fish, now)))
@@ -327,7 +328,7 @@ local function refresh()
 	lockButton.Visible = mine ~= nil
 	if mine then
 		local canSell = adult and not mine.Locked
-		sellButton.Text = if canSell then "Vendre  +" .. Hud.thousands(Growth.value(mine)) .. " 🪙"
+		sellButton.Text = if canSell then "Vendre  +" .. Hud.thousands(Growth.value(mine)) .. " 💰"
 			elseif mine.Locked then "Verrouillé" else "Pas encore adulte"
 		sellButton.BackgroundColor3 = if canSell then UI.Green else UI.Grey
 		lockButton.Text = if mine.Locked then "🔒 Déverrouiller" else "🔓 Verrouiller"
@@ -339,7 +340,8 @@ sellButton = actionButton("Vendre", 144, UI.Green, function()
 	if fish and not fish.Locked and Growth.isAdult(fish, State.now()) then
 		local response = Net.request("SellFish", current.Name)
 		if UI.feedback(response) then
-			UI.toast("Vendu ! +" .. Hud.thousands(response.amount) .. " 🪙", "reward")
+			FX.coins(6) -- pièces qui volent vers le compteur, avec leur son
+			UI.toast("Vendu ! +" .. Hud.thousands(response.amount) .. " 💰", "reward")
 			close()
 		end
 	end
@@ -415,17 +417,22 @@ UserInputService.InputChanged:Connect(function(input, processedByUI)
 	if input.UserInputType ~= Enum.UserInputType.MouseMovement then
 		return
 	end
+	-- la bulle ne s'affiche qu'une fois remplie (jamais de cadre vide « Label » en haut à gauche)
+	bubble.Visible = false
 	local entry = not processedByUI and find(input.Position)
-	bubble.Visible = entry ~= nil
-	if entry then
-		local fish = read(entry)
-		local species = FishConfig.ById[fish.Species]
+	local fish = entry and read(entry)
+	local species = fish and FishConfig.ById[fish.Species]
+	if species then
 		local rarity = Rarities.ById[species.rarity]
 		local now = State.now()
-		bubble.Position = UDim2.fromOffset(input.Position.X + 16, input.Position.Y + 8)
+		-- position écran → coordonnées de l'interface (réduite par l'UIScale sur petit écran)
+		local scale = UI.gui:FindFirstChildOfClass("UIScale")
+		local s = if scale then scale.Scale else 1
+		bubble.Position = UDim2.fromOffset((input.Position.X + 16) / s, (input.Position.Y + 8) / s)
 		bubble.Text = string.format('<font color="#%s">%s</font> · %s<br/>%s<br/>%s',
 			rarity.color:ToHex(), fish.Nickname or species.name, rarity.name, traitsText(fish),
 			if Growth.isAdult(fish, now) then "Adulte" else Growth.stage(fish, now).name .. " · adulte dans " .. Format.duration(Growth.remaining(fish, now)))
+		bubble.Visible = true
 	end
 end)
 

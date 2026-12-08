@@ -16,13 +16,15 @@ return {
 	MusicVolume = 0.3,
 	ZoneRadius = 90, -- distance à une zone pour basculer sur sa musique
 
+	-- Sons courts (Creator Store, gratuits). Les anciens rbxasset://sounds/clickfast.wav, swoosh.wav et
+	-- electronicpingshort.wav n'existent pas dans Roblox : ils ne jouaient rien.
 	Sounds = {
-		click = "rbxasset://sounds/clickfast.wav",
-		pop = "rbxasset://sounds/electronicpingshort.wav",
-		swoosh = "rbxasset://sounds/swoosh.wav",
+		click = "rbxassetid://88442833509532", -- clic de bouton
+		pop = "rbxassetid://88442833509532", -- même clic, joué plus aigu
+		swoosh = "rbxassetid://9126229255", -- ouverture de panneau (Pro Sound Effects)
 		splash = "rbxasset://sounds/impact_water.mp3",
-		reward = "rbxasset://sounds/electronicpingshort.wav",
-		coins = "rbxasset://sounds/electronicpingshort.wav",
-		bell = "rbxasset://sounds/electronicpingshort.wav",
+		reward = "rbxassetid://8630860073", -- gain
+		coins = "rbxassetid://93529351909119", -- pièces
+		bell = "rbxassetid://8630860073",
 	},
 }

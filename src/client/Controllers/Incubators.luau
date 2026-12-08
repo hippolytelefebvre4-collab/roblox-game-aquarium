@@ -226,7 +226,8 @@ Net.on("Hatched", function(info)
 	-- Légendaire et plus : ralenti du son, confettis, caméra qui se rapproche un instant.
 	if rarity.order >= Rarities.ById.Legendary.order then
 		FX.sound("reward", 0.8, 0.6)
-		FX.confetti(100)
+		-- après le grand nom de l'espèce : notification plein centre (confettis et son compris)
+		task.delay(2.6, UI.toast, "🌟 Poisson " .. rarity.name .. " : " .. species.name .. " !", "big")
 		local camera = workspace.CurrentCamera
 		local fov = camera.FieldOfView
 		TweenService:Create(camera, TweenInfo.new(0.4), { FieldOfView = fov - 20 }):Play()

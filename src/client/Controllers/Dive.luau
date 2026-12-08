@@ -41,7 +41,7 @@ local function refresh()
 	local nextLevel = Wreck.Oxygen[w.OxygenLevel + 1]
 	infoLabel.Text = string.format("Oxygène : %s par plongée\nClés du capitaine : %d\nLes coffres de cale reviennent toutes les %d min.",
 		Format.duration(level.seconds), w.Keys, Wreck.ChestCooldown // 60)
-	upgradeButton.Text = if nextLevel then string.format("Bouteille %s : %s 🪙", Format.duration(nextLevel.seconds), Hud.thousands(nextLevel.price))
+	upgradeButton.Text = if nextLevel then string.format("Bouteille %s : %s 💰", Format.duration(nextLevel.seconds), Hud.thousands(nextLevel.price))
 		else "Bouteille au maximum"
 	upgradeButton.BackgroundColor3 = if nextLevel and State.data.Coins >= nextLevel.price then UI.Green else UI.Grey
 end

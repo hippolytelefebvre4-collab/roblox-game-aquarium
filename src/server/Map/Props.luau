@@ -101,10 +101,11 @@ function Props.light(adornee: BasePart, color: Color3, range: number, brightness
 	return light
 end
 
--- Texte flottant au-dessus d'un élément.
+-- Texte flottant au-dessus d'un élément. Taille mixte (studs + pixels) : il rapetisse avec la distance comme
+-- l'objet qu'il nomme, au lieu de garder 300 pixels et de recouvrir les étals voisins.
 function Props.label(adornee: BasePart, text: string, height: number, maxDistance: number?)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(300, 50)
+	gui.Size = UDim2.new(5, 90, 0.8, 15)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.MaxDistance = maxDistance or 150
 	gui.LightInfluence = 0
@@ -122,13 +123,14 @@ function Props.label(adornee: BasePart, text: string, height: number, maxDistanc
 	return gui
 end
 
--- Grand panneau de lieu, lisible de toute l'île : pastille sombre, icône et nom.
+-- Panneau de lieu : pastille sombre, icône et nom. Taille fixe à l'écran : gardée petite (sinon coupée par les
+-- bords quand on est tout près) et visible jusqu'à 250 studs (les lieux voisins, sans empiler ceux de l'horizon).
 function Props.marker(adornee: BasePart, icon: string, title: string, height: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "ZoneMarker"
-	gui.Size = UDim2.fromOffset(250, 56)
+	gui.Size = UDim2.fromOffset(180, 40)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = 1500
+	gui.MaxDistance = 250
 	gui.LightInfluence = 0
 	gui.Adornee = adornee
 	local frame = Instance.new("Frame")
@@ -485,11 +487,21 @@ function Props.signpost(cf: CFrame, entries: { { text: string, target: Vector3 }
 	return model
 end
 
--- Guirlande de fanions entre deux points (légère courbe).
+-- Guirlande de fanions entre deux points (légère courbe). Un fanion tous les 5 studs : assez pour la fête,
+-- sans nuée de losanges devant la caméra.
 function Props.bunting(from: Vector3, to: Vector3, parent: Instance)
 	local colors = { C.coral, C.gold, C.turquoise, C.white, C.pink }
 	local length = (to - from).Magnitude
-	local count = math.floor(length / 2.5)
+	local count = math.floor(length / 5)
+	-- la corde, visible : sans elle, les fanions semblent flotter comme des confettis
+	local previous = from
+	for k = 1, count do
+		local t = k / count
+		local p = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * length * 0.06, 0)
+		part({ Name = "Rope", Size = Vector3.new(0.12, 0.12, (p - previous).Magnitude), Color = C.white, CanCollide = false,
+			CanQuery = false, CastShadow = false, CFrame = CFrame.lookAt((p + previous) / 2, p), Parent = parent })
+		previous = p
+	end
 	for k = 1, count - 1 do
 		local t = k / count
 		local p = from:Lerp(to, t) - Vector3.new(0, math.sin(t * math.pi) * length * 0.06, 0)

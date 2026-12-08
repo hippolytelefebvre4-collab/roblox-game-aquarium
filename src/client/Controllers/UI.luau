@@ -30,8 +30,9 @@ UI.White = Color3.new(1, 1, 1)
 -- Vide : l'emoji est affiché à la place.
 UI.Icons = {
 	home = "", bag = "", gift = "", book = "", upgrade = "", food = "", coral = "", scroll = "", visit = "", shop = "",
-	gear = "", coin = "", pearl = "",
+	gear = "", coin = "rbxassetid://106642038315174", pearl = "rbxassetid://135507818589142",
 }
+-- Dans le texte, Roblox n'affiche pas 🪙 : les pièces s'écrivent 💰 et les perles 🦪.
 
 -- Relief des boutons (multiplie BackgroundColor3) : haut = couleur, corps ×0.82, rebord bas ×0.6.
 local function grey(k: number): Color3
@@ -106,12 +107,18 @@ function UI.icon(name: string?, props, parent: Instance?, emoji: string?)
 	return label
 end
 
--- Bouton qui rebondit légèrement au clic (retour visuel sur chaque clic).
+-- Son d'interface (FX dépend de UI : chargé au moment de jouer).
+local function sfx(name: string, volume: number?, pitch: number?)
+	require(script.Parent.FX).sound(name, volume, pitch)
+end
+
+-- Bouton qui rebondit légèrement au clic, avec un petit clic sonore (retour sur chaque clic).
 function UI.button(props, parent: Instance?, onClick)
 	local button = UI.make("TextButton", props, parent)
 	local scale = Instance.new("UIScale")
 	scale.Parent = button
 	button.Activated:Connect(function()
+		sfx("click", 0.35)
 		scale.Scale = 0.9
 		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		if onClick then
@@ -139,7 +146,7 @@ local openWindow: Frame? = nil
 function UI.window(title: string, size: UDim2)
 	local frame = UI.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = size,
-		BackgroundColor3 = UI.Dark, Visible = false,
+		BackgroundColor3 = UI.Dark, Visible = false, ZIndex = 10, -- au-dessus du HUD (barre d'XP, tiroir)
 	}, UI.gui)
 	frame.UICorner.CornerRadius = UDim.new(0, 18)
 	UI.make("UIStroke", { Color = UI.Ink, Thickness = 4 }, frame)
@@ -172,6 +179,7 @@ function UI.open(frame: Frame)
 	openWindow = frame
 	local pop = frame:FindFirstChild("Pop")
 	if pop and not frame.Visible then
+		sfx("swoosh", 0.25, 1.3)
 		pop.Scale = 0.85
 		TweenService:Create(pop, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
@@ -193,34 +201,160 @@ function UI.toggle(frame: Frame)
 	end
 end
 
--- Message temporaire en bas de l'écran (pilule encre, liseré et texte de la couleur du type).
-local TOAST_Y = UDim2.new(0.5, 0, 1, -118)
-local toast = UI.make("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 1), Position = TOAST_Y, Size = UDim2.fromOffset(480, 52),
-	BackgroundColor3 = UI.Ink, BackgroundTransparency = 0.12, TextSize = 20, TextWrapped = true, Visible = false,
-	ZIndex = 20,
-}, UI.gui)
-UI.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, toast)
-UI.make("UIPadding", { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) }, toast)
-local toastStroke = UI.make("UIStroke", { Color = UI.Stroke, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, toast)
-local toastId = 0
-local KIND_COLORS = { warning = Color3.fromRGB(255, 200, 87), reward = Color3.fromRGB(255, 216, 77), success = Color3.fromRGB(124, 242, 154) }
+---------------------------------------------------------------- Notifications
 
-function UI.toast(text: string, kind: string?)
-	toastId += 1
-	local id = toastId
-	local color = KIND_COLORS[kind or ""]
-	toast.Text = text
-	toast.TextColor3 = color or UI.White
-	toastStroke.Color = color or UI.Stroke
-	toast.Position = TOAST_Y + UDim2.fromOffset(0, 20)
-	TweenService:Create(toast, TweenInfo.new(0.2, Enum.EasingStyle.Quad), { Position = TOAST_Y }):Play()
-	toast.Visible = true
-	task.delay(3, function()
-		if toastId == id then
-			toast.Visible = false
+-- Pile de 3 messages au plus sous le HUD central, le plus récent en haut. Une couleur et une icône par type.
+local KINDS = {
+	reward = { color = Color3.fromRGB(255, 216, 77), icon = "⭐" },
+	warning = { color = Color3.fromRGB(255, 160, 70), icon = "⚠️" },
+	success = { color = Color3.fromRGB(124, 242, 154), icon = "✅" },
+	info = { color = UI.Stroke, icon = "💬" },
+}
+local MAX_TOASTS = 3
+local TOAST_SECONDS = 3.5
+local TOAST_SIZE = UDim2.fromOffset(460, 54)
+
+local stack = UI.make("Frame", {
+	Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 148), Size = UDim2.fromOffset(460, 0),
+	AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 20,
+}, UI.gui)
+UI.make("UIListLayout", {
+	Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+}, stack)
+local toasts = {} -- du plus ancien au plus récent
+local toastCount = 0
+
+-- Emoji en tête du message (« 📅 Jour 2 : … ») : il devient l'icône du toast. Les mots français ne sont jamais
+-- entièrement hors ASCII sur 3 octets ou plus, les emoji si.
+local function splitIcon(text: string): (string?, string)
+	local head, rest = string.match(text, "^(%S+)%s+(.+)$")
+	if head and #head >= 3 and not string.find(head, "[%w%p]") then
+		return head, rest
+	end
+	return nil, text
+end
+
+local function dismiss(entry)
+	if entry.gone then
+		return
+	end
+	entry.gone = true
+	table.remove(toasts, table.find(toasts, entry))
+	local tween = TweenService:Create(entry.group, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		GroupTransparency = 1, Size = UDim2.fromOffset(TOAST_SIZE.X.Offset, 0),
+	})
+	tween.Completed:Connect(function()
+		entry.group:Destroy()
+	end)
+	tween:Play()
+end
+
+-- Notification plein centre pour les gros gains : grand cadre doré, étincelles, confettis et son.
+local big = UI.make("CanvasGroup", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(540, 170),
+	BackgroundTransparency = 1, Visible = false, ZIndex = 40,
+}, UI.gui)
+local bigScale = UI.make("UIScale", {}, big)
+local bigCard = UI.make("Frame", {
+	Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10), BackgroundColor3 = UI.Dark, ZIndex = 40,
+}, big)
+bigCard.UICorner.CornerRadius = UDim.new(0, 24)
+UI.make("UIStroke", { Color = UI.Gold, Thickness = 4 }, bigCard)
+UI.make("UIGradient", { Color = ColorSequence.new(UI.White, grey(0.62)), Rotation = 90 }, bigCard)
+local bigIcon = UI.icon(nil, {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(64, 64), ZIndex = 41,
+}, bigCard, "🌟")
+local bigText = UI.make("TextLabel", {
+	Position = UDim2.fromOffset(16, 78), Size = UDim2.new(1, -32, 1, -86), BackgroundTransparency = 1, TextSize = 28,
+	TextWrapped = true, TextColor3 = UI.Gold, ZIndex = 41,
+}, bigCard)
+local bigId = 0
+
+local function sparkles()
+	for i = 1, 16 do
+		local angle = i / 16 * math.pi * 2
+		local star = UI.make("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(34, 34),
+			BackgroundTransparency = 1, TextScaled = true, Text = if i % 2 == 0 then "✨" else "⭐", ZIndex = 39,
+		}, UI.gui)
+		star:FindFirstChildOfClass("UIStroke"):Destroy()
+		local distance = 230 + math.random(0, 80)
+		TweenService:Create(star, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, math.cos(angle) * distance, 0.42, math.sin(angle) * distance * 0.6),
+			TextTransparency = 1, Rotation = math.random(-180, 180),
+		}):Play()
+		task.delay(0.9, star.Destroy, star)
+	end
+end
+
+local function bigToast(text: string)
+	local FX = require(script.Parent.FX) -- chargé ici : FX dépend de UI
+	bigId += 1
+	local id = bigId
+	local icon, body = splitIcon(text)
+	bigIcon.Text = icon or "🌟"
+	bigText.Text = body
+	big.GroupTransparency = 0
+	big.Visible = true
+	bigScale.Scale = 0.3
+	TweenService:Create(bigScale, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	sparkles()
+	FX.confetti(80)
+	FX.sound("reward", 0.8, 0.9)
+	task.delay(3.2, function()
+		if bigId == id then
+			TweenService:Create(big, TweenInfo.new(0.4), { GroupTransparency = 1 }):Play()
+			TweenService:Create(bigScale, TweenInfo.new(0.4), { Scale = 0.85 }):Play()
+			task.wait(0.4)
+			if bigId == id then
+				big.Visible = false
+			end
 		end
 	end)
+end
+
+-- Message temporaire. kind : "reward" (doré), "warning" (orange), "success" (vert), "info"/rien (cyan),
+-- "big" (plein centre, pour les gros gains).
+function UI.toast(text: string, kind: string?)
+	if kind == "big" then
+		bigToast(text)
+		return
+	end
+	local style = KINDS[kind or ""] or KINDS.info
+	local icon, body = splitIcon(text)
+	toastCount += 1
+
+	local group = UI.make("CanvasGroup", {
+		Size = UDim2.fromOffset(TOAST_SIZE.X.Offset, 0), BackgroundTransparency = 1, GroupTransparency = 1,
+		LayoutOrder = -toastCount, ZIndex = 20,
+	}, stack)
+	local pill = UI.make("Frame", {
+		Position = UDim2.fromOffset(40, 3), Size = UDim2.new(1, -6, 1, -6), BackgroundColor3 = UI.Ink, BackgroundTransparency = 0.12,
+		ZIndex = 20,
+	}, group)
+	pill.UICorner.CornerRadius = UDim.new(0.5, 0)
+	UI.make("UIStroke", { Color = style.color, Thickness = 3 }, pill)
+	local round = UI.make("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(38, 38),
+		BackgroundColor3 = style.color, ZIndex = 21,
+	}, pill)
+	round.UICorner.CornerRadius = UDim.new(0.5, 0)
+	UI.make("UIStroke", { Color = UI.Ink, Thickness = 2 }, round)
+	UI.icon(nil, { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(26, 26), ZIndex = 22 }, round, icon or style.icon)
+	UI.make("TextLabel", {
+		Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -64, 1, 0), BackgroundTransparency = 1, TextSize = 18,
+		TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Text = body, ZIndex = 22,
+	}, pill)
+
+	local entry = { group = group }
+	table.insert(toasts, entry)
+	while #toasts > MAX_TOASTS do
+		dismiss(toasts[1])
+	end
+	local info = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	TweenService:Create(group, info, { Size = TOAST_SIZE, GroupTransparency = 0 }):Play()
+	TweenService:Create(pill, info, { Position = UDim2.fromOffset(3, 3) }):Play()
+	task.delay(TOAST_SECONDS, dismiss, entry)
 end
 
 -- Réponse du serveur à une demande : affiche la raison d'un refus.

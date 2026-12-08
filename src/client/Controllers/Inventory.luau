@@ -14,6 +14,7 @@ local Format = require(Shared.Format)
 local Growth = require(Shared.Growth)
 local Net = require(Shared.Net)
 local Util = require(Shared.Util)
+local FX = require(script.Parent.FX)
 local Hud = require(script.Parent.Hud)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
@@ -126,10 +127,12 @@ local function fishRows(data)
 			(if here then "Aquarium · " else "Sac · ") .. state)
 
 		local canSell = adult and not fish.Locked
-		action(frame, 1, 90, if canSell then "+" .. Hud.thousands(Growth.value(fish)) .. " 🪙" else "Vendre",
+		action(frame, 1, 90, if canSell then "+" .. Hud.thousands(Growth.value(fish)) .. " 💰" else "Vendre",
 			if canSell then UI.Green else UI.Grey, function()
 				local response = Net.request("SellFish", e.uid)
-				UI.feedback(response, if response.ok then species.name .. " vendu : +" .. Hud.thousands(response.amount) .. " 🪙" else nil)
+				if UI.feedback(response, if response.ok then species.name .. " vendu : +" .. Hud.thousands(response.amount) .. " 💰" else nil) then
+					FX.coins(6)
+				end
 			end)
 		action(frame, 2, 90, if here then "Ranger" else "Placer", UI.Dark, function()
 			UI.feedback(Net.request("MoveFish", e.uid, if here then "Inventory" else "Aquarium"))

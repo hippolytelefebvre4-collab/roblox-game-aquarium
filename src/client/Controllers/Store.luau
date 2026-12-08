@@ -61,7 +61,7 @@ local function item(name: string, text: string, price: number, robloxId: number,
 	}, frame)
 	return UI.button({
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.fromOffset(140, 42), TextSize = 17,
-		Text = if robloxId == 0 then "Bientôt" else "R$ " .. price, BackgroundColor3 = if robloxId == 0 then UI.Grey else UI.Purple,
+		Text = if robloxId == 0 then "Bientôt" else "R$ " .. price, BackgroundColor3 = if robloxId == 0 then UI.Grey else UI.Green,
 	}, frame, function()
 		if robloxId ~= 0 then
 			onBuy()
@@ -85,7 +85,7 @@ local function openGift(product)
 	end
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
-			UI.button({ Size = UDim2.new(1, -8, 0, 44), TextSize = 18, Text = "🎁 " .. other.DisplayName }, giftList, function()
+			UI.button({ Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = UI.Green, TextSize = 18, Text = "🎁 " .. other.DisplayName }, giftList, function()
 				if UI.feedback(Net.request("SetGiftTarget", other.UserId)) then
 					UI.close(giftWindow)
 					MarketplaceService:PromptProductPurchase(player, product.productId)

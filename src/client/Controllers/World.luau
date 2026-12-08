@@ -86,12 +86,41 @@ for _, radius in { 90, 195, 285 } do
 	end
 end
 
+-- Coraux phosphorescents la nuit : une lueur douce (cyan, rose, vert) dans les coraux du décor.
+-- 60 lumières au plus, sans ombres : coût négligeable.
+local coralLights = {}
+local GLOW = { Color3.fromRGB(90, 230, 255), Color3.fromRGB(255, 120, 210), Color3.fromRGB(140, 255, 170) }
+task.spawn(function()
+	local map = workspace:WaitForChild("Map", 60)
+	if not map then
+		return
+	end
+	task.wait(5) -- le serveur finit de construire le décor
+	for _, part in map:GetDescendants() do
+		if #coralLights >= 60 then
+			break
+		end
+		if part:IsA("BasePart") and string.find(string.lower(part.Name), "coral") then
+			local light = Instance.new("PointLight")
+			light.Name = "CoralGlow"
+			light.Color = GLOW[#coralLights % #GLOW + 1]
+			light.Range = 9
+			light.Shadows = false
+			light.Brightness = 0
+			light.Enabled = false
+			light.Parent = part
+			table.insert(coralLights, light)
+		end
+	end
+end)
+
 -- Ambiance selon l'heure : couleurs du ciel, de la lumière et de l'eau. Entre deux repères, on mélange.
 local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
-local NIGHT = { ambient = rgb(40, 50, 80), outdoor = rgb(70, 85, 130), brightness = 1.2, color = rgb(60, 80, 130),
-	decay = rgb(40, 50, 90), haze = 1, tint = rgb(190, 205, 255), water = rgb(30, 90, 170) }
+-- Nuit « clair de lune » : bleutée mais lisible (l'aquarium et les chemins restent visibles).
+local NIGHT = { ambient = rgb(80, 92, 135), outdoor = rgb(120, 138, 190), brightness = 1.7, color = rgb(70, 95, 150),
+	decay = rgb(50, 65, 110), haze = 0.9, tint = rgb(205, 215, 255), water = rgb(35, 105, 185) }
 local DAY = { ambient = rgb(70, 80, 95), outdoor = rgb(150, 165, 180), brightness = 3, color = rgb(205, 232, 255),
 	decay = rgb(110, 170, 210), haze = 0.6, tint = rgb(255, 250, 245), water = rgb(40, 200, 210) }
 local KEYS = {
@@ -103,7 +132,7 @@ local KEYS = {
 	{ 16, DAY },
 	{ 18.2, { ambient = rgb(120, 80, 90), outdoor = rgb(210, 140, 130), brightness = 2.2, color = rgb(255, 170, 140),
 		decay = rgb(200, 110, 130), haze = 1.8, tint = rgb(255, 210, 195), water = rgb(70, 140, 200) } }, -- coucher
-	{ 19.5, { ambient = rgb(60, 55, 95), outdoor = rgb(110, 100, 160), brightness = 1.5, color = rgb(130, 110, 180),
+	{ 19.5, { ambient = rgb(85, 80, 125), outdoor = rgb(135, 125, 185), brightness = 1.7, color = rgb(130, 110, 180),
 		decay = rgb(70, 60, 120), haze = 1.2, tint = rgb(210, 200, 255), water = rgb(40, 100, 180) } }, -- crépuscule
 	{ 24, NIGHT },
 }
@@ -189,6 +218,10 @@ local function applyAmbiance(hour: number, weather: string)
 	end
 	for _, sparks in fireflies do
 		sparks.Rate = 4 * night
+	end
+	for _, light in coralLights do
+		light.Brightness = 1.6 * night
+		light.Enabled = night > 0.05
 	end
 	beam.Parent = if night > 0.3 then workspace else nil
 end

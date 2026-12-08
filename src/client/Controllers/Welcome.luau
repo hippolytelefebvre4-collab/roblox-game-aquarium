@@ -39,7 +39,7 @@ Net.on("Welcome", function(summary)
 		table.insert(lines, "🐟 " .. plural(summary.Grown, "poisson") .. (if summary.Grown > 1 then " sont devenus adultes" else " est devenu adulte"))
 	end
 	if summary.Coins > 0 then
-		table.insert(lines, "🪙 " .. Hud.thousands(summary.Coins) .. " pièces t'attendent dans ton coffre")
+		table.insert(lines, "💰 " .. Hud.thousands(summary.Coins) .. " pièces t'attendent dans ton coffre")
 	end
 	body.Text = table.concat(lines, "<br/><br/>")
 	UI.open(window)
