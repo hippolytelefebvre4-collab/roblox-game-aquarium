@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
+local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
@@ -643,6 +644,26 @@ local function fishJump(speciesId: string, from: Vector3)
 	end)
 end
 
+-- Sac plein (le serveur refuse le lancer, rien n'est vendu tout seul) : notification qui secoue, avec les deux sorties.
+local function inventoryFull()
+	local note = UIKit.notify("Inventaire plein !", "warning", { icon = "Bag", time = 6, buttons = {
+		{ text = "Vendre les communs", color = "orange", onClick = function()
+			local response = Net.request("SellCommons")
+			if UIKit.check(response) then
+				UIKit.notify(string.format("%d poissons vendus : +%s", response.count, Format.thousands(response.coins)), "reward")
+			end
+		end },
+		{ text = "Ouvrir l'inventaire", color = "blue", onClick = function()
+			require(script.Parent.Inventory).open()
+		end },
+	} })
+	-- frétille (rotation : la position est déjà animée par la pile de notifications)
+	local base = note.Rotation
+	Tween.value(1, 0, 0.7, function(k)
+		note.Rotation = base + math.sin(k * 40) * 7 * k
+	end)
+end
+
 local function cast()
 	if state ~= "idle" or RarityReveal.busy() then
 		return
@@ -659,7 +680,11 @@ local function cast()
 	state = "casting"
 	local response = Net.request("Cast")
 	if not response.ok then
-		UIKit.check(response)
+		if response.full then
+			inventoryFull()
+		else
+			UIKit.check(response)
+		end
 		state = "idle"
 		return
 	end

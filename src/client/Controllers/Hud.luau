@@ -266,6 +266,7 @@ local function update()
 	tiles.Rods.badge.Visible = rodAffordable
 	tiles.Aquarium.badge.Visible = upgradable
 	tiles.Inventory.badge.Visible = full or canPlace
+	tiles.Inventory.badge:SetAttribute("Urgent", full)
 	Hud.inventoryFull = full
 end
 State.watch(update)

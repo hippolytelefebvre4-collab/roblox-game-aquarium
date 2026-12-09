@@ -474,10 +474,12 @@ function UIKit.badge(parent: Instance, size: number?)
 	UIKit.text(badge, "!", size * 0.75, { title = true, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 2), ZIndex = 41 })
 	local scale = make("UIScale", {}, badge)
 	Tween.every(badge, function(t)
-		-- 1 -> 1,18 -> 1 en 0,7 s, avec léger balancement
-		local k = math.abs(math.sin(t * math.pi / 0.7))
-		scale.Scale = 1 + 0.18 * k * k
-		badge.Rotation = math.sin(t * 5) * 6
+		-- 1 -> 1,18 -> 1 en 0,7 s, avec léger balancement ; attribut Urgent (sac plein) : plus fort et plus vite
+		local urgent = badge:GetAttribute("Urgent") == true
+		local period = if urgent then 0.45 else 0.7
+		local k = math.abs(math.sin(t * math.pi / period))
+		scale.Scale = 1 + (if urgent then 0.35 else 0.18) * k * k
+		badge.Rotation = math.sin(t * (if urgent then 9 else 5)) * (if urgent then 12 else 6)
 	end)
 	return badge
 end

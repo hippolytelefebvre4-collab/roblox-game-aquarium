@@ -1,5 +1,5 @@
 -- Pêche. Déroulé :
---   1. Cast()             : le joueur est au bout du ponton ; le serveur tire le poisson (selon la canne équipée)
+--   1. Cast()             : le joueur est au bout du ponton et son sac n'est pas plein ; le serveur tire le poisson (selon la canne équipée)
 --                           et l'heure de la touche. Le client ne reçoit que le délai et la difficulté, jamais le poisson.
 --   2. Reel(jeton, réussi): le serveur vérifie le jeton, la distance au ponton et la durée du mini-jeu
 --                           (ni trop rapide pour un humain, ni trop lente), puis ajoute le poisson à l'inventaire.
@@ -37,6 +37,10 @@ Net.handle("Cast", function(player)
 	end
 	if not nearDock(player) then
 		return { ok = false, reason = "Va au bout du ponton pour pêcher !" }
+	end
+	-- pas de vente automatique : sac plein, pas de lancer (le client propose de vendre ou d'ouvrir l'inventaire)
+	if DataService.looseCount(data) >= GameConfig.Economy.InventoryMax then
+		return { ok = false, full = true, reason = "Inventaire plein !" }
 	end
 	local rod = GameConfig.RodsById[data.Rod]
 	local studio = RunService:IsStudio()
@@ -89,22 +93,14 @@ Net.handle("Reel", function(player, token, success)
 	local oneIn = Odds.speciesOneIn(session.species, GameConfig.RodsById[data.Rod])
 	data.Stats.Caught += 1
 	data.Stats.BestOneIn = math.max(data.Stats.BestOneIn, math.floor(oneIn))
-	local uid, sold = nil, false
-	if DataService.looseCount(data) >= GameConfig.Economy.InventoryMax then
-		-- inventaire plein : la prise est vendue tout de suite (le joueur est prévenu sur la carte)
-		DataService.addCoins(player, value)
-		data.Stats.Sold += 1
-		sold = true
-	else
-		uid = DataService.newUid()
-		data.Inventory[uid] = fish
-		DataService.changed(player)
-	end
+	-- le sac a été vérifié au lancer ; s'il s'est rempli depuis (poisson retiré de l'aquarium), on garde quand même la prise
+	local uid = DataService.newUid()
+	data.Inventory[uid] = fish
+	DataService.changed(player)
 	return {
 		ok = true,
 		caught = true,
 		uid = uid,
-		sold = sold,
 		species = fish.Species,
 		weight = fish.Weight,
 		value = value,
