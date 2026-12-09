@@ -67,6 +67,40 @@ local function buildTank(i: number, level: number): Model
 			end
 		end
 	end
+	-- décor gagné jusqu'à ce niveau (Levels[l].decor), contre la vitre du fond pour laisser nager les poissons devant
+	local has = {}
+	for l = 1, level do
+		for _, d in Levels[l].decor do
+			has[d] = true
+		end
+	end
+	local floor = cf * CFrame.new(0, -half.Y + 0.8, 0) -- dessus du sable
+	local back = half.Z - 1.6
+	local function decor(name: string, x: number, z: number, scale: number, colors, angle: number, glow: boolean?)
+		local m = P.placeMesh(name, floor * CFrame.new(x, 0, z) * CFrame.Angles(0, angle + rng:NextNumber(-0.3, 0.3), 0), scale, colors, tank)
+		for _, p in if m then m:GetDescendants() else {} do
+			if p:IsA("BasePart") then
+				p.CanCollide = false
+				p.CanQuery = false
+				if glow then
+					p.Material = Enum.Material.Neon
+				end
+			end
+		end
+	end
+	local k = size.Y / 10 -- le décor grandit avec le bassin
+	if has.Corals then
+		decor("CoralBranch", -half.X * 0.8, back, 1.8 * k, { Coral = Color3.fromRGB(255, 110, 150), Tips = Color3.fromRGB(255, 190, 210) }, 0)
+		decor("CoralFan", -half.X * 0.2, half.Z - 0.9, 1.4 * k, { Fan = Color3.fromRGB(255, 120, 70), Stem = Color3.fromRGB(150, 60, 40) }, 0)
+		decor("CoralBranch2", half.X * 0.82, back, 1.7 * k, { Coral = Color3.fromRGB(255, 170, 60), Tips = Color3.fromRGB(255, 230, 120) }, 0)
+	end
+	if has.Wreck then
+		decor("Wreck", half.X * 0.45, back - 1.5, 2 * k, { Hull = Color3.fromRGB(95, 65, 45), Deck = Color3.fromRGB(130, 95, 65), Mast = Color3.fromRGB(70, 50, 35) }, math.pi / 2)
+	end
+	if has.GlowCorals then
+		decor("CoralBranch2", -half.X * 0.55, back, 1.5 * k, { Coral = Color3.fromRGB(80, 240, 255), Tips = Color3.fromRGB(200, 255, 255) }, 0, true)
+		decor("CoralBranch", half.X * 0.05, back, 1.4 * k, { Coral = Color3.fromRGB(190, 110, 255), Tips = Color3.fromRGB(240, 200, 255) }, 0, true)
+	end
 	tank.WorldPivot = cf * CFrame.new(0, -half.Y, 0)
 	return tank
 end
