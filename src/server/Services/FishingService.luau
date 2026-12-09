@@ -46,9 +46,14 @@ Net.handle("Cast", function(player)
 	local studio = RunService:IsStudio()
 	local force = if studio then (forced[player] or Dev.ForceRarity) else nil
 	forced[player] = nil
+	-- tutoriel (étapes 3 et 4) : rareté garantie, mini-jeu facile, touche rapide
+	local tutorial = if GameConfig.Tutorial.Rarity[data.Tutorial] then data.Tutorial else nil
+	if tutorial and not force then
+		force = GameConfig.Tutorial.Rarity[tutorial]
+	end
 	local species, weight = Odds.rollFish(rod, rng, force)
-	local game_ = GameConfig.Minigame[species.rarity]
-	local delay = rng:NextNumber(Fishing.BiteDelay[1], Fishing.BiteDelay[2]) * rod.speed
+	local game_ = if tutorial then GameConfig.Tutorial.Minigame[tutorial] else GameConfig.Minigame[species.rarity]
+	local delay = if tutorial then GameConfig.Tutorial.BiteDelay else rng:NextNumber(Fishing.BiteDelay[1], Fishing.BiteDelay[2]) * rod.speed
 	if studio and Dev.FastBite then
 		delay = 1
 	end
@@ -57,6 +62,8 @@ Net.handle("Cast", function(player)
 		biteAt = os.clock() + delay,
 		species = species,
 		weight = weight,
+		game = game_,
+		tutorial = tutorial,
 	}
 	sessions[player] = session -- un nouveau lancer annule le précédent
 	return {
@@ -77,7 +84,7 @@ Net.handle("Reel", function(player, token, success)
 	end
 	sessions[player] = nil
 	local data = DataService.get(player)
-	local game_ = GameConfig.Minigame[session.species.rarity]
+	local game_ = session.game
 	local elapsed = os.clock() - session.biteAt
 	if success ~= true then
 		return { ok = true, caught = false }
@@ -96,6 +103,9 @@ Net.handle("Reel", function(player, token, success)
 	-- le sac a été vérifié au lancer ; s'il s'est rempli depuis (poisson retiré de l'aquarium), on garde quand même la prise
 	local uid = DataService.newUid()
 	data.Inventory[uid] = fish
+	if session.tutorial and data.Tutorial == session.tutorial then
+		data.Tutorial += 1 -- 1re prise -> 2e prise garantie -> retour au village
+	end
 	DataService.changed(player)
 	return {
 		ok = true,
@@ -107,6 +117,28 @@ Net.handle("Reel", function(player, token, success)
 		income = Odds.income(fish),
 		oneIn = oneIn,
 	}
+end)
+
+-- Tutoriel : action "next" (étape from terminée côté client) ou "skip" (passer). Les étapes de pêche n'avancent
+-- qu'à la prise (Reel), et l'achat de la 2e canne est vérifié ici.
+Net.handle("Tutorial", function(player, action, from)
+	local data = DataService.get(player)
+	if not data then
+		return { ok = false, reason = "Données introuvables." }
+	end
+	local T = GameConfig.Tutorial
+	if action == "skip" then
+		data.Tutorial = T.Done
+	elseif action == "next" and type(from) == "number" and from == data.Tutorial and T.ClientSteps[from] then
+		if from == 6 and Util.count(data.Rods) < 2 then
+			return { ok = false, reason = "Achète d'abord une nouvelle canne." }
+		end
+		data.Tutorial += 1
+	else
+		return { ok = false, reason = "Étape invalide." }
+	end
+	DataService.changed(player)
+	return { ok = true, step = data.Tutorial }
 end)
 
 -- Studio : force la rareté du prochain poisson (Config/Dev et raccourcis Maj+1…6 côté client).

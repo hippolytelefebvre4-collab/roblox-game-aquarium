@@ -13,6 +13,7 @@ return {
 		BuyRod = 0.5,
 		EquipRod = 0.3,
 		Portal = 1, -- traverser le portail de sa zone (délai de traversée : GameConfig.Map.PortalCooldown)
+		Tutorial = 0.3, -- avancer ou passer le tutoriel
 		DevForceRarity = 0.2, -- Studio seulement
 	},
 	-- Serveur -> client (RemoteEvent)

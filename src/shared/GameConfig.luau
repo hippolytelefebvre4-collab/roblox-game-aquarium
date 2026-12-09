@@ -14,7 +14,7 @@ GameConfig.Data = {
 	-- Nouveau DataStore pour la refonte : les anciennes parties ne sont pas reprises.
 	StoreName = "AquaFishing_Profiles_v1",
 	KeyPrefix = "Player_",
-	SchemaVersion = 1, -- à augmenter avec une migration dans DataService à chaque changement de format
+	SchemaVersion = 2, -- à augmenter avec une migration dans DataService à chaque changement de format
 }
 
 ---------------------------------------------------------------- Raretés
@@ -160,6 +160,22 @@ function GameConfig.slotsOf(species): number
 end
 
 ---------------------------------------------------------------- Économie
+
+-- Les 3 premières minutes (une seule fois, sauvegardé, passable). Étapes (profil.Tutorial) :
+--   1 survol + titre · 2 va au lac · 3 1re prise (Peu commun garanti, mini-jeu facile) · 4 2e prise (Rare garanti)
+--   5 retour au village et placement · 6 achat de la 2e canne · 7 terminé.
+-- Les coups de pouce sont décidés par le serveur, seulement aux étapes 3 et 4.
+GameConfig.Tutorial = {
+	Done = 7,
+	Rarity = { [3] = "Uncommon", [4] = "Rare" },
+	Minigame = {
+		[3] = { zone = 0.4, speed = 0.55, shots = 1, react = 4 },
+		[4] = { zone = 0.3, speed = 0.7, shots = 2, react = 3 },
+	},
+	BiteDelay = 1.5, -- secondes avant la touche pendant le tutoriel
+	-- étapes que le client peut faire avancer lui-même (les autres avancent à la prise, côté serveur)
+	ClientSteps = { [1] = true, [2] = true, [5] = true, [6] = true },
+}
 
 GameConfig.Economy = {
 	StartCoins = 0, -- la canne en bambou est gratuite : on commence par pêcher

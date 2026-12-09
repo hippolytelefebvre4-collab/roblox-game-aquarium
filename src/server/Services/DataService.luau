@@ -27,11 +27,15 @@ DataService.Template = {
 	Aquarium = { Level = 1, Fish = {} }, -- Fish = liste d'uid placés (ils restent dans Inventory)
 	LastOnline = 0,
 	Stats = { Caught = 0, Sold = 0, BestOneIn = 0 },
+	Tutorial = 1, -- étape des 3 premières minutes (GameConfig.Tutorial), Done = terminé ou passé
 }
 
 -- Migrations : Migrations[v] transforme un profil de la version v-1 en version v.
 local Migrations = {
 	[1] = function(_data) end, -- version de départ
+	[2] = function(data) -- tutoriel : les joueurs qui ont déjà pêché ne le voient pas
+		data.Tutorial = if data.Stats and data.Stats.Caught > 0 then GameConfig.Tutorial.Done else 1
+	end,
 }
 
 local function migrate(data)
@@ -81,6 +85,7 @@ local function sanitize(data)
 	if not data.Rods[data.Rod] then
 		data.Rod = "Bamboo"
 	end
+	data.Tutorial = math.clamp(math.floor(tonumber(data.Tutorial) or GameConfig.Tutorial.Done), 1, GameConfig.Tutorial.Done)
 end
 
 function DataService.load(player: Player)
