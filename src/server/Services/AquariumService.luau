@@ -60,9 +60,12 @@ local function buildTank(i: number, level: number): Model
 	local rng = Random.new(i)
 	for k = 1, 2 + level // 2 do
 		local rock = P.rock(cf * CFrame.new(rng:NextNumber(-half.X + 1.5, half.X - 1.5), -half.Y + 0.6, rng:NextNumber(-half.Z + 1.5, half.Z - 1.5)),
-			rng:NextNumber(0.8, 1.8), tank, rng)
-		rock.Color = Color3.fromRGB(90, 100, 120)
-		rock.CanQuery = false
+			rng:NextNumber(0.8, 1.8), tank, rng, Color3.fromRGB(90, 100, 120))
+		for _, p in { rock, unpack(rock:GetDescendants()) } do
+			if p:IsA("BasePart") then
+				p.CanQuery = false
+			end
+		end
 	end
 	tank.WorldPivot = cf * CFrame.new(0, -half.Y, 0)
 	return tank

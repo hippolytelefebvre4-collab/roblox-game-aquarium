@@ -1,4 +1,7 @@
--- Petits éléments de décor réutilisables (pièces, lanternes, sapins, rochers, panneaux) pour la carte et les parcelles.
+-- Petits éléments de décor réutilisables (pièces, lanternes, sapins, rochers, maillages low poly, panneaux) pour la carte et les parcelles.
+
+local InsertService = game:GetService("InsertService")
+local AssetIds = require(game:GetService("ReplicatedStorage").Shared.AssetIds)
 
 local Props = {}
 
@@ -65,13 +68,61 @@ function Props.lantern(cf: CFrame, height: number, parent: Instance)
 	return model
 end
 
--- Sapin en silhouette : tronc + étages de cônes sombres.
+-- Maillage low poly téléversé (AssetIds.Models) : chargé une fois, puis cloné. Pivot = centre de la base au sol.
+-- Rend nil si le chargement échoue (Studio hors ligne, asset refusé) : l'appelant garde alors sa version en pièces.
+local templates = {}
+function Props.mesh(name: string): Model?
+	if templates[name] == nil then
+		local ok, asset = pcall(InsertService.LoadAsset, InsertService, AssetIds.Models[name])
+		local model = ok and asset:FindFirstChildOfClass("Model")
+		if model then
+			local cf, size = model:GetBoundingBox()
+			model.WorldPivot = CFrame.new(cf.X, cf.Y - size.Y / 2, cf.Z)
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.Material = Enum.Material.SmoothPlastic -- facettes nettes
+				end
+			end
+		else
+			warn("Props.mesh : " .. name .. " indisponible, décor en pièces simples", asset)
+		end
+		templates[name] = model or false
+	end
+	return if templates[name] then templates[name]:Clone() else nil
+end
+
+-- Pose un maillage (pivot sur cf, échelle uniforme) ; colors = couleur par nom de pièce ({ Foliage = ... }).
+function Props.placeMesh(name: string, cf: CFrame, scale: number, colors, parent: Instance): Model?
+	local model = Props.mesh(name)
+	if not model then
+		return nil
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and colors[d.Name] then
+			d.Color = colors[d.Name]
+		end
+	end
+	model:ScaleTo(scale)
+	model:PivotTo(cf)
+	model.Parent = parent
+	return model
+end
+
+-- Sapin : maillage PineA/B/C (≈ 10 studs de haut à l'échelle 1), ou silhouette en cônes si les maillages manquent.
+local PINES = { "PineA", "PineB", "PineC" }
 local CONE = "rbxassetid://1033714" -- maillage cône classique de Roblox
 function Props.pine(cf: CFrame, height: number, parent: Instance, rng: Random)
+	local green = Color3.fromRGB(14, 32, 30):Lerp(Color3.fromRGB(22, 46, 40), rng:NextNumber())
+	local mesh = Props.placeMesh(PINES[rng:NextInteger(1, 3)], cf * CFrame.Angles(0, rng:NextNumber(0, 6), 0), height / 10,
+		{ Foliage = green, Trunk = Color3.fromRGB(35, 25, 20) }, parent)
+	if mesh then
+		mesh.Name = "Pine"
+		return mesh
+	end
 	local model = Instance.new("Model")
 	model.Name = "Pine"
 	Props.cylinder("Trunk", cf, height * 0.25, height * 0.06, Color3.fromRGB(35, 25, 20), model)
-	local green = Color3.fromRGB(14, 32, 30):Lerp(Color3.fromRGB(22, 46, 40), rng:NextNumber())
 	for i = 0, 2 do
 		local w = height * (0.5 - i * 0.12)
 		local h = height * 0.42
@@ -88,8 +139,18 @@ function Props.pine(cf: CFrame, height: number, parent: Instance, rng: Random)
 	return model
 end
 
-function Props.rock(cf: CFrame, size: number, parent: Instance, rng: Random)
-	local p = Props.part({ Name = "Rock", Size = Vector3.new(size, size * 0.6, size * 0.8), Color = Color3.fromRGB(70, 75, 85),
+-- Rocher moussu : maillage RockA/B/C (size ≈ largeur, base à cf - 0.1 × size), ou bloc d'ardoise.
+-- Rend un Model (maillage) ou une Part (secours).
+local ROCKS = { "RockA", "RockB", "RockC" }
+function Props.rock(cf: CFrame, size: number, parent: Instance, rng: Random, color: Color3?)
+	color = color or Color3.fromRGB(70, 75, 85)
+	local mesh = Props.placeMesh(ROCKS[rng:NextInteger(1, 3)], cf * CFrame.new(0, -0.1 * size, 0) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), size / 2.2,
+		{ Rock = color, Moss = Color3.fromRGB(40, 70, 50) }, parent)
+	if mesh then
+		mesh.Name = "Rock"
+		return mesh
+	end
+	local p = Props.part({ Name = "Rock", Size = Vector3.new(size, size * 0.6, size * 0.8), Color = color,
 		Material = Enum.Material.Slate, CFrame = cf * CFrame.new(0, size * 0.2, 0) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)) })
 	p.Parent = parent
 	return p

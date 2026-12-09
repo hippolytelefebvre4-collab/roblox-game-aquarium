@@ -184,6 +184,17 @@ local function buildPortal(zone: string, parent: Instance)
 	for _, x in { -1, 1 } do
 		P.part({ Name = "Menhir", Size = Vector3.new(2.2, 7 + rng:NextNumber(0, 2), 2), CFrame = base * CFrame.new(x * (R + 5.5), 4, 1) * CFrame.Angles(0, 0, x * -0.08),
 			Color = DARK_STONE, Material = Enum.Material.Slate, Parent = model })
+		-- grappe de cristaux lumineux au pied de la pierre
+		local crystals = P.placeMesh("Crystals", base * CFrame.new(x * (R + 3.4), 0, -1.5) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), 1.5, {}, model)
+		if crystals then
+			for _, d in crystals:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Color = tint
+					d.Material = Enum.Material.Neon
+					d.CanCollide = false
+				end
+			end
+		end
 	end
 	-- vortex : deux couches d'image par face, que le client fait tourner en sens contraires
 	local vortex = P.part({ Name = "Vortex", Size = Vector3.new(R * 2, R * 2, 0.2), CFrame = center, Transparency = 1, CanCollide = false, CanQuery = false,
@@ -332,7 +343,7 @@ local function buildHub(map: Instance)
 	for _ = 1, 24 do
 		local a = rng:NextNumber(0, math.pi * 2)
 		local r = rng:NextNumber(Map.RingRadius + 28, Map.HubRadius)
-		P.rock(CFrame.new(c.X + math.cos(a) * r, G - 1, c.Z + math.sin(a) * r), rng:NextNumber(2, 6), hub, rng)
+		P.rock(CFrame.new(c.X + math.cos(a) * r, G - 0.5, c.Z + math.sin(a) * r), rng:NextNumber(2, 6), hub, rng)
 	end
 	local r = Map.HubRadius + 30
 	walls(Vector3.new(c.X - r, 0, c.Z - r), Vector3.new(c.X + r, 0, c.Z + r), hub)
@@ -545,7 +556,18 @@ local function buildLake(map: Instance)
 		local a = rng:NextNumber(0, math.pi * 2)
 		if angleGap(a, dockAngle) > 0.3 then
 			local r = Map.LakeRadius + rng:NextNumber(-2, 8)
-			P.rock(CFrame.new(lake.X + math.cos(a) * r, G - 1, lake.Z + math.sin(a) * r), rng:NextNumber(2, 6), lakeFolder, rng)
+			P.rock(CFrame.new(lake.X + math.cos(a) * r, G - 0.5, lake.Z + math.sin(a) * r), rng:NextNumber(2, 6), lakeFolder, rng)
+		end
+	end
+	-- galets et coquillages au bord de l'eau
+	local kinds = { "Pebble", "Pebble", "Conch", "Scallop" }
+	for _ = 1, 30 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		if angleGap(a, dockAngle) > 0.3 then
+			local kind = kinds[rng:NextInteger(1, #kinds)]
+			local r = Map.LakeRadius + rng:NextNumber(0, 5)
+			P.placeMesh(kind, CFrame.new(lake.X + math.cos(a) * r, G - 0.2, lake.Z + math.sin(a) * r) * CFrame.Angles(0, rng:NextNumber(0, 6), 0),
+				rng:NextNumber(1, 1.6), { Rock = Color3.fromRGB(105, 108, 118), Shell = Color3.fromRGB(225, 190, 160), Scallop = Color3.fromRGB(235, 170, 150) }, lakeFolder)
 		end
 	end
 	-- chemin du portail au ponton
