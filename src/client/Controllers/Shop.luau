@@ -143,7 +143,7 @@ for i, rod in Rods do
 	local body = UIKit.panel(holder, { color = "card", size = UDim2.fromScale(1, 1), radius = 26, stroke = 5, lip = 8, shine = false })
 	local view = make("Frame", { Name = "View", Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 196), BackgroundTransparency = 1, ClipsDescendants = true }, body)
 	pedestal(view, rod, 132)
-	UIKit.text(body, string.upper(rod.short), 30, { title = true, Position = UDim2.fromOffset(4, 210), Size = UDim2.new(1, -8, 0, 36) })
+	UIKit.text(body, Format.upper(rod.short), 30, { title = true, Position = UDim2.fromOffset(4, 210), Size = UDim2.new(1, -8, 0, 36) })
 	-- pastille de chance inclinée
 	local luck = UIKit.panel(holder, { color = "orange", size = UDim2.fromOffset(92, 42), anchor = Vector2.new(0.5, 0.5), position = UDim2.new(1, -18, 0, 10),
 		radius = 16, stroke = 4, lip = 5, rotation = 10 })
@@ -188,7 +188,7 @@ function selectRod(rod)
 		currentStage = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, stageView)
 		pedestal(currentStage, rod, 280)
 		Tween.pop(currentStage, 0, 1.06)
-		nameLabel.Text = string.upper(rod.name)
+		nameLabel.Text = Format.upper(rod.name)
 		local face = nameLabel.Face
 		local old = face:FindFirstChildOfClass("UIGradient")
 		if old then
@@ -301,7 +301,7 @@ local function levelBox(level: number, isNext: boolean?)
 		for _, d in l.decor do
 			table.insert(names, GameConfig.DecorNames[d] or d)
 		end
-		table.insert(lines, { "Nouveau", "NOUVEAU : " .. string.upper(table.concat(names, ", ")), true, wide = true })
+		table.insert(lines, { "Nouveau", "NOUVEAU : " .. Format.upper(table.concat(names, ", ")), true, wide = true })
 	else
 		table.insert(lines, { "Bassin", string.format("%d × %d", l.tank.X, l.tank.Z) })
 	end

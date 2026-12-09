@@ -74,4 +74,11 @@ function Format.kg(w: number): string
 	return (string.format("%.2f", w):gsub("%.", ",")) .. " kg"
 end
 
+
+-- Majuscules avec les accents (string.upper ne touche qu'à l'ASCII : « Néon » donnait « NéON »).
+local ACCENTS = { ['é'] = 'É', ['è'] = 'È', ['ê'] = 'Ê', ['ë'] = 'Ë', ['à'] = 'À', ['â'] = 'Â', ['ç'] = 'Ç', ['î'] = 'Î', ['ï'] = 'Ï', ['ô'] = 'Ô', ['ù'] = 'Ù', ['û'] = 'Û' }
+function Format.upper(text: string): string
+	return (string.upper(text):gsub(utf8.charpattern, ACCENTS))
+end
+
 return Format

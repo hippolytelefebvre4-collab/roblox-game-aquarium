@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
+local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local RodModel = require(Shared.RodModel)
@@ -175,9 +176,9 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 
 	-- halo de fond dans la couleur de la canne
 	local aura = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = rod.glow, ImageTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(1300, 1300) }, screen)
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1300, 1300) }, screen)
 	local rays = VFX.rays(screen, rod.glow, 2200, false)
-	rays.Position = UDim2.fromScale(0.5, 0.55)
+	rays.Position = UDim2.fromScale(0.5, 0.5)
 	for _, d in rays:GetDescendants() do
 		if d:IsA("ImageLabel") then
 			d.ImageTransparency = 0.8
@@ -185,12 +186,16 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 	end
 
 	-- la canne monte en tournant, socle éteint
-	local stage = make("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromOffset(700, 640),
+	local stage = make("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 640),
 		BackgroundTransparency = 1 }, screen)
 	local show = Preview.pedestal(stage, rod, 460)
 	show.setLit(0)
 	show.vp.Position = UDim2.fromOffset(0, 420)
 	Tween.play(show.vp, 0.8, { Position = UDim2.new() }, Tween.Back, Tween.Out)
+	-- deux tours rapides qui ralentissent jusqu'à la rotation lente du socle
+	Tween.value(-2, 0, 0.9, function(v)
+		show.vp:SetAttribute("Spin", v)
+	end, Tween.Quad, Tween.Out)
 	UIKit.sound("cast", 0.7)
 	task.wait(0.75)
 
@@ -209,7 +214,7 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 	Tween.every(title, function(t)
 		title.Rotation = math.sin(t * 2.5) * 1.5
 	end)
-	local name = UIKit.text(screen, string.upper(rod.name), 78, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2),
+	local name = UIKit.text(screen, Format.upper(rod.name), 78, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2),
 		Size = UDim2.fromOffset(1400, 90), gradient = { rod.glow:Lerp(UIKit.White, 0.55), rod.glow } })
 	Tween.pop(name, 0.12, 1.2)
 	local stats = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromOffset(560, 70), BackgroundTransparency = 1 }, screen)

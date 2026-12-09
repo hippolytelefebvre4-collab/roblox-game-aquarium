@@ -29,13 +29,19 @@ function Preview.fish(parent: Instance, speciesId: string, spin: boolean?, props
 	local vp, camera = viewport(parent, props)
 	local rig = FishModel.build(species, 4)
 	rig.model.Parent = vp
-	local dist = 4 / math.tan(math.rad(15)) * 0.62
-	camera.CFrame = CFrame.lookAt(Vector3.new(dist, 0.6, 0), Vector3.zero)
 	local angle = 0 -- de profil (le poisson est le long de Z, la caméra sur X)
 	FishModel.pose(rig, CFrame.Angles(0, angle, 0), 0)
+	-- cadrage sur la vraie taille (les serpents sont bien plus longs que hauts) : le plus grand côté remplit ~80 %
+	local extents = rig.model:GetExtentsSize()
+	local flat = extents.X > extents.Y * 2 -- raies : de profil ce n'est qu'un trait, on les voit de trois quarts dessus
+	local fit = math.max(extents.Z, extents.Y * 1.6, if flat then extents.X else 0, 1)
+	local dist = fit / 2 / math.tan(math.rad(15)) / 0.75
+	local dir = if flat then Vector3.new(1, 1.1, 0).Unit else Vector3.new(1, 0.15, 0).Unit
+	camera.CFrame = CFrame.lookAt(dir * dist, Vector3.zero)
 	if spin then
+		-- balancement de ±35° plutôt qu'un tour complet : de face, un poisson n'est plus qu'une tache
 		Tween.every(vp, function(t)
-			FishModel.pose(rig, CFrame.Angles(0, angle + t * 0.8, math.sin(t * 1.5) * 0.1), t, 0.8)
+			FishModel.pose(rig, CFrame.Angles(0, angle + math.sin(t * 0.9) * 0.6, math.sin(t * 1.5) * 0.1), t, 0.8)
 		end)
 	end
 	return vp, rig
@@ -51,7 +57,9 @@ function Preview.rod(parent: Instance, rodId: string, spin: boolean?, props)
 	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0.8, 15), center)
 	if spin then
 		Tween.every(vp, function(t)
-			model:PivotTo(CFrame.new(0, math.sin(t * math.pi) * 0.15, 0) * CFrame.Angles(0, t * math.pi * 2 / 6, math.rad(-8)))
+			-- attribut Spin : tours en plus (l'écran d'achat le fait retomber à 0 pendant la montée)
+			local extra = (vp:GetAttribute("Spin") or 0) * math.pi * 2
+			model:PivotTo(CFrame.new(0, math.sin(t * math.pi) * 0.15, 0) * CFrame.Angles(0, t * math.pi * 2 / 6 + extra, math.rad(-8)))
 		end)
 	else
 		model:PivotTo(CFrame.Angles(0, math.rad(30), math.rad(-8)))

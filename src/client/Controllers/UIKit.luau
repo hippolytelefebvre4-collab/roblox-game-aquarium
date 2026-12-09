@@ -488,7 +488,7 @@ end
 function UIKit.rarityTag(parent: Instance, rarityId: string, height: number?, props)
 	local rarity = GameConfig.RaritiesById[rarityId]
 	height = height or 34
-	local text = string.upper(rarity.name)
+	local text = Format.upper(rarity.name)
 	local width = math.floor(#text * height * 0.42 + height * 0.9)
 	local body, holder = UIKit.panel(parent, { color = rarity.color, size = UDim2.fromOffset(width, height), radius = math.floor(height * 0.3),
 		stroke = math.max(2.5, height / 10), lip = math.floor(height / 8), name = "RarityTag" })

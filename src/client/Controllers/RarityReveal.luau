@@ -238,7 +238,8 @@ local function mythicCinematic(cleanups)
 	-- monde assombri et saturé (ColorCorrection : saturation 0,5, contraste 0,3)
 	local saved = { ExposureCompensation = Lighting.ExposureCompensation }
 	Lighting.ExposureCompensation = saved.ExposureCompensation - 0.4
-	VFX.colorPulse(Color3.fromRGB(255, 235, 255), 0.3, 0.5, 6)
+	-- tenu jusqu'à la fermeture de la révélation (sinon le monde redevient terne avant la carte)
+	table.insert(cleanups, VFX.grade(0.3, 0.5))
 	local center = hrp.Position
 	local cosmos = make("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(50, 24, 50),
 		CFrame = CFrame.new(center) }, workspace)

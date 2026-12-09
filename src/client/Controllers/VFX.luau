@@ -183,11 +183,32 @@ end
 
 local cc = make("ColorCorrectionEffect", { Name = "FxColor" }, Lighting)
 -- ColorCorrection qui pulse (teinte, contraste, saturation) puis revient au neutre.
+local held = 0 -- nombre de VFX.grade actifs : les pulses ne les écrasent pas
 function VFX.colorPulse(tint: Color3, contrast: number, saturation: number, time: number)
+	if held > 0 then
+		return
+	end
 	cc.TintColor = tint
 	cc.Contrast = contrast
 	cc.Saturation = saturation
 	Tween.play(cc, time, { TintColor = WHITE, Contrast = 0, Saturation = 0 })
+end
+
+-- Étalonnage tenu (contraste, saturation) jusqu'à l'appel de la fonction renvoyée, qui revient au neutre.
+function VFX.grade(contrast: number, saturation: number): (number?) -> ()
+	held += 1
+	Tween.play(cc, 0.2, { TintColor = WHITE, Contrast = contrast, Saturation = saturation })
+	local released = false
+	return function(time: number?)
+		if released then
+			return
+		end
+		released = true
+		held -= 1
+		if held == 0 then
+			Tween.play(cc, time or 0.5, { TintColor = WHITE, Contrast = 0, Saturation = 0 })
+		end
+	end
 end
 
 ---------------------------------------------------------------- Écran
@@ -212,7 +233,16 @@ function VFX.rays(parent: GuiObject, color: Color3, size: number, rainbow: boole
 		local layer = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(i == 1 and 1 or 0.8, i == 1 and 1 or 0.8),
 			BackgroundTransparency = 1, ZIndex = 1 }, holder)
 		if tex ~= "" then
-			make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = tex, ImageColor3 = color, ImageTransparency = 0.2 * i, ZIndex = 1 }, layer)
+			local image = make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = tex, ImageColor3 = if rainbow then WHITE else color,
+				ImageTransparency = 0.2 * i, ZIndex = 1 }, layer)
+			if rainbow then
+				-- toutes les couleurs à la fois : le dégradé tourne avec la couche
+				local keys = {}
+				for k, c in GameConfig.Rainbow do
+					keys[k] = ColorSequenceKeypoint.new((k - 1) / (#GameConfig.Rainbow - 1), c)
+				end
+				make("UIGradient", { Color = ColorSequence.new(keys), Rotation = 45 * i }, image)
+			end
 		else
 			-- repli : rayons dessinés en bandes qui s'estompent vers l'extérieur
 			local n = if i == 1 then 14 else 10
@@ -234,8 +264,6 @@ function VFX.rays(parent: GuiObject, color: Color3, size: number, rainbow: boole
 			for _, d in holder:GetDescendants() do
 				if d:IsA("Frame") and d ~= layers[1] and d ~= layers[2] then
 					d.BackgroundColor3 = col
-				elseif d:IsA("ImageLabel") then
-					d.ImageColor3 = col
 				end
 			end
 		end

@@ -185,7 +185,7 @@ function Hud.setObjective(text: string?, done: number?, total: number?)
 	end
 	local isNew = text ~= lastObjective
 	lastObjective = text
-	objText.Text = string.upper(text)
+	objText.Text = Format.upper(text)
 	done, total = done or 0, total or 1
 	objCount.Text = string.format("%d / %d", done, total)
 	Tween.play(objFill, 0.4, { Size = UDim2.new(math.clamp(done / total, 0, 1), 0, 1, 0) }, Tween.Back, Tween.Out)
