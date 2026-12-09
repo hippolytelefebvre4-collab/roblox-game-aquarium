@@ -159,6 +159,14 @@ image(path.join(OUT, 'lava_cracks.png'), 512, 512, (u, v) => {
   return [clamp(rock + glow * 1 + core), clamp(rock * 0.8 + glow * 0.45 + core * 0.8), clamp(rock * 0.7 + core * 0.4), 1];
 });
 
+// Vortex du portail : spirale à 4 bras qui s'enroule vers un cœur lumineux (la rotation se fait en jeu)
+image(path.join(OUT, 'vortex.png'), 512, 512, (u, v) => {
+  const r = len(u, v), a = Math.atan2(v, u);
+  const arms = Math.pow(0.5 + 0.5 * Math.cos(a * 4 + Math.log(r + 0.02) * 7), 3);
+  const fade = smooth(1, 0.55, r);
+  return white(arms * fade * 0.85 + smooth(0.35, 0, r) * 0.9 + fbm(u * 5, v * 5) * 0.15 * fade);
+});
+
 // ---------------------------------------------------------------- Icônes (couleur, contour épais)
 console.log('Icônes :');
 const INK = [7 / 255, 26 / 255, 46 / 255];

@@ -54,9 +54,25 @@ return function()
 		assert(b.income > a.income, `aquarium niv. {i} : revenu croissant`)
 		assert(b.price > a.price, `aquarium niv. {i} : prix croissant`)
 		assert(b.tank.X >= a.tank.X and b.tank.Y >= a.tank.Y and b.tank.Z >= a.tank.Z, `aquarium niv. {i} : bassin qui grandit`)
-		assert(b.tank.X <= GameConfig.Map.PlotSize - 8, `aquarium niv. {i} : bassin trop grand pour la parcelle`)
+		-- le bassin (décalé de 4 vers l'arrière) tient sur le socle rond de la parcelle
+		assert(Vector2.new(b.tank.X / 2, 4 + b.tank.Z / 2).Magnitude <= GameConfig.Map.PlotSize / 2 - 1, `aquarium niv. {i} : bassin trop grand pour la parcelle`)
 	end
 	assert(levels[#levels].capacity <= GameConfig.Economy.InventoryMax, "capacité max <= inventaire max")
+
+	-- Village compact : tout à moins de 10 s de marche (16 studs/s) de l'apparition, sans chevauchement sur l'anneau
+	local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
+	local Map = GameConfig.Map
+	local spots = { { Map.HubPortal, Map.PortalRadius * 1.7 }, { Map.ShopCenter, Map.ShopRadius + 4 } }
+	for i = 1, #Map.PlotAngles do
+		table.insert(spots, { Layout.plot(i).Position, Map.PlotSize / 2 })
+	end
+	for i, a in spots do
+		assert(((a[1] - Map.Spawn) * Vector3.new(1, 0, 1)).Magnitude / 16 < 10, `village : élément {i} à plus de 10 s de marche`)
+		for j = i + 1, #spots do
+			local b = spots[j]
+			assert(((a[1] - b[1]) * Vector3.new(1, 0, 1)).Magnitude >= a[2] + b[2], `village : éléments {i} et {j} se chevauchent`)
+		end
+	end
 
 	-- Remotes : chaque requête a une limite de fréquence positive
 	for name, gap in NetConfig.Requests do

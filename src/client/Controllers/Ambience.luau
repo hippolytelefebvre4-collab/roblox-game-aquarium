@@ -77,13 +77,38 @@ local fireflies = {
 	RotSpeed = NumberRange.new(-30, 30),
 }
 local lake = Map.LakeCenter
-field("Fireflies", Vector3.new(lake.X, Map.GroundY + 4, lake.Z), Vector3.new(Map.LakeRadius * 2.2, 6, Map.LakeRadius * 2.2), fireflies)
-local spawnFlies = table.clone(fireflies)
-spawnFlies.Rate = 6
-field("FirefliesSpawn", Vector3.new(0, Map.GroundY + 3, -30), Vector3.new(110, 5, 90), spawnFlies)
-local plotFlies = table.clone(fireflies)
-plotFlies.Rate = 6
-field("FirefliesPlots", Vector3.new(Map.PlotOrigin.X + Map.PlotSpacing * 1.5, Map.GroundY + 4, 0), Vector3.new(Map.PlotSpacing * 4 + 40, 6, 160), plotFlies)
+field("Fireflies", Vector3.new(lake.X, Map.GroundY + 4, lake.Z + 20), Vector3.new(Map.LakeRadius * 2.4, 7, Map.LakeRadius * 2.6), fireflies)
+local hubFlies = table.clone(fireflies)
+hubFlies.Rate = 8
+field("FirefliesHub", Map.HubCenter + Vector3.new(0, 4, 0), Vector3.new(Map.RingRadius * 2.6, 7, Map.RingRadius * 2.6), hubFlies)
+
+-- Brume bleutée qui rampe au ras de l'eau (grandes taches douces, très transparentes).
+field("Mist", Vector3.new(lake.X, Map.WaterY + 1.5, lake.Z), Vector3.new(Map.LakeRadius * 2, 1, Map.LakeRadius * 2), {
+	Texture = GameConfig.texture("Glow"),
+	Color = ColorSequence.new(Color3.fromRGB(120, 150, 220)),
+	LightEmission = 0.3, LightInfluence = 0.2,
+	Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 10), NumberSequenceKeypoint.new(1, 22) }),
+	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 0.82), NumberSequenceKeypoint.new(1, 1) }),
+	Lifetime = NumberRange.new(10, 16), Speed = NumberRange.new(0.5, 1.5), SpreadAngle = Vector2.new(180, 0),
+	Rate = 6, RotSpeed = NumberRange.new(-5, 5), Rotation = NumberRange.new(0, 360),
+	Orientation = Enum.ParticleOrientation.FacingCamera,
+})
+
+-- Reflet de la lune : les éclats sur l'eau scintillent (attribut Glint posé par MapService).
+local glints = {}
+task.spawn(function()
+	for _, d in workspace:WaitForChild("Map"):WaitForChild("Lake"):GetChildren() do
+		if d:GetAttribute("Glint") then
+			table.insert(glints, { part = d, phase = math.random() * 10 })
+		end
+	end
+end)
+RunService.Heartbeat:Connect(function()
+	local t = os.clock()
+	for _, g in glints do
+		g.part.Transparency = 0.25 + 0.6 * (0.5 + 0.5 * math.sin(t * 2.2 + g.phase))
+	end
+end)
 
 -- Poussières lumineuses qui suivent le joueur (fines, bleutées).
 local dust = field("Dust", Vector3.zero, Vector3.new(50, 18, 50), {

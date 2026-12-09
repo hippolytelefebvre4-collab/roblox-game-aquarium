@@ -70,22 +70,19 @@ end
 
 local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	local cf = Layout.plot(i)
-	local S = GameConfig.Map.PlotSize
+	local S = GameConfig.Map.PlotSize -- diamètre du socle rond
 	local model = Instance.new("Model")
 	model.Name = "Plot" .. i
-	P.part({ Name = "Floor", Size = Vector3.new(S, 0.4, S), Color = Color3.fromRGB(70, 75, 90), Material = Enum.Material.Pavement,
-		CFrame = cf * CFrame.new(0, 0.2, 0), Parent = model })
-	P.part({ Name = "Rim", Size = Vector3.new(S + 1, 0.3, S + 1), Color = Color3.fromRGB(45, 48, 60), Material = Enum.Material.Pavement,
-		CFrame = cf * CFrame.new(0, 0.1, 0), Parent = model })
-	-- lanternes aux 4 coins
-	for _, x in { -S / 2 + 1, S / 2 - 1 } do
-		for _, z in { -S / 2 + 1, S / 2 - 1 } do
-			P.lantern(cf * CFrame.new(x, 0.4, z), 5, model)
-		end
+	-- socle rond (dalle + bordure), lanternes autour
+	P.cylinder("Rim", cf * CFrame.new(0, -0.1, 0), 0.4, S + 1.5, Color3.fromRGB(45, 48, 60), model, { Material = Enum.Material.Pavement })
+	P.cylinder("Floor", cf * CFrame.new(0, 0, 0), 0.4, S, Color3.fromRGB(70, 75, 90), model, { Material = Enum.Material.Pavement })
+	for _, deg in { -50, 50, -140, 140 } do
+		local a = math.rad(deg)
+		P.lantern(cf * CFrame.new(math.sin(a) * (S / 2 - 1.5), 0.4, -math.cos(a) * (S / 2 - 1.5)), 5, model)
 	end
 	-- panneau du propriétaire, devant le bassin
 	local signPost = P.part({ Name = "SignPost", Size = Vector3.new(0.6, 6, 0.6), Color = Color3.fromRGB(60, 45, 35), Material = Enum.Material.Wood,
-		CFrame = cf * CFrame.new(-S / 2 + 6, 3.4, -S / 2 + 4), Parent = model })
+		CFrame = cf * CFrame.new(-8, 3.4, -S / 2 + 3), Parent = model })
 	local sign = P.label(signPost, "Parcelle libre", 4.5, 120)
 	model.Parent = parent
 

@@ -17,6 +17,7 @@ local Dev = require(Shared.Config.Dev)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
+local Util = require(Shared.Util)
 
 if RunService:IsStudio() then
 	require(script.SelfCheck)()
@@ -26,27 +27,31 @@ MapService.build()
 AquariumService.build()
 IncomeService.start()
 
--- Téléportation rapide depuis l'interface : bout du ponton, son aquarium, boutique de cannes.
-Net.handle("Teleport", function(player, place)
+-- Portails : le client lance l'effet de traversée et demande la téléportation ; le serveur vérifie que le joueur
+-- est bien devant le portail de sa zone et respecte le délai entre deux traversées.
+local lastPortal = {}
+Net.handle("Portal", function(player, zone)
+	if zone ~= "Hub" and zone ~= "Lake" then
+		return { ok = false, reason = "Portail inconnu." }
+	end
 	local character = player.Character
-	if not character then
+	if not character or not character:FindFirstChild("HumanoidRootPart") then
 		return { ok = false, reason = "Personnage introuvable." }
 	end
-	if place == "Dock" then
-		local dock = Layout.dock()
-		character:PivotTo(dock * CFrame.new(0, 3.5, -GameConfig.Map.DockLength - 2))
-	elseif place == "Aquarium" then
-		if not AquariumService.get(player) then
-			return { ok = false, reason = "Tu n'as pas de parcelle." }
-		end
-		AquariumService.sendHome(player)
-	elseif place == "Shop" then
-		local center = GameConfig.Map.ShopCenter
-		character:PivotTo(CFrame.lookAt(center + Vector3.new(0, 3, 12), center + Vector3.new(0, 3, -10)))
-	else
-		return { ok = false, reason = "Lieu inconnu." }
+	if not Util.near(player, Layout.portalCenter(zone).Position, GameConfig.Map.PortalReach) then
+		return { ok = false, reason = "Approche-toi du portail." }
 	end
-	return { ok = true }
+	local now = os.clock()
+	if lastPortal[player] and now - lastPortal[player] < GameConfig.Map.PortalCooldown then
+		return { ok = false, reason = "Le portail se recharge…" }
+	end
+	lastPortal[player] = now
+	local dest = if zone == "Hub" then "Lake" else "Hub"
+	character:PivotTo(Layout.arrival(dest))
+	return { ok = true, zone = dest }
+end)
+Players.PlayerRemoving:Connect(function(player)
+	lastPortal[player] = nil
 end)
 
 local function onPlayerAdded(player: Player)

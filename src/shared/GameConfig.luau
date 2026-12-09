@@ -170,26 +170,42 @@ GameConfig.Economy = {
 
 ---------------------------------------------------------------- Carte
 
--- Sol plat à GroundY. Trois zones : accueil (boutique de cannes), lac de nuit (ponton), parcelles d'aquarium.
+-- Deux zones dans la même place, reliées par des portails (téléportation par le serveur) :
+--   - Village (hub compact) : place ronde, point d'apparition, portail au nord, boutique de cannes au nord-ouest,
+--     8 aquariums en anneau autour de la place. Tout est visible depuis l'apparition, à moins de 10 s de marche.
+--   - Lac de nuit, loin à l'est : ponton, lanternes, sapins, brume, lune, portail de retour sur la rive.
+local HUB_RING = 74 -- rayon de l'anneau (portail, boutique, aquariums)
+local function onRing(degrees: number, radius: number?): Vector3
+	local a = math.rad(degrees)
+	return Vector3.new(math.sin(a) * (radius or HUB_RING), 2, -math.cos(a) * (radius or HUB_RING))
+end
 GameConfig.Map = {
 	GroundY = 2, -- surface réelle du Terrain (mesurée) : volume rempli jusqu'à 0, l'herbe affleure 2 studs plus haut
-	Spawn = Vector3.new(0, 2, 0),
-	-- Boutique de cannes : 7 socles en arc de cercle au nord de l'accueil
-	ShopCenter = Vector3.new(0, 2, -46),
-	ShopRadius = 26,
-	-- Lac de nuit à l'ouest ; le ponton part du rivage vers le centre du lac
-	LakeCenter = Vector3.new(-190, 2, 0),
+	-- Village
+	HubCenter = Vector3.new(0, 2, 0),
+	HubRadius = 130, -- bord du village (ceinture de sapins au-delà)
+	PlazaRadius = 50,
+	RingRadius = HUB_RING,
+	Spawn = Vector3.new(0, 2, 22), -- regard vers le portail (nord)
+	HubPortal = onRing(0, HUB_RING + 4),
+	ShopCenter = onRing(-38, HUB_RING + 2),
+	ShopRadius = 13,
+	PlotAngles = { 36, 72, 108, 144, 180, 216, 252, 288 }, -- degrés, 0 = nord ; portail à 0°, boutique à -38°
+	PlotSize = 44, -- diamètre du socle rond d'une parcelle
+	-- Lac de nuit
+	LakeCenter = Vector3.new(800, 2, -70),
 	LakeRadius = 95,
 	WaterY = 0, -- surface réelle de l'eau (mesurée), 2 studs sous le sol
-	DockStart = Vector3.new(-100, 2, 0), -- sur le rivage
+	DockStart = Vector3.new(800, 2, 25), -- sur la rive sud ; le ponton part vers le nord
 	DockLength = 46,
 	DockWidth = 10,
-	DockSpots = 4, -- postes de pêche (lanternes) de chaque côté
-	-- Parcelles à l'est : 2 rangées de 4 de part et d'autre d'une allée (axe X)
-	PlotOrigin = Vector3.new(110, 2, 0),
-	PlotSpacing = 62,
-	PlotRowOffset = 48, -- distance du centre d'une parcelle à l'allée
-	PlotSize = 54,
+	DockSpots = 4, -- lanternes de chaque côté
+	LakePortal = Vector3.new(800, 2, 62), -- portail de retour, derrière le ponton
+	LakeZone = { min = Vector3.new(640, 0, -230), max = Vector3.new(960, 0, 130) }, -- terrain et bordure du lac
+	-- Portails
+	PortalRadius = 7, -- rayon intérieur de l'anneau
+	PortalCooldown = 3, -- secondes minimum entre deux traversées (anti-spam, vérifié par le serveur)
+	PortalReach = 16, -- distance maximale au centre du portail pour le traverser
 }
 
 ---------------------------------------------------------------- Effets par rareté (client)
@@ -229,6 +245,7 @@ GameConfig.Textures = {
 	Shine = { file = "assets/vfx/shine.png", id = "rbxassetid://117834806800448", backup = "" },
 	Stripes = { file = "assets/vfx/stripes.png", id = "rbxassetid://80300358665369", backup = "" },
 	Fire = { id = "", backup = "rbxasset://textures/particles/fire_main.dds" },
+	Vortex = { file = "assets/vfx/vortex.png", id = "rbxassetid://111694116286621", backup = "rbxasset://textures/particles/sparkles_main.dds" },
 	-- Icônes de l'interface : maquettes Figma (references/figma/00-ressources.png)
 	IconShop = { file = "assets/ui/icons-figma/boutique.png", id = "rbxassetid://107321307893991", backup = "" },
 	IconBag = { file = "assets/ui/icons-figma/inventaire.png", id = "rbxassetid://94462431531941", backup = "" },

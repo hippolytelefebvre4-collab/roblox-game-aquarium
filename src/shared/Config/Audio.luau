@@ -30,5 +30,8 @@ return {
 		boom = { id = SPLASH, pitch = 0.45, volume = 1 },
 		whoosh = { id = SWOOSH, pitch = 0.8, volume = 0.7 },
 		upgrade = { id = REWARD, pitch = 0.8, volume = 0.8 },
+		portalHum = { id = SWOOSH, pitch = 0.28, volume = 0.35 }, -- en boucle autour du portail
+		portal = { id = SWOOSH, pitch = 0.55, volume = 1 }, -- traversée
+		arrive = { id = SPLASH, pitch = 0.75, volume = 0.8 },
 	},
 }
