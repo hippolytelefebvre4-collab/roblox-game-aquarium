@@ -2,6 +2,7 @@
 -- L'état visible de chaque aquarium est publié dans ReplicatedStorage.Plots[i] (attributs + un dossier par poisson) :
 -- le client dessine et anime les poissons et l'agrandissement du bassin à partir de cet état.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -41,7 +42,7 @@ local function buildTank(i: number, level: number): Model
 	-- eau, sable, cadre (montants aux coins et rebord)
 	local water = P.part({ Name = "Water", Size = size - Vector3.new(0.4, 0.8, 0.4), Color = Color3.fromRGB(30, 140, 230), Material = Enum.Material.SmoothPlastic,
 		Transparency = 0.6, CFrame = cf * CFrame.new(0, -0.4, 0), CanCollide = false, CanQuery = false, CastShadow = false, Parent = tank })
-	P.part({ Name = "Sand", Size = Vector3.new(size.X - 0.4, 0.8, size.Z - 0.4), Color = Color3.fromRGB(200, 185, 140), Material = Enum.Material.Sand,
+	local sand = P.part({ Name = "Sand", Size = Vector3.new(size.X - 0.4, 0.8, size.Z - 0.4), Color = Color3.fromRGB(200, 185, 140), Material = Enum.Material.Sand,
 		CFrame = cf * CFrame.new(0, -half.Y + 0.4, 0), CanQuery = false, Parent = tank })
 	for _, x in { -half.X, half.X } do
 		for _, z in { -half.Z, half.Z } do
@@ -76,7 +77,7 @@ local function buildTank(i: number, level: number): Model
 	end
 	local floor = cf * CFrame.new(0, -half.Y + 0.8, 0) -- dessus du sable
 	local back = half.Z - 1.6
-	local function decor(name: string, x: number, z: number, scale: number, colors, angle: number, glow: boolean?)
+	local function decor(name: string, x: number, z: number, scale: number, colors, angle: number, glow: boolean?, tag: string?)
 		local m = P.placeMesh(name, floor * CFrame.new(x, 0, z) * CFrame.Angles(0, angle + rng:NextNumber(-0.3, 0.3), 0), scale, colors, tank)
 		for _, p in if m then m:GetDescendants() else {} do
 			if p:IsA("BasePart") then
@@ -85,10 +86,74 @@ local function buildTank(i: number, level: number): Model
 				if glow then
 					p.Material = Enum.Material.Neon
 				end
+				if tag then
+					CollectionService:AddTag(p, tag)
+				end
 			end
 		end
+		return m
 	end
 	local k = size.Y / 10 -- le décor grandit avec le bassin
+	-- sable ondulé (plaque étirée au fond) et caustiques qui défilent (client, tag Caustics)
+	local ground = sand
+	local ripples = P.mesh("Sand")
+	if ripples then
+		ground = ripples:FindFirstChildWhichIsA("MeshPart", true)
+		ground.Size = Vector3.new(size.X - 0.4, 0.3, size.Z - 0.4)
+		ground.CFrame = floor * CFrame.new(0, 0.1, 0)
+		ground.Color = Color3.fromRGB(180, 160, 115)
+		ground.Material = Enum.Material.Sand
+		ground.CanCollide = false
+		ground.CanQuery = false
+		ripples.Parent = tank
+	end
+	for n, tile in { 7, 11 } do
+		local caustics = Instance.new("Texture")
+		caustics.Name = "Caustics"
+		caustics.Texture = GameConfig.texture("Caustics")
+		caustics.Face = Enum.NormalId.Top
+		caustics.StudsPerTileU, caustics.StudsPerTileV = tile, tile
+		caustics.Color3 = Color3.fromRGB(170, 230, 255)
+		caustics.Transparency = if n == 1 then 0.7 else 0.82
+		caustics:SetAttribute("Speed", if n == 1 then 0.6 else -0.4)
+		CollectionService:AddTag(caustics, "Caustics")
+		caustics.Parent = ground
+	end
+	-- bulles qui montent du coin du fond
+	local bubbler = P.part({ Name = "Bubbler", Size = Vector3.new(0.9, 0.5, 0.9), CFrame = floor * CFrame.new(half.X - 1.3, 0.25, half.Z - 1.3), Color = Color3.fromRGB(60, 65, 80),
+		Material = Enum.Material.Slate, CanCollide = false, CanQuery = false, Parent = tank })
+	local bubbles = Instance.new("ParticleEmitter")
+	bubbles.Texture = GameConfig.texture("Bubble")
+	bubbles.EmissionDirection = Enum.NormalId.Top
+	bubbles.Rate = 6
+	bubbles.Speed = NumberRange.new(3.5, 4.5)
+	bubbles.Lifetime = NumberRange.new((size.Y - 2) / 4.5, (size.Y - 2) / 3.5) -- éclatent juste sous la surface
+	bubbles.SpreadAngle = Vector2.new(8, 8)
+	bubbles.Size = NumberSequence.new(0.15, 0.35)
+	bubbles.Transparency = NumberSequence.new(0.2)
+	bubbles.LightEmission = 0.4
+	bubbles.Parent = bubbler
+	-- algues qui ondulent (client, tag Sway)
+	if has.Weeds then
+		for _, x in { -0.68, -0.05, 0.62 } do
+			decor("Seaweed", half.X * x, back + 0.4, 1.1 * k, { Weed = Color3.fromRGB(70, 180, 90) }, 0, false, "Sway")
+		end
+	end
+	if has.MoreWeeds then
+		for _, x in { -0.92, 0.3, 0.93 } do
+			decor("Seaweed", half.X * x, back + 0.6, 1.7 * k, { Weed = Color3.fromRGB(40, 140, 80) }, 0, false, "Sway")
+		end
+	end
+	if has.Pebbles then
+		for _, kind in { "Pebble", "Pebble", "Pebble", "Conch", "Scallop" } do
+			decor(kind, rng:NextNumber(-half.X + 1.5, half.X - 1.5), rng:NextNumber(-half.Z + 1.2, back - 1),
+				if kind == "Pebble" then 0.9 * k else 1.4 * k,
+				{ Rock = Color3.fromRGB(150, 145, 135), Shell = Color3.fromRGB(240, 200, 170), Scallop = Color3.fromRGB(245, 170, 150) }, rng:NextNumber(0, 6))
+		end
+	end
+	if has.Arch then
+		decor("Arch", -half.X * 0.55, back - 0.2, 1.2 * k, { Arch = Color3.fromRGB(120, 115, 125) }, 0)
+	end
 	if has.Corals then
 		decor("CoralBranch", -half.X * 0.8, back, 1.8 * k, { Coral = Color3.fromRGB(255, 110, 150), Tips = Color3.fromRGB(255, 190, 210) }, 0)
 		decor("CoralFan", -half.X * 0.2, half.Z - 0.9, 1.4 * k, { Fan = Color3.fromRGB(255, 120, 70), Stem = Color3.fromRGB(150, 60, 40) }, 0)
@@ -100,6 +165,32 @@ local function buildTank(i: number, level: number): Model
 	if has.GlowCorals then
 		decor("CoralBranch2", -half.X * 0.55, back, 1.5 * k, { Coral = Color3.fromRGB(80, 240, 255), Tips = Color3.fromRGB(200, 255, 255) }, 0, true)
 		decor("CoralBranch", half.X * 0.05, back, 1.4 * k, { Coral = Color3.fromRGB(190, 110, 255), Tips = Color3.fromRGB(240, 200, 255) }, 0, true)
+	end
+	if has.Crystals then
+		for x, color in { [-0.88] = Color3.fromRGB(90, 230, 255), [0.88] = Color3.fromRGB(200, 120, 255) } do
+			local m = decor("Crystals", half.X * x, -half.Z + 1.6, 0.7 * k, {}, 0, true)
+			for _, p in if m then m:GetDescendants() else {} do
+				if p:IsA("BasePart") then
+					p.Color = color
+				end
+			end
+		end
+	end
+	if has.Treasure then
+		-- coffre entrouvert plein de pièces, devant l'éventail
+		local s = k
+		local c0 = floor * CFrame.new(-half.X * 0.3, 0, back - 3) * CFrame.Angles(0, 0.35, 0)
+		local wood, gold = Color3.fromRGB(110, 70, 40), Color3.fromRGB(255, 200, 60)
+		local function piece(name, sz, at, color, material)
+			return P.part({ Name = name, Size = sz * s, CFrame = at, Color = color, Material = material, CanCollide = false, CanQuery = false, Parent = tank })
+		end
+		piece("Chest", Vector3.new(2.4, 1.3, 1.5), c0 * CFrame.new(0, 0.65 * s, 0), wood, Enum.Material.Wood)
+		piece("Lid", Vector3.new(2.4, 0.45, 1.5), c0 * CFrame.new(0, 1.3 * s, 0.75 * s) * CFrame.Angles(math.rad(40), 0, 0) * CFrame.new(0, 0.22 * s, -0.75 * s), wood, Enum.Material.Wood)
+		for _, x in { -0.8, 0.8 } do
+			piece("Band", Vector3.new(0.2, 1.35, 1.55), c0 * CFrame.new(x * s, 0.66 * s, 0), gold, Enum.Material.Metal)
+		end
+		local coins = piece("Coins", Vector3.new(2.1, 0.3, 1.2), c0 * CFrame.new(0, 1.35 * s, 0), gold, Enum.Material.Neon)
+		P.light(coins, gold, 6, 0.8)
 	end
 	tank.WorldPivot = cf * CFrame.new(0, -half.Y, 0)
 	return tank

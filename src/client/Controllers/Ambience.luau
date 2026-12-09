@@ -43,6 +43,42 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
+-- Bassins : les algues (tag Sway) se balancent autour de leur pied, les caustiques (tag Caustics) défilent.
+-- Pas de balancement pendant que le bassin s'agrandit (Tank:GetScale() ≠ 1), sinon on écraserait l'étirement.
+local sway, caustics = {}, {}
+local function track(tag: string, set, info)
+	local function add(inst)
+		set[inst] = info(inst)
+	end
+	for _, inst in CollectionService:GetTagged(tag) do
+		add(inst)
+	end
+	CollectionService:GetInstanceAddedSignal(tag):Connect(add)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(inst)
+		set[inst] = nil
+	end)
+end
+track("Sway", sway, function(part)
+	-- pied de l'algue = bas de la pièce ; on tourne autour de ce point
+	local foot = part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)
+	return { tank = part:FindFirstAncestor("Tank"), foot = foot, offset = foot:ToObjectSpace(part.CFrame), phase = math.random() * 10 }
+end)
+track("Caustics", caustics, function(tex)
+	return tex:GetAttribute("Speed") or 0.5
+end)
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	for part, s in sway do
+		if s.tank and s.tank:GetScale() == 1 then
+			part.CFrame = s.foot * CFrame.Angles(math.sin(t * 1.3 + s.phase) * 0.12, 0, math.sin(t * 0.9 + s.phase) * 0.18) * s.offset
+		end
+	end
+	for tex, speed in caustics do
+		tex.OffsetStudsU = t * speed
+		tex.OffsetStudsV = t * speed * 0.7
+	end
+end)
+
 -- Émetteur de particules dans une boîte invisible.
 local function field(name: string, center: Vector3, size: Vector3, props)
 	local box = Instance.new("Part")

@@ -2,6 +2,9 @@
 -- Modèles : ids d'assets Model (chargés par le serveur avec InsertService:LoadAsset).
 
 return {
+	Images = {
+		caustics = 103890142866810,
+	},
 	Models = {
 		Arch = 135540284284823,
 		Conch = 83804913005481,

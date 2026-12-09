@@ -159,6 +159,18 @@ image(path.join(OUT, 'lava_cracks.png'), 512, 512, (u, v) => {
   return [clamp(rock + glow * 1 + core), clamp(rock * 0.8 + glow * 0.45 + core * 0.8), clamp(rock * 0.7 + core * 0.4), 1];
 });
 
+// Caustiques du fond des bassins : réseau lumineux des bords de cellules, raccordable (cellules répétées tous les 2)
+seed = 47;
+const caustCells = Array.from({ length: 18 }, () => [rand() * 2 - 1, rand() * 2 - 1]);
+image(path.join(OUT, 'caustics.png'), 256, 256, (u, v) => {
+  let d1 = 9, d2 = 9;
+  for (const [cx, cy] of caustCells) for (const ox of [-2, 0, 2]) for (const oy of [-2, 0, 2]) {
+    const d = len(u - cx - ox, v - cy - oy);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return white(Math.exp(-(d2 - d1) * 22) * 0.9);
+});
+
 // Vortex du portail : spirale à 4 bras qui s'enroule vers un cœur lumineux (la rotation se fait en jeu)
 image(path.join(OUT, 'vortex.png'), 512, 512, (u, v) => {
   const r = len(u, v), a = Math.atan2(v, u);

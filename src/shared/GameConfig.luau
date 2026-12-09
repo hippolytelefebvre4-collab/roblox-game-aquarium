@@ -244,6 +244,7 @@ GameConfig.Textures = {
 	Bubble = { file = "assets/vfx/bubble.png", id = "rbxassetid://124320701878816", backup = "rbxasset://textures/particles/explosion01_core_main.dds" },
 	Shine = { file = "assets/vfx/shine.png", id = "rbxassetid://117834806800448", backup = "" },
 	Stripes = { file = "assets/vfx/stripes.png", id = "rbxassetid://80300358665369", backup = "" },
+	Caustics = { file = "assets/vfx/caustics.png", id = "rbxassetid://103890142866810", backup = "" },
 	Fire = { id = "", backup = "rbxasset://textures/particles/fire_main.dds" },
 	Vortex = { file = "assets/vfx/vortex.png", id = "rbxassetid://111694116286621", backup = "rbxasset://textures/particles/sparkles_main.dds" },
 	-- Icônes de l'interface : maquettes Figma (references/figma/00-ressources.png)

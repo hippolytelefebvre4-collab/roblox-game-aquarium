@@ -88,5 +88,10 @@
 		"id": 79752776116807,
 		"section": "Models",
 		"sha256": "1522d4b72bc2d05ca7a81cc8efe8e027716b7b9b079aeca6f119aa030edbc2db"
+	},
+	"assets/vfx/caustics.png": {
+		"id": 103890142866810,
+		"section": "Images",
+		"sha256": "07a720e44374c202dbec50890ce4b4c53165d515caeacce8b8d595aeedaeb571"
 	}
 }
