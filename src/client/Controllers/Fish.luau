@@ -5,6 +5,7 @@
 --   - au plus MAX_ANIMATED poissons animés, les plus proches de la caméra.
 -- Agrandissement du bassin : le verre s'étire (Model:ScaleTo), éclaboussures, lumière et son.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -26,6 +27,16 @@ folder.Parent = workspace
 
 local fishes = {} -- [Folder d'état] = info
 local plotLevel = {} -- [plotIndex] = niveau affiché (taille du bassin)
+
+local Fish = {}
+-- Pendant la cinématique d'agrandissement (AquariumFx) :
+--   volume[plotIndex] = { size = Vector3, center = CFrame } : volume de nage qui suit le verre qui s'étire ;
+--   aside[plotIndex] = 0..1 : les poissons s'écartent vers les côtés (1) puis reviennent (0).
+Fish.volume = {}
+Fish.aside = {}
+function Fish.setLevel(plotIndex: number, level: number)
+	plotLevel[plotIndex] = level
+end
 
 local function addTrail(rig, rarity)
 	if rarity.order < 3 then
@@ -50,14 +61,22 @@ end
 -- Position de nage à l'instant t : bruit de Perlin dans le volume du bassin, loin des bords.
 local function swimPosition(info, t: number): Vector3
 	local level = plotLevel[info.plotIndex] or 1
-	local tank = GameConfig.Aquarium.Levels[level].tank
+	local volume = Fish.volume[info.plotIndex]
+	local tank = if volume then volume.size else GameConfig.Aquarium.Levels[level].tank
+	local center = if volume then volume.center else Layout.tank(info.plotIndex, level)
 	local margin = info.length * 0.6 + 0.6
 	local hx, hy, hz = tank.X / 2 - margin, tank.Y / 2 - margin, tank.Z / 2 - margin
 	local s = info.seed
 	local x = math.clamp(math.noise(s, t * 0.08, 0) * 2, -1, 1)
 	local y = math.clamp(math.noise(s, t * 0.06, 50) * 2, -1, 1)
 	local z = math.clamp(math.noise(s, t * 0.07, 100) * 2, -1, 1)
-	return (Layout.tank(info.plotIndex, level) * CFrame.new(x * math.max(hx, 0), y * math.max(hy, 0) * 0.8, z * math.max(hz, 0))).Position
+	local aside = Fish.aside[info.plotIndex] or 0
+	if aside > 0 then
+		local side = if s % 2 == 0 then 1 else -1 -- moitié à gauche, moitié à droite
+		x = x + (side - x) * aside
+		z = z + (-1 - z) * aside * 0.5 -- et un peu vers la vitre avant, pour dégager le fond
+	end
+	return (center * CFrame.new(x * math.max(hx, 0), y * math.max(hy, 0) * 0.8, z * math.max(hz, 0))).Position
 end
 
 local function place(info, t: number)
@@ -82,7 +101,9 @@ local function addFish(entry: Folder, plotIndex: number)
 	end
 	-- les spécimens lourds sont un peu plus grands (×0,85 à ×1,25)
 	local t = math.clamp((entry:GetAttribute("Weight") - species.weight[1]) / math.max(species.weight[2] - species.weight[1], 1e-6), 0, 1)
-	local length = species.size * (0.85 + 0.4 * t)
+	-- plus de places = plus gros, mais jamais plus de la moitié du plus petit bassin (un Mythique de 6 ferait 16 studs)
+	local length = math.min(species.size * (GameConfig.Aquarium.SlotScale[species.rarity] or 1) * (0.85 + 0.4 * t),
+		GameConfig.Aquarium.Levels[1].tank.X * 0.5)
 	local rig = FishModel.build(species, length, entry.Name)
 	local rarity = GameConfig.RaritiesById[species.rarity]
 	addTrail(rig, rarity)
@@ -105,6 +126,9 @@ end
 
 -- Le bassin grandit : le modèle (déjà à la nouvelle taille côté serveur) part de l'ancienne taille et s'étire.
 local function onLevelChanged(state: Folder, plotIndex: number)
+	if state:GetAttribute("OwnerUserId") == Players.LocalPlayer.UserId then
+		return -- ton propre bassin : AquariumFx joue la cinématique et appelle Fish.setLevel
+	end
 	local level = state:GetAttribute("Level") or 1
 	local old = plotLevel[plotIndex]
 	plotLevel[plotIndex] = level
@@ -178,4 +202,4 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
-return {}
+return Fish

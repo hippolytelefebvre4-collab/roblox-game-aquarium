@@ -62,18 +62,27 @@ local function buildTank(i: number, level: number): Model
 	for k = 1, 2 + level // 2 do
 		local rock = P.rock(cf * CFrame.new(rng:NextNumber(-half.X + 1.5, half.X - 1.5), -half.Y + 0.6, rng:NextNumber(-half.Z + 1.5, half.Z - 1.5)),
 			rng:NextNumber(0.8, 1.8), tank, rng, Color3.fromRGB(90, 100, 120))
+		if k > 2 + (level - 1) // 2 then
+			rock:SetAttribute("Unlock", level) -- rocher ajouté à ce niveau : le client le fait apparaître (AquariumFx)
+		end
 		for _, p in { rock, unpack(rock:GetDescendants()) } do
 			if p:IsA("BasePart") then
 				p.CanQuery = false
 			end
 		end
 	end
-	-- décor gagné jusqu'à ce niveau (Levels[l].decor), contre la vitre du fond pour laisser nager les poissons devant
+	-- décor gagné jusqu'à ce niveau (Levels[l].decor), contre la vitre du fond pour laisser nager les poissons devant.
+	-- Chaque élément porte l'attribut Unlock = niveau qui l'a apporté (le client fait apparaître ceux du nouveau niveau).
 	local has = {}
 	for l = 1, level do
 		for _, d in Levels[l].decor do
-			has[d] = true
+			has[d] = l
 		end
+	end
+	local unlock = 1
+	local function unlocked(d: string): boolean
+		unlock = has[d] or unlock
+		return has[d] ~= nil
 	end
 	local floor = cf * CFrame.new(0, -half.Y + 0.8, 0) -- dessus du sable
 	local back = half.Z - 1.6
@@ -90,6 +99,9 @@ local function buildTank(i: number, level: number): Model
 					CollectionService:AddTag(p, tag)
 				end
 			end
+		end
+		if m then
+			m:SetAttribute("Unlock", unlock)
 		end
 		return m
 	end
@@ -134,39 +146,39 @@ local function buildTank(i: number, level: number): Model
 	bubbles.LightEmission = 0.4
 	bubbles.Parent = bubbler
 	-- algues qui ondulent (client, tag Sway)
-	if has.Weeds then
+	if unlocked("Weeds") then
 		for _, x in { -0.68, -0.05, 0.62 } do
 			decor("Seaweed", half.X * x, back + 0.4, 1.1 * k, { Weed = Color3.fromRGB(70, 180, 90) }, 0, false, "Sway")
 		end
 	end
-	if has.MoreWeeds then
+	if unlocked("MoreWeeds") then
 		for _, x in { -0.92, 0.3, 0.93 } do
 			decor("Seaweed", half.X * x, back + 0.6, 1.7 * k, { Weed = Color3.fromRGB(40, 140, 80) }, 0, false, "Sway")
 		end
 	end
-	if has.Pebbles then
+	if unlocked("Pebbles") then
 		for _, kind in { "Pebble", "Pebble", "Pebble", "Conch", "Scallop" } do
 			decor(kind, rng:NextNumber(-half.X + 1.5, half.X - 1.5), rng:NextNumber(-half.Z + 1.2, back - 1),
 				if kind == "Pebble" then 0.9 * k else 1.4 * k,
 				{ Rock = Color3.fromRGB(150, 145, 135), Shell = Color3.fromRGB(240, 200, 170), Scallop = Color3.fromRGB(245, 170, 150) }, rng:NextNumber(0, 6))
 		end
 	end
-	if has.Arch then
+	if unlocked("Arch") then
 		decor("Arch", -half.X * 0.55, back - 0.2, 1.2 * k, { Arch = Color3.fromRGB(120, 115, 125) }, 0)
 	end
-	if has.Corals then
+	if unlocked("Corals") then
 		decor("CoralBranch", -half.X * 0.8, back, 1.8 * k, { Coral = Color3.fromRGB(255, 110, 150), Tips = Color3.fromRGB(255, 190, 210) }, 0)
 		decor("CoralFan", -half.X * 0.2, half.Z - 0.9, 1.4 * k, { Fan = Color3.fromRGB(255, 120, 70), Stem = Color3.fromRGB(150, 60, 40) }, 0)
 		decor("CoralBranch2", half.X * 0.82, back, 1.7 * k, { Coral = Color3.fromRGB(255, 170, 60), Tips = Color3.fromRGB(255, 230, 120) }, 0)
 	end
-	if has.Wreck then
+	if unlocked("Wreck") then
 		decor("Wreck", half.X * 0.45, back - 1.5, 2 * k, { Hull = Color3.fromRGB(95, 65, 45), Deck = Color3.fromRGB(130, 95, 65), Mast = Color3.fromRGB(70, 50, 35) }, math.pi / 2)
 	end
-	if has.GlowCorals then
+	if unlocked("GlowCorals") then
 		decor("CoralBranch2", -half.X * 0.55, back, 1.5 * k, { Coral = Color3.fromRGB(80, 240, 255), Tips = Color3.fromRGB(200, 255, 255) }, 0, true)
 		decor("CoralBranch", half.X * 0.05, back, 1.4 * k, { Coral = Color3.fromRGB(190, 110, 255), Tips = Color3.fromRGB(240, 200, 255) }, 0, true)
 	end
-	if has.Crystals then
+	if unlocked("Crystals") then
 		for x, color in { [-0.88] = Color3.fromRGB(90, 230, 255), [0.88] = Color3.fromRGB(200, 120, 255) } do
 			local m = decor("Crystals", half.X * x, -half.Z + 1.6, 0.7 * k, {}, 0, true)
 			for _, p in if m then m:GetDescendants() else {} do
@@ -176,13 +188,17 @@ local function buildTank(i: number, level: number): Model
 			end
 		end
 	end
-	if has.Treasure then
+	if unlocked("Treasure") then
 		-- coffre entrouvert plein de pièces, devant l'éventail
 		local s = k
 		local c0 = floor * CFrame.new(-half.X * 0.3, 0, back - 3) * CFrame.Angles(0, 0.35, 0)
 		local wood, gold = Color3.fromRGB(110, 70, 40), Color3.fromRGB(255, 200, 60)
+		local chest = Instance.new("Model")
+		chest.Name = "Treasure"
+		chest:SetAttribute("Unlock", unlock)
+		chest.Parent = tank
 		local function piece(name, sz, at, color, material)
-			return P.part({ Name = name, Size = sz * s, CFrame = at, Color = color, Material = material, CanCollide = false, CanQuery = false, Parent = tank })
+			return P.part({ Name = name, Size = sz * s, CFrame = at, Color = color, Material = material, CanCollide = false, CanQuery = false, Parent = chest })
 		end
 		piece("Chest", Vector3.new(2.4, 1.3, 1.5), c0 * CFrame.new(0, 0.65 * s, 0), wood, Enum.Material.Wood)
 		piece("Lid", Vector3.new(2.4, 0.45, 1.5), c0 * CFrame.new(0, 1.3 * s, 0.75 * s) * CFrame.Angles(math.rad(40), 0, 0) * CFrame.new(0, 0.22 * s, -0.75 * s), wood, Enum.Material.Wood)
@@ -191,6 +207,7 @@ local function buildTank(i: number, level: number): Model
 		end
 		local coins = piece("Coins", Vector3.new(2.1, 0.3, 1.2), c0 * CFrame.new(0, 1.35 * s, 0), gold, Enum.Material.Neon)
 		P.light(coins, gold, 6, 0.8)
+		chest.WorldPivot = c0 -- pivot au sol : il pousse depuis le sable
 	end
 	tank.WorldPivot = cf * CFrame.new(0, -half.Y, 0)
 	return tank
@@ -342,8 +359,14 @@ Net.handle("PlaceFish", function(player, uid)
 	if table.find(data.Aquarium.Fish, uid) then
 		return { ok = false, reason = "Il est déjà dans l'aquarium." }
 	end
-	if #data.Aquarium.Fish >= Levels[data.Aquarium.Level].capacity then
-		return { ok = false, reason = "Aquarium plein : agrandis-le !" }
+	local species = GameConfig.FishById[data.Inventory[uid].Species]
+	if not species then
+		return { ok = false, reason = "Espèce inconnue." }
+	end
+	local used, capacity = Odds.slots(data)
+	local need = GameConfig.slotsOf(species)
+	if used + need > capacity then
+		return { ok = false, reason = string.format("Il faut %d place%s, il en reste %d : agrandis l'aquarium !", need, if need > 1 then "s" else "", capacity - used) }
 	end
 	table.insert(data.Aquarium.Fish, uid)
 	AquariumService.publish(player)

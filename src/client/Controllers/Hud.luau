@@ -255,7 +255,13 @@ local function update()
 	loose -= #data.Aquarium.Fish
 	local full = loose >= GameConfig.Economy.InventoryMax
 	-- poissons en attente et place libre dans l'aquarium : on invite à les placer
-	local canPlace = loose > 0 and used < capacity
+	local canPlace = false
+	for uid, fish in data.Inventory do
+		if GameConfig.FishById[fish.Species] and not table.find(data.Aquarium.Fish, uid) and used + GameConfig.slotsOf(fish.Species) <= capacity then
+			canPlace = true
+			break
+		end
+	end
 	tiles.Shop.badge.Visible = rodAffordable or upgradable
 	tiles.Rods.badge.Visible = rodAffordable
 	tiles.Aquarium.badge.Visible = upgradable

@@ -12,6 +12,7 @@ local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Net = require(Shared.Net)
 local Odds = require(Shared.Odds)
+local AquariumFx = require(script.Parent.AquariumFx)
 local Hud = require(script.Parent.Hud)
 local Preview = require(script.Parent.Preview)
 local RodShowcase = require(script.Parent.RodShowcase)
@@ -237,9 +238,16 @@ local aquaBuy = UIKit.button(aquaPage, { text = "AMÉLIORER", textSize = 44, col
 	position = UDim2.new(0.5, 0, 1, -28), shine = true, onClick = function()
 		local data = State.data
 		local level = data.Aquarium.Level
+		AquariumFx.pending = true -- le changement de niveau lancera la cinématique
 		local response = Net.request("UpgradeAquarium")
 		if UIKit.check(response) then
+			window:close()
+			AquariumFx.wait()
+			-- retour à la boutique : AVANT (ancien niveau) > APRÈS (nouveau), puis la validation
+			Shop.open("Aquarium")
 			Shop.onUpgraded(level + 1, aquaCompare)
+		else
+			AquariumFx.pending = false
 		end
 	end, onDisabled = function()
 		UIKit.notify("Pas assez de pièces !", "error")
@@ -316,8 +324,9 @@ local function refreshAquarium(opening: boolean?)
 	end
 end
 
--- Après un achat confirmé par le serveur (remplacé par la cinématique d'agrandissement, voir AquariumFx).
+-- Après la cinématique d'agrandissement (AquariumFx) : AVANT glisse, APRÈS prend sa place, confettis.
 function Shop.onUpgraded(newLevel: number, compare)
+	compare:set(levelBox(newLevel - 1), levelBox(newLevel, true))
 	local nextAfter = if Levels[newLevel + 1] then levelBox(newLevel + 1, true) else nil
 	compare:play(levelBox(newLevel), nextAfter)
 	UIKit.notify("Aquarium agrandi au niveau " .. newLevel .. " !", "reward", { icon = "Aquarium" })
