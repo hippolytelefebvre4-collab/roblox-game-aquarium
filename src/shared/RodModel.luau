@@ -13,6 +13,8 @@ local RodModel = {}
 
 RodModel.Length = 7.4 -- de la poignée au bout
 local TIP_Y = RodModel.Length
+-- Hauteurs des articulations du blank (bas de chaque segment, puis le bout) : 5 segments égaux de la poignée au bout.
+RodModel.Joints = { 1.2, 2.44, 3.68, 4.92, 6.16, TIP_Y }
 
 local function c(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -77,10 +79,10 @@ local function base(model: Model, look)
 	newPart(model, "Spool", "cyl", Vector3.new(0.42, 0.45, 0.45), reelCf, look.spool or c(240, 240, 240))
 	newPart(model, "Crank", "block", Vector3.new(0.08, 0.5, 0.08), reelCf * CFrame.new(0.26, 0.2, 0), look.metal, Enum.Material.Metal)
 	newPart(model, "Knob", "ball", Vector3.new(0.18, 0.18, 0.18), reelCf * CFrame.new(0.28, 0.45, 0), look.knob or c(30, 30, 35))
-	-- blank : 3 segments effilés
+	-- blank : 5 segments effilés (articulés : le client les plie pendant le combat, voir RodModel.Joints)
 	local segments = {}
-	local stops = { 1.2, 3.3, 5.3, TIP_Y }
-	for i = 1, 3 do
+	local stops = RodModel.Joints
+	for i = 1, #stops - 1 do
 		local y0, y1 = stops[i], stops[i + 1]
 		segments[i] = cyl(model, "Blank" .. i, (y0 + y1) / 2, y1 - y0, blankWidth((y0 + y1) / 2), look.blank, look.blankMaterial)
 		-- virole entre deux segments
@@ -195,7 +197,7 @@ function BUILD.Ocean(model, rod)
 	-- bulles qui s'échappent du blank
 	local att = Instance.new("Attachment")
 	att.Position = Vector3.new(0, 1.5, 0)
-	att.Parent = segments[2]
+	att.Parent = segments[3]
 	local bubbles = Instance.new("ParticleEmitter")
 	bubbles.Name = "Bubbles"
 	bubbles.Texture = GameConfig.texture("Bubble")
@@ -334,14 +336,16 @@ function RodModel.build(rodId: string, at: CFrame?): Model
 end
 
 -- Soude toutes les pièces à la poignée et les libère (pour un Tool tenu en main).
+-- Weld (et non WeldConstraint) : son C0 se modifie, ce qui permet à RodModel.bend de plier le blank.
 function RodModel.weld(model: Model)
 	local handle = model.PrimaryPart
 	for _, p in model:GetDescendants() do
 		-- les étoiles en orbite restent ancrées : le client les place à chaque image
 		if p:IsA("BasePart") and p ~= handle and not CollectionService:HasTag(p, "RodOrbit") then
-			local weld = Instance.new("WeldConstraint")
+			local weld = Instance.new("Weld")
 			weld.Part0 = handle
 			weld.Part1 = p
+			weld.C0 = handle.CFrame:ToObjectSpace(p.CFrame)
 			weld.Parent = p
 		end
 	end
@@ -349,6 +353,48 @@ function RodModel.weld(model: Model)
 		if p:IsA("BasePart") and not CollectionService:HasTag(p, "RodOrbit") then
 			p.Anchored = false
 		end
+	end
+end
+
+-- Plie une canne soudée (côté client, pendant le combat) : amount 0 = droite, 1 = pliée au maximum vers -Z du repère de la canne,
+-- qui, canne en main, est le côté de l'eau (vérifié en jeu). Chaque articulation de RodModel.Joints tourne un peu plus que la précédente : le bout plie le plus.
+-- Chaque pièce suit l'articulation la plus haute sous son centre (anneaux, ornements et bout de ligne compris).
+local BEND = { 0.06, 0.12, 0.2, 0.3, 0.42 } -- radians par articulation à amount = 1 (≈ 63° au bout)
+local bendState = setmetatable({}, { __mode = "k" })
+function RodModel.bend(handle: BasePart, amount: number)
+	local joints = RodModel.Joints
+	local toRod = handle.PivotOffset -- repère de la poignée -> repère de la canne (+Y vers le bout)
+	local state = bendState[handle]
+	if not state then
+		state = { welds = {}, tip = nil }
+		for _, weld in handle.Parent:GetDescendants() do
+			if weld:IsA("Weld") and weld.Part0 == handle then
+				local rest = toRod:Inverse() * weld.C0
+				local k = 1
+				for j = 1, #joints - 1 do
+					if rest.Y > joints[j] then
+						k = j + 1
+					end
+				end
+				state.welds[weld] = { rest = rest, k = k }
+			end
+		end
+		local tip = handle:FindFirstChild("Tip")
+		if tip then
+			state.tip = { att = tip, rest = toRod:Inverse() * tip.CFrame, k = #joints }
+		end
+		bendState[handle] = state
+	end
+	local chain = { CFrame.identity }
+	for j = 1, #joints - 1 do
+		local y = joints[j]
+		chain[j + 1] = chain[j] * CFrame.new(0, y, 0) * CFrame.Angles(-amount * BEND[j], 0, 0) * CFrame.new(0, -y, 0)
+	end
+	for weld, s in state.welds do
+		weld.C0 = toRod * chain[s.k] * s.rest
+	end
+	if state.tip then
+		state.tip.att.CFrame = toRod * chain[state.tip.k] * state.tip.rest
 	end
 end
 

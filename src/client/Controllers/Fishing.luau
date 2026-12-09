@@ -1,4 +1,4 @@
--- Pêche côté client : lancer (animation par Motor6D), flotteur en parabole, attente, touche, mini-jeu CHARGE / MAX,
+-- Pêche côté client : lancer (animations KeyframeSequence, canne qui plie), flotteur en parabole, attente, touche, mini-jeu CHARGE / MAX,
 -- prise (le poisson sort de l'eau en arc, effet propre à la canne), puis révélation (RarityReveal).
 -- Le serveur a déjà tiré le poisson au lancer : on ne reçoit que le délai et la difficulté du mini-jeu.
 -- Studio : Maj + 1…6 force la rareté du prochain poisson (1 = Commun … 6 = Mythique).
@@ -13,7 +13,9 @@ local Shared = ReplicatedStorage.Shared
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
+local AssetIds = require(Shared.AssetIds)
 local FishModel = require(Shared.FishModel)
+local RodModel = require(Shared.RodModel)
 local Hud = require(script.Parent.Hud)
 local RarityReveal = require(script.Parent.RarityReveal)
 local State = require(script.Parent.State)
@@ -89,7 +91,44 @@ local function armPose(angle: number, time: number, style: Enum.EasingStyle?)
 	end, style)
 end
 
+-- Animations du personnage : vrais KeyframeSequence (assets/animations, ids dans AssetIds.Animations), priorité Action2.
+-- Sans id ou sans Animator, les appelants retombent sur le bras procédural (armPose).
+local tracks = {} -- [nom] = { animator, track } du personnage actuel
+local function playAnim(name: string, fade: number?): boolean
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	local id = AssetIds.Animations and AssetIds.Animations[name]
+	if not animator or not id then
+		return false
+	end
+	for other, t in tracks do
+		if other ~= name and t.track.IsPlaying then
+			t.track:Stop(fade or 0.2)
+		end
+	end
+	local entry = tracks[name]
+	if not entry or entry.animator ~= animator then
+		local animation = Instance.new("Animation")
+		animation.AnimationId = "rbxassetid://" .. id
+		local ok, track = pcall(animator.LoadAnimation, animator, animation)
+		if not ok then
+			return false
+		end
+		entry = { animator = animator, track = track }
+		tracks[name] = entry
+	end
+	entry.track:Play(fade or 0.15)
+	return true
+end
+
+local function stopAnims(fade: number?)
+	for _, t in tracks do
+		t.track:Stop(fade or 0.3)
+	end
+end
+
 local function armReset(time: number?)
+	stopAnims(time)
 	if stopArm then
 		stopArm()
 	end
@@ -544,27 +583,55 @@ local function rodCatchFX(rod, at: Vector3)
 	end
 end
 
--- Le poisson sort de l'eau en arc vers le joueur en tournant (0,6 s), avec des gouttelettes.
+-- Plie la canne en main (0 = droite) : la ligne tire sur le bout (RodModel.bend).
+local function bendRod(amount: number)
+	local tool = rodTool()
+	local handle = tool and tool:FindFirstChild("Handle")
+	if handle then
+		RodModel.bend(handle, amount)
+	end
+end
+
+-- Le poisson jaillit de l'eau (colonne d'eau, ondes) et file en arc vers le joueur (0,6 s) : le nez suit la trajectoire,
+-- un tonneau, la queue qui bat fort, des gouttes qui tombent derrière lui.
 local function fishJump(speciesId: string, from: Vector3)
 	local species = GameConfig.FishById[speciesId]
 	local rig = FishModel.build(species, math.clamp(species.size, 1.5, 4))
 	rig.model.Parent = workspace
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local to = if hrp then hrp.Position + Vector3.new(0, 2.5, 0) + hrp.CFrame.LookVector * 3 else from + Vector3.new(0, 6, 0)
+	local function at(k: number): Vector3
+		return from:Lerp(to, k) + Vector3.new(0, math.sin(k * math.pi) * 7, 0)
+	end
+	local drops = Instance.new("ParticleEmitter")
+	drops.Texture = GameConfig.texture("Bubble")
+	drops.Color = ColorSequence.new(Color3.fromRGB(200, 235, 255))
+	drops.Size = NumberSequence.new(0.18, 0.05)
+	drops.Lifetime = NumberRange.new(0.35, 0.6)
+	drops.Speed = NumberRange.new(1, 3)
+	drops.SpreadAngle = Vector2.new(180, 180)
+	drops.Acceleration = Vector3.new(0, -45, 0)
+	drops.Rate = 60
+	drops.LightEmission = 0.3
+	drops.Parent = rig.parts[1]
 	local t0 = os.clock()
 	local done = false
 	local conn
 	conn = RunService.RenderStepped:Connect(function()
 		local k = math.min((os.clock() - t0) / 0.6, 1)
-		local p = from:Lerp(to, k) + Vector3.new(0, math.sin(k * math.pi) * 7, 0)
-		FishModel.pose(rig, CFrame.new(p) * CFrame.Angles(k * math.pi * 3, k * math.pi * 2, 0), os.clock(), 2)
+		local p = at(k)
+		local dir = if k < 0.97 then at(k + 0.03) - p else p - at(k - 0.03)
+		FishModel.pose(rig, CFrame.lookAt(p, p + dir) * CFrame.Angles(0, 0, k * math.pi * 2), os.clock(), 3)
 		if k >= 1 then
 			conn:Disconnect()
 			done = true
 		end
 	end)
-	VFX.burst(from, { color = Color3.new(1, 1, 1), color2 = Color3.fromRGB(150, 210, 255), count = 24, speed = 9, size = 0.3, lifetime = 0.9, gravity = 30, spread = 30,
+	VFX.burst(from, { color = Color3.new(1, 1, 1), color2 = Color3.fromRGB(150, 210, 255), count = 30, speed = 12, size = 0.35, lifetime = 0.9, gravity = 30, spread = 20,
 		texture = "Splash" })
+	for n = 0, 2 do
+		task.delay(n * 0.15, VFX.ripple, from, Color3.fromRGB(210, 235, 255), 5 + n * 3, 1, 8)
+	end
 	task.delay(0.6, function()
 		VFX.burst(to, { color = GameConfig.RaritiesById[species.rarity].color, count = 20, speed = 6, size = 0.5, lifetime = 0.6 })
 		task.delay(0.15, function()
@@ -599,13 +666,18 @@ local function cast()
 	local receivedAt = os.clock()
 	local rod = currentRod()
 	session = response
-	-- armer le bras en arrière (0,35 s), pause, lancer (0,25 s)
-	armPose(math.rad(200), 0.35, Tween.Quad)
+	-- armer en arrière en tournant le torse (0,35 s), pause, fouetter (FishCast : le flotteur part vers 0,57 s)
+	local animated = playAnim("FishCast", 0.1)
+	if not animated then
+		armPose(math.rad(200), 0.35, Tween.Quad)
+	end
 	task.wait(0.45)
 	if state ~= "casting" then
 		return
 	end
-	armPose(math.rad(60), 0.25, Tween.Back)
+	if not animated then
+		armPose(math.rad(60), 0.25, Tween.Back)
+	end
 	UIKit.sound("cast")
 	task.wait(0.12)
 
@@ -647,7 +719,9 @@ local function cast()
 	-- impact : éclaboussure, 2 ondes, son
 	VFX.splash(target, rod.glow, 1)
 	VFX.sound3D("splash", target)
-	armPose(math.rad(45), 0.3)
+	if not playAnim("FishWait", 0.3) then
+		armPose(math.rad(45), 0.3)
+	end
 	if state ~= "casting" then
 		return
 	end
@@ -702,6 +776,7 @@ local function cast()
 			for k = 0, 1, 0.1 do
 				bobberPos = target - Vector3.new(0, math.sin(k * math.pi) * 0.9, 0)
 				bobber.place(CFrame.new(bobberPos))
+				bendRod(math.sin(k * math.pi) * 0.3) -- le bout de la canne pique avec le flotteur
 				task.wait(0.025)
 			end
 			VFX.ripple(target, rarity.color, 6, 0.7, 8)
@@ -716,17 +791,23 @@ local function cast()
 	end
 	-- mini-jeu
 	state = "game"
-	armPose(math.rad(70), 0.2)
+	if not playAnim("FishFight", 0.2) then
+		armPose(math.rad(70), 0.2)
+	end
 	local tension = RunService.RenderStepped:Connect(function()
 		local t = os.clock()
 		bobberPos = target + Vector3.new(math.sin(t * 13) * 0.3, -0.4 + math.sin(t * 7) * 0.2, math.cos(t * 11) * 0.3)
 		bobber.place(CFrame.new(bobberPos))
+		-- la canne plie par à-coups quand le poisson tire
+		bendRod(0.55 + 0.3 * math.abs(math.sin(t * 4.3)) + 0.08 * math.sin(t * 17))
 	end)
 	addCleanup(function()
 		tension:Disconnect()
+		bendRod(0)
 	end)
 	local won = minigame(response)
 	tension:Disconnect()
+	Tween.value(0.7, 0, 0.4, bendRod, Tween.Back, Tween.Out) -- la canne se redresse en vibrant
 	if won then
 		showGameUI(false)
 	end
@@ -750,7 +831,9 @@ local function cast()
 	VFX.sound3D("bigSplash", target)
 	rodCatchFX(rod, target)
 	fishJump(result.species, target)
-	armPose(math.rad(160), 0.3, Tween.Back)
+	if not playAnim("FishCatch", 0.1) then
+		armPose(math.rad(160), 0.3, Tween.Back)
+	end
 	clearCast()
 	task.wait(0.55)
 	armReset(0.4)
@@ -786,6 +869,7 @@ end
 
 local function onCharacter(character: Model)
 	state = "idle"
+	table.clear(tracks) -- nouvel Animator : les pistes seront rechargées
 	clearCast()
 	character.ChildAdded:Connect(hookTool)
 end

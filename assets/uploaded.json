@@ -93,5 +93,25 @@
 		"id": 103890142866810,
 		"section": "Images",
 		"sha256": "07a720e44374c202dbec50890ce4b4c53165d515caeacce8b8d595aeedaeb571"
+	},
+	"assets/animations/FishWait.rbxm": {
+		"id": 126918008726829,
+		"section": "Animations",
+		"sha256": "737d154397dc1608ed4ba67ba430138de823169be7426d7bbdac758dc61f8e40"
+	},
+	"assets/animations/FishCast.rbxm": {
+		"id": 73157420078962,
+		"section": "Animations",
+		"sha256": "8da8b327cfdaa8d3b6345dc3f5595a8ca2962286a43f1d81a16d7136c57dc5f9"
+	},
+	"assets/animations/FishFight.rbxm": {
+		"id": 71894305823469,
+		"section": "Animations",
+		"sha256": "1309362a1e83abff351ca52993e7d8cad07d96e212b55f758f48de3ec763ba5f"
+	},
+	"assets/animations/FishCatch.rbxm": {
+		"id": 74289322578482,
+		"section": "Animations",
+		"sha256": "dc1e1abae97bd1afd0641033e551b1e5710a59473463bfd5df296c656db1b1b9"
 	}
 }

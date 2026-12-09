@@ -1,4 +1,4 @@
-// Téléverse images (.png) et modèles 3D (.glb, .fbx) sur Roblox via l'API Assets d'Open Cloud.
+// Téléverse images (.png), modèles 3D (.glb, .fbx) et animations (.rbxm) sur Roblox via l'API Assets d'Open Cloud.
 // Les identifiants obtenus vont dans assets/uploaded.json (fichier -> id + empreinte) et src/shared/AssetIds.luau.
 // Un fichier déjà envoyé et inchangé (même empreinte SHA-256) n'est pas renvoyé.
 //
@@ -23,6 +23,7 @@ const TYPES = {
 	'.png': { assetType: 'Image', mime: 'image/png', section: 'Images' },
 	'.glb': { assetType: 'Model', mime: 'model/gltf-binary', section: 'Models' },
 	'.fbx': { assetType: 'Model', mime: 'model/fbx', section: 'Models' },
+	'.rbxm': { assetType: 'Animation', mime: 'model/x-rbxm', section: 'Animations' }, // KeyframeSequence (assets/animations)
 };
 
 const args = process.argv.slice(2);

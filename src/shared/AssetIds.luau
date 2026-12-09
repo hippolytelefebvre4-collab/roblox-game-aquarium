@@ -2,6 +2,12 @@
 -- Modèles : ids d'assets Model (chargés par le serveur avec InsertService:LoadAsset).
 
 return {
+	Animations = {
+		FishCast = 73157420078962,
+		FishCatch = 74289322578482,
+		FishFight = 71894305823469,
+		FishWait = 126918008726829,
+	},
 	Images = {
 		caustics = 103890142866810,
 	},
