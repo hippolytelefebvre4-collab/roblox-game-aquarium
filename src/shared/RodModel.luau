@@ -360,7 +360,9 @@ end
 -- qui, canne en main, est le côté de l'eau (vérifié en jeu). Chaque articulation de RodModel.Joints tourne un peu plus que la précédente : le bout plie le plus.
 -- Chaque pièce suit l'articulation la plus haute sous son centre (anneaux, ornements et bout de ligne compris).
 local BEND = { 0.06, 0.12, 0.2, 0.3, 0.42 } -- radians par articulation à amount = 1 (≈ 63° au bout)
-local bendState = setmetatable({}, { __mode = "k" })
+-- Pas de table faible : la clé Instance y est ramassée alors que la pièce existe encore, le repos est alors relu
+-- sur une canne déjà pliée et les plis s'empilent d'une prise à l'autre. On vide l'entrée à la destruction.
+local bendState = {}
 function RodModel.bend(handle: BasePart, amount: number)
 	local joints = RodModel.Joints
 	local toRod = handle.PivotOffset -- repère de la poignée -> repère de la canne (+Y vers le bout)
@@ -384,6 +386,9 @@ function RodModel.bend(handle: BasePart, amount: number)
 			state.tip = { att = tip, rest = toRod:Inverse() * tip.CFrame, k = #joints }
 		end
 		bendState[handle] = state
+		handle.Destroying:Once(function()
+			bendState[handle] = nil
+		end)
 	end
 	local chain = { CFrame.identity }
 	for j = 1, #joints - 1 do

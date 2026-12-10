@@ -401,10 +401,12 @@ local function waitFor(seconds: number, interrupt: () -> boolean?)
 end
 
 -- Attend un tir avant timeout secondes. Renvoie vrai si tir.
--- Test automatique (Studio uniquement) : workspace:SetAttribute("DevAutoFish", true) ferre et tire tout seul.
+-- Test automatique (Studio uniquement) : workspace:SetAttribute("DevAutoFish", true) ferre et tire tout seul ;
+-- "loop" lance aussi en boucle et garde chaque poisson (test de fuites sur 50 lancers).
 -- Le serveur valide toujours les durées, comme pour un joueur.
 local function autoFish(): boolean
-	return RunService:IsStudio() and workspace:GetAttribute("DevAutoFish") == true
+	local v = workspace:GetAttribute("DevAutoFish")
+	return RunService:IsStudio() and (v == true or v == "loop")
 end
 
 local function waitPress(timeout: number): boolean
@@ -927,6 +929,14 @@ if RunService:IsStudio() then
 			local rarity = GameConfig.Rarities[index]
 			if UIKit.check(Net.request("DevForceRarity", rarity.id)) then
 				UIKit.notify("Test : prochain poisson " .. rarity.name, "info")
+			end
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if workspace:GetAttribute("DevAutoFish") == "loop" and state == "idle" and not RarityReveal.busy() then
+				task.spawn(cast)
 			end
 		end
 	end)

@@ -19,7 +19,7 @@ local VFX = require(script.Parent.VFX)
 local MAX_ANIMATED = 80
 local ANIMATE_DISTANCE = 200
 
-local plotStates = ReplicatedStorage:WaitForChild("Plots")
+local plotStates = ReplicatedStorage:WaitForChild("Plots", math.huge) -- créé après la construction de la carte (> 5 s) : pas d'alerte « Infinite yield »
 
 local folder = Instance.new("Folder")
 folder.Name = "ClientFish"

@@ -60,15 +60,20 @@ end
 
 ---------------------------------------------------------------- Textes géants
 
--- Texte géant avec glitch franc : copies rouge (#FF2D55) et cyan (#2DF5FF) décalées de ±14 px qui sautent toutes les 0,04 s,
+-- Texte géant avec glitch franc : copies rouge (#FF2D55) et cyan (#2DF5FF) décalées de 16 à 28 px (plus que le contour de 10 px
+-- du texte, sinon on ne les voit pas) qui sautent toutes les 0,04 s,
 -- tremblement du texte. width : largeur du cadre (le texte s'y ajuste).
 local function glitchText(parent: GuiObject, text: string, width: number, height: number, color, y: number)
 	local holder = make("Frame", { Name = "Glitch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(width, height),
 		BackgroundTransparency = 1 }, parent)
 	local copies = {}
 	for i, col in { UIKit.hex(0xFF2D55), UIKit.hex(0x2DF5FF) } do
-		copies[i] = make("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = text, TextScaled = true, FontFace = UIKit.TitleFont,
-			TextColor3 = col, TextTransparency = 0.05 }, holder)
+		-- UIKit.text comme le texte principal (un TextLabel TextScaled seul plafonne à 100 px), sans contour,
+		-- par-dessus le texte : son contour sombre les cachait
+		local copy = UIKit.text(holder, text, height, { title = true, shadow = false, color = col, Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 })
+		copy.Face.UIStroke.Enabled = false
+		copy.Face.TextTransparency = 0.5
+		copies[i] = copy
 	end
 	local props = { title = true, Size = UDim2.fromScale(1, 1), TextScaled = true }
 	if color == "rainbow" then
@@ -85,14 +90,15 @@ local function glitchText(parent: GuiObject, text: string, width: number, height
 		if self.glitch then
 			if t - last > 0.04 then
 				last = t
-				local a = math.random(8, 16)
-				copies[1].Position = UDim2.fromOffset(-a, math.random(-5, 5))
-				copies[2].Position = UDim2.fromOffset(a, math.random(-5, 5))
+				local a = math.random(16, 28)
+				copies[1].Position = UDim2.fromOffset(-a, math.random(-8, 8))
+				copies[2].Position = UDim2.fromOffset(a, math.random(-8, 8))
 				main.Position = UDim2.fromOffset(math.random(-4, 4), math.random(-4, 4))
 			end
 		else
-			-- au repos : décalage fixe de ±7 px (relief rouge / cyan des références)
-			copies[1].Position, copies[2].Position, main.Position = UDim2.fromOffset(-7, 2), UDim2.fromOffset(7, -2), UDim2.new()
+			-- au repos : texte net, les copies s'effacent
+			main.Position = UDim2.new()
+			copies[1].Face.TextTransparency, copies[2].Face.TextTransparency = 1, 1
 		end
 	end)
 	function self:setText(s: string)
@@ -107,7 +113,9 @@ end
 -- s'arrête sur la vraie valeur avec un gros saut (1,45 -> 1), un flash bref et un anneau.
 local function oneInCounter(oneIn: number, rarity, duration: number, backdrop: GuiObject)
 	local width = UIKit.Base.X * 0.8
-	local glitch = glitchText(stage, "1 SUR 1", width, 360, if rarity.rainbow then "rainbow" else rarity.color, 0.42)
+	-- 480 de haut : un nombre court grandit jusqu'à remplir la largeur (TextScaled garde les proportions)
+	local glitch = glitchText(stage, "1 SUR 1", width, 480, if rarity.rainbow then "rainbow" else rarity.color, 0.42)
+	glitch.holder.Size = UDim2.new(0.8, 0, 0, 480) -- 80 % de l'écran réel (la base 1920 est réduite sur les écrans très larges)
 	local scale = Tween.scaleOf(glitch.holder)
 	Tween.pop(glitch.holder, 0, 1.3)
 	local target = math.max(1, math.floor(oneIn + 0.5))
@@ -151,6 +159,9 @@ end
 
 -- Carte agrandie (×1,5) + GARDER (bleu) et VENDRE (vert, prix). Renvoie le choix ("keep" / "sell").
 local function fishCard(result, autoKeep: number?, y: number)
+	if RunService:IsStudio() and workspace:GetAttribute("DevAutoFish") == "loop" then
+		autoKeep = 1 -- test en boucle : garde tout
+	end
 	local species = GameConfig.FishById[result.species]
 	local holder = make("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(220, 290),
 		BackgroundTransparency = 1 }, stage)
@@ -420,7 +431,7 @@ function RarityReveal.play(result)
 		table.insert(cleanups, counter.holder)
 		VFX.sparkles2D(backdrop, Color3.new(1, 1, 1), 12, 700, 0.6)
 		wait_(0.6)
-		Tween.play(counter.holder, 0.35, { Position = UDim2.fromScale(0.5, if title or fx.cinematic then 0.2 else 0.12) }, Tween.Back, Tween.Out)
+		Tween.play(counter.holder, 0.35, { Position = UDim2.fromScale(0.5, if title or fx.cinematic then 0.22 else 0.15) }, Tween.Back, Tween.Out)
 		Tween.play(Tween.scaleOf(counter.holder), 0.35, { Scale = 0.42 }, Tween.Back, Tween.Out)
 	end
 
