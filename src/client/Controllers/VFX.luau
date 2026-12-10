@@ -6,9 +6,9 @@
 
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
@@ -179,26 +179,46 @@ function VFX.shake(amplitude: number, time: number?)
 	shakeTime = time or GameConfig.Effects.ShakeDecay
 end
 
--- Rend la main à la caméra Roblox sans coupure : fondu de time secondes entre le dernier plan scripté
--- et ce que la caméra Roblox calcule à chaque image (on arrive sur le vrai zoom et le vrai angle du joueur).
-function VFX.releaseCamera(time: number)
-	local camera = workspace.CurrentCamera
-	local from = camera.CFrame
-	camera.CameraType = Enum.CameraType.Custom
-	local t0 = os.clock()
-	RunService:UnbindFromRenderStep("CamRelease")
-	RunService:BindToRenderStep("CamRelease", Enum.RenderPriority.Camera.Value + 1, function()
-		local k = math.min((os.clock() - t0) / time, 1)
-		if k >= 1 or camera.CameraType ~= Enum.CameraType.Custom then -- fini, ou une autre cinématique a repris la caméra
-			RunService:UnbindFromRenderStep("CamRelease")
-			return
-		end
-		camera.CFrame = from:Lerp(camera.CFrame, TweenService:GetValue(k, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut))
-	end)
-end
-
 function VFX.fov(target: number, time: number)
 	Tween.play(workspace.CurrentCamera, time, { FieldOfView = target }, Tween.Quad, Tween.Out)
+end
+
+-- Rend la main à la caméra du joueur (Custom) en fondant depuis le plan scripté actuel pendant time secondes.
+-- overShoulder : la caméra Roblox repart au-dessus de l'épaule droite (vers le lac, flotteur visible, comme le plan du lancer),
+-- sinon elle garderait l'angle du dernier plan (ex. face au personnage). Sans lui, elle reprend son propre angle (tutoriel, aquarium).
+function VFX.releaseCamera(time: number, overShoulder: boolean?)
+	local camera = workspace.CurrentCamera
+	local from = camera.CFrame
+	-- image calculée par la caméra Roblox, rendue avant son calcul suivant (pas de dérive vers le plan) ;
+	-- au départ, au-dessus de l'épaule. camera.CFrame reste le plan : un plan qui reprend la main tout de suite part de là.
+	local own: CFrame? = nil
+	local character = Players.LocalPlayer.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if overShoulder and hrp then
+		own = CFrame.lookAt((hrp.CFrame * CFrame.new(4, 6, 10)).Position, hrp.Position + Vector3.new(0, 1.5, 0))
+	end
+	camera.CameraType = Enum.CameraType.Custom
+	local t0 = os.clock()
+	local function stop()
+		RunService:UnbindFromRenderStep("VFXReleaseCameraPre")
+		RunService:UnbindFromRenderStep("VFXReleaseCamera")
+	end
+	stop()
+	RunService:BindToRenderStep("VFXReleaseCameraPre", Enum.RenderPriority.Camera.Value - 1, function()
+		if own and camera.CameraType == Enum.CameraType.Custom then
+			camera.CFrame = own
+		end
+	end)
+	RunService:BindToRenderStep("VFXReleaseCamera", Enum.RenderPriority.Camera.Value + 1, function()
+		local k = math.min((os.clock() - t0) / time, 1)
+		-- fini, ou un autre plan (cinématique, tutoriel) a repris la caméra
+		if k >= 1 or camera.CameraType ~= Enum.CameraType.Custom then
+			stop()
+			return
+		end
+		own = camera.CFrame
+		camera.CFrame = from:Lerp(camera.CFrame, k * k * (3 - 2 * k))
+	end)
 end
 
 local cc = make("ColorCorrectionEffect", { Name = "FxColor" }, Lighting)
@@ -241,6 +261,28 @@ function VFX.flash(color: Color3?, time: number?, from: number?)
 	Tween.play(f, time or 0.3, { BackgroundTransparency = 1 })
 	Debris:AddItem(f, (time or 0.3) + 0.1)
 	return f
+end
+
+-- Impact (references/ref3-rarete s14-s15) : écran blanc et silhouette noire du personnage, vue de la caméra actuelle,
+-- pendant time secondes. Le personnage est copié dans un ViewportFrame plein écran éclairé en noir.
+function VFX.silhouette(character: Model, time: number)
+	local camera = workspace.CurrentCamera
+	local black = Color3.new()
+	local vp = make("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, Ambient = black, LightColor = black, ZIndex = 49 }, screen)
+	vp.CurrentCamera = make("Camera", { CFrame = camera.CFrame, FieldOfView = camera.FieldOfView }, vp)
+	local archivable = character.Archivable
+	character.Archivable = true
+	local copy = character:Clone()
+	character.Archivable = archivable
+	for _, d in copy:GetDescendants() do
+		-- rien qui tourne, brille ou s'affiche dans la copie : on ne garde que les formes
+		if d:IsA("LuaSourceContainer") or d:IsA("Highlight") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Sound")
+			or d:IsA("Beam") or d:IsA("Trail") or d:IsA("LayerCollector") or d:IsA("Humanoid") then
+			d:Destroy()
+		end
+	end
+	copy.Parent = vp
+	Debris:AddItem(vp, time)
 end
 
 -- Rayons qui tournent (2 couches en sens contraires, ~30°/s). Renvoie le cadre (à détruire).
