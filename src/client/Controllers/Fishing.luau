@@ -763,6 +763,20 @@ local function cast()
 		line.a0:Destroy()
 		line.a1:Destroy()
 	end)
+	-- le flotteur est dans l'eau : celui posé sur la canne (RodModel) disparaît jusqu'à la fin du lancer
+	-- (sinon, pendant la prise, la lumière par en dessous le fait briller dans les mains du joueur)
+	local tool = rodTool()
+	if tool then
+		for _, part in tool:GetDescendants() do
+			if part:IsA("BasePart") and string.find(part.Name, "^Bobber") then
+				local was = part.Transparency
+				part.Transparency = 1
+				addCleanup(function()
+					part.Transparency = was
+				end)
+			end
+		end
+	end
 	local start = rodTip() or hrp.Position + Vector3.new(0, 4, 0)
 	bobberPos = start
 	local lineConn = RunService.RenderStepped:Connect(function()
