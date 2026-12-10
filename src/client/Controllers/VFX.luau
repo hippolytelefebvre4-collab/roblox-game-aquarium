@@ -6,6 +6,7 @@
 
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -179,6 +180,43 @@ end
 
 function VFX.fov(target: number, time: number)
 	Tween.play(workspace.CurrentCamera, time, { FieldOfView = target }, Tween.Quad, Tween.Out)
+end
+
+-- Rend la main à la caméra du joueur (Custom) en fondant depuis le plan scripté actuel pendant time secondes.
+-- La caméra Roblox repart de camera.CFrame : on la replace derrière le personnage (vers le lac), sinon elle garderait
+-- l'angle du dernier plan (ex. face au personnage après le gros plan).
+function VFX.releaseCamera(time: number)
+	local camera = workspace.CurrentCamera
+	local from = camera.CFrame
+	local character = Players.LocalPlayer.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if hrp then
+		local focus = hrp.Position + Vector3.new(0, 1.5, 0)
+		camera.CFrame = CFrame.lookAt(focus - hrp.CFrame.LookVector * 12 + Vector3.new(0, 4, 0), focus)
+	end
+	camera.CameraType = Enum.CameraType.Custom
+	local t0 = os.clock()
+	local own: CFrame? = nil -- image calculée par la caméra Roblox, rendue avant son calcul suivant (pas de dérive vers le plan)
+	local function stop()
+		RunService:UnbindFromRenderStep("VFXReleaseCameraPre")
+		RunService:UnbindFromRenderStep("VFXReleaseCamera")
+	end
+	stop()
+	RunService:BindToRenderStep("VFXReleaseCameraPre", Enum.RenderPriority.Camera.Value - 1, function()
+		if own and camera.CameraType == Enum.CameraType.Custom then
+			camera.CFrame = own
+		end
+	end)
+	RunService:BindToRenderStep("VFXReleaseCamera", Enum.RenderPriority.Camera.Value + 1, function()
+		local k = math.min((os.clock() - t0) / time, 1)
+		-- fini, ou un autre plan (cinématique, tutoriel) a repris la caméra
+		if k >= 1 or camera.CameraType ~= Enum.CameraType.Custom then
+			stop()
+			return
+		end
+		own = camera.CFrame
+		camera.CFrame = from:Lerp(camera.CFrame, k * k * (3 - 2 * k))
+	end)
 end
 
 local cc = make("ColorCorrectionEffect", { Name = "FxColor" }, Lighting)
