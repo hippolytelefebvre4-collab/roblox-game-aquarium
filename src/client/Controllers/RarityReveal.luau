@@ -283,7 +283,7 @@ local function mythicCinematic(cleanups)
 
 	-- caméra qui fait le tour du personnage (rayon 8, 3 s)
 	local camera = workspace.CurrentCamera
-	local oldType = camera.CameraType
+	local startCf = camera.CFrame
 	camera.CameraType = Enum.CameraType.Scriptable
 	local t0 = os.clock()
 	local startAngle = math.atan2(camera.CFrame.Position.X - center.X, camera.CFrame.Position.Z - center.Z)
@@ -292,7 +292,9 @@ local function mythicCinematic(cleanups)
 		local eased = 1 - (1 - k) ^ 2
 		local a = startAngle + eased * math.pi * 2
 		local focus = hrp.Position + Vector3.new(0, 1.5, 0)
-		camera.CFrame = CFrame.lookAt(focus + Vector3.new(math.sin(a) * 8, 2.5 - k * 1.2, math.cos(a) * 8), focus)
+		local orbit = CFrame.lookAt(focus + Vector3.new(math.sin(a) * 8, 2.5 - k * 1.2, math.cos(a) * 8), focus)
+		local blend = math.min((os.clock() - t0) / 0.4, 1) -- rejoint l'orbite depuis la caméra du joueur en 0,4 s
+		camera.CFrame = startCf:Lerp(orbit, blend * blend * (3 - 2 * blend))
 	end)
 	UIKit.sound("boom", 0.6, 1)
 	VFX.shake(Effects.Mythic.shake)
@@ -323,7 +325,7 @@ local function mythicCinematic(cleanups)
 	Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.1) }, Tween.Back, Tween.Out)
 	Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.5 })
 	table.insert(cleanups, title.holder)
-	camera.CameraType = if oldType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else oldType
+	VFX.releaseCamera(0.6)
 	table.insert(cleanups, function()
 		Lighting.ExposureCompensation = saved.ExposureCompensation
 	end)

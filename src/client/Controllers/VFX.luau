@@ -8,6 +8,7 @@ local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
@@ -155,7 +156,8 @@ end
 ---------------------------------------------------------------- Caméra
 
 local shakeAmp, shakeStart, shakeTime = 0, 0, 0.6
-RunService:BindToRenderStep("VFXShake", Enum.RenderPriority.Camera.Value + 1, function()
+-- +2 : après le fondu de VFX.releaseCamera (+1), pour que la secousse s'applique par-dessus
+RunService:BindToRenderStep("VFXShake", Enum.RenderPriority.Camera.Value + 2, function()
 	if shakeAmp <= 0 then
 		return
 	end
@@ -175,6 +177,24 @@ function VFX.shake(amplitude: number, time: number?)
 	shakeAmp = math.max(amplitude, if os.clock() - shakeStart < shakeTime then shakeAmp else 0)
 	shakeStart = os.clock()
 	shakeTime = time or GameConfig.Effects.ShakeDecay
+end
+
+-- Rend la main à la caméra Roblox sans coupure : fondu de time secondes entre le dernier plan scripté
+-- et ce que la caméra Roblox calcule à chaque image (on arrive sur le vrai zoom et le vrai angle du joueur).
+function VFX.releaseCamera(time: number)
+	local camera = workspace.CurrentCamera
+	local from = camera.CFrame
+	camera.CameraType = Enum.CameraType.Custom
+	local t0 = os.clock()
+	RunService:UnbindFromRenderStep("CamRelease")
+	RunService:BindToRenderStep("CamRelease", Enum.RenderPriority.Camera.Value + 1, function()
+		local k = math.min((os.clock() - t0) / time, 1)
+		if k >= 1 or camera.CameraType ~= Enum.CameraType.Custom then -- fini, ou une autre cinématique a repris la caméra
+			RunService:UnbindFromRenderStep("CamRelease")
+			return
+		end
+		camera.CFrame = from:Lerp(camera.CFrame, TweenService:GetValue(k, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut))
+	end)
 end
 
 function VFX.fov(target: number, time: number)

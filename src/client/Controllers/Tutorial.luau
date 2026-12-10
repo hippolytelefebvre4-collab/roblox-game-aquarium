@@ -24,6 +24,7 @@ local RodShowcase = require(script.Parent.RodShowcase)
 local State = require(script.Parent.State)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
+local VFX = require(script.Parent.VFX)
 
 local Tutorial = {}
 
@@ -137,18 +138,13 @@ local function intro()
 		camera.CFrame = CFrame.lookAt(center + Vector3.new(math.sin(a) * radius, height, math.cos(a) * radius), center + Vector3.new(0, 4, 0))
 		RunService.RenderStepped:Wait()
 	end
-	-- retour derrière le joueur (0,8 s) pendant que le titre apparaît
-	local from = camera.CFrame
-	local root = hrp()
-	local behind = if root then CFrame.lookAt((root.CFrame * CFrame.new(0, 6, 14)).Position, root.Position + Vector3.new(0, 2, 0)) else from
+	-- retour à la caméra du joueur (0,8 s) pendant que le titre apparaît
 	if not skipped then
 		local title = UIKit.text(UIKit.fx, "PÊCHE & AQUARIUM", 150, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.32),
 			Size = UDim2.fromOffset(1600, 170), gradient = { UIKit.hex(0x8AF0FF), UIKit.hex(0x2E8BFF) } })
 		Tween.pop(title, 0, 1.3)
 		UIKit.sound("reveal")
-		Tween.value(0, 1, 0.8, function(k)
-			camera.CFrame = from:Lerp(behind, k)
-		end, Tween.Quad, Tween.InOut)
+		VFX.releaseCamera(0.8)
 		task.wait(1.4)
 		Tween.play(Tween.scaleOf(title), 0.25, { Scale = 0 }, Tween.Back, Tween.In)
 		task.delay(0.3, function()
@@ -156,7 +152,9 @@ local function intro()
 		end)
 		task.wait(0.2)
 	end
-	camera.CameraType = Enum.CameraType.Custom
+	if camera.CameraType == Enum.CameraType.Scriptable then -- tutoriel passé pendant le survol
+		VFX.releaseCamera(0.5)
+	end
 	Hud.setVisible(true)
 end
 
@@ -279,7 +277,9 @@ task.spawn(function()
 		skipButton.holder.Visible = false
 		if skipped then
 			Hud.setVisible(true)
-			workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+			if workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable then
+				VFX.releaseCamera(0.5)
+			end
 		end
 	end
 	State.watch(nextObjective)
