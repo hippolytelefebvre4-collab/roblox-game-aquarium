@@ -7,6 +7,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local GameConfig = require(Shared.GameConfig)
@@ -79,13 +80,13 @@ local function play(plotIndex: number, old: number, new: number)
 	-- caméra : de la vue du joueur à la face avant du bassin (taille finale dans le cadre)
 	Hud.setVisible(false)
 	local camera = workspace.CurrentCamera
-	local oldType, from = camera.CameraType, camera.CFrame
+	local from = camera.CFrame
 	camera.CameraType = Enum.CameraType.Scriptable
 	local focus = (center * CFrame.new(0, -size.Y * 0.1, 0)).Position
 	local shot = CFrame.lookAt((center * CFrame.new(0, size.Y * 0.35, -(size.X * 0.85 + 4))).Position, focus)
 	UIKit.sound("whoosh", 1.2, 0.6)
-	animate(0.7, function(k)
-		camera.CFrame = from:Lerp(shot, smooth(k))
+	animate(0.8, function(k)
+		camera.CFrame = from:Lerp(shot, TweenService:GetValue(k, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut))
 	end)
 
 	-- les poissons s'écartent
@@ -158,11 +159,8 @@ local function play(plotIndex: number, old: number, new: number)
 		Fish.aside[plotIndex] = 1 - smooth(k)
 	end)
 	Fish.aside[plotIndex] = nil
-	local back = camera.CFrame
-	animate(0.5, function(k)
-		camera.CFrame = back:Lerp(from, smooth(k))
-	end)
-	camera.CameraType = if oldType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else oldType
+	VFX.releaseCamera(0.5)
+	task.wait(0.5)
 	Hud.setVisible(true)
 	AquariumFx.playing = false
 end
