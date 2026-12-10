@@ -157,8 +157,8 @@ local function tremble(target: Vector3, fx, rarity, time: number)
 		local t0 = os.clock()
 		local lastShake = 0
 		while os.clock() - t0 < time and not skip do
-			local a, r = math.random() * math.pi * 2, 1 + math.random() * 11
-			VFX.ripple(target + Vector3.new(math.cos(a) * r, 0.05, math.sin(a) * r), lightOf(fx, rarity, os.clock()), 1.5 + math.random() * 2, 0.6, 5)
+			local a, r = math.random() * math.pi * 2, 2 + math.random() * 12
+			VFX.ripple(target + Vector3.new(math.cos(a) * r, 0.05, math.sin(a) * r), lightOf(fx, rarity, os.clock()), 3 + math.random() * 3, 0.7, 12)
 			if os.clock() - lastShake > 0.25 then
 				lastShake = os.clock()
 				VFX.shake(0.12 + 0.25 * (os.clock() - t0) / time, 0.3)
@@ -223,8 +223,8 @@ local function presentation(result, rarity, fx, time: number): Frame
 	-- faisceau : fondu vers le haut (CanvasGroup) et bords latéraux adoucis (cadre intérieur), deux dégradés impossibles sur un seul cadre
 	local beamGroup = make("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromScale(0.2, 0.75),
 		BackgroundTransparency = 1, GroupTransparency = 1 }, screen)
-	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.8),
-		NumberSequenceKeypoint.new(1, 0.5) }) }, beamGroup)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0.55),
+		NumberSequenceKeypoint.new(1, 0.15) }) }, beamGroup)
 	local beam = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, beamGroup)
 	make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0),
 		NumberSequenceKeypoint.new(0.7, 0), NumberSequenceKeypoint.new(1, 1) }) }, beam)
@@ -417,7 +417,7 @@ function RarityReveal.play(result, ctx)
 		local cc = make("ColorCorrectionEffect", { Name = "RevealGrade" }, Lighting)
 		table.insert(scene.items, cc)
 		local darkTime = (shots.tension or shots.effort or shots.burst) * 0.8
-		Tween.play(Lighting, darkTime, { ExposureCompensation = scene.exposure - fx.dark * 2.5 })
+		Tween.play(Lighting, darkTime, { ExposureCompensation = scene.exposure - fx.dark * 1.4 })
 		Tween.play(cc, darkTime, { Brightness = -0.08 * fx.dark, Contrast = 0.1 + 0.25 * fx.dark, Saturation = -0.7 * fx.dark,
 			TintColor = WHITE:Lerp(lightOf(fx, rarity, 0), 0.1) })
 		local grow = if shots.tension or shots.effort then underwaterGlow(water, fx, rarity, scene) else nil
@@ -452,10 +452,10 @@ function RarityReveal.play(result, ctx)
 			end)
 			VFX.shake(fx.shake * 0.4, d)
 			-- la lueur sous l'eau éclaire le joueur par en dessous
-			local under = anchored({ CFrame = CFrame.new(Vector3.new(hrp.Position.X, water.Y + 0.3, hrp.Position.Z) + toWater * 2.5) })
-			local light = make("PointLight", { Color = lightOf(fx, rarity, 0), Range = 16, Brightness = 0, Shadows = false }, under)
-			-- plus le monde est assombri (fx.dark), plus la lueur doit être forte pour rester visible
-			Tween.play(light, 0.3, { Brightness = 5 + 15 * fx.dark })
+			local under = anchored({ CFrame = CFrame.new(Vector3.new(hrp.Position.X, water.Y + 0.3, hrp.Position.Z) + toWater * 4) })
+			local light = make("PointLight", { Color = lightOf(fx, rarity, 0), Range = 18, Brightness = 0, Shadows = false }, under)
+			-- plus le monde est assombri (fx.dark), plus la lueur est forte ; pas trop, sinon le flotteur décoratif de la canne brille dans les mains
+			Tween.play(light, 0.3, { Brightness = 4 + 6 * fx.dark })
 			table.insert(scene.items, under)
 			table.insert(scene.lights, { light, { Brightness = 0 } })
 			if grow then

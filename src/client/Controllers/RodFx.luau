@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FishModel = require(ReplicatedStorage.Shared.FishModel)
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
@@ -74,7 +75,7 @@ end
 -- Lueur douce à plat (image Glow dans un SurfaceGui : visible la nuit), qui s'éteint en life secondes.
 local function glowPool(at: Vector3, color: Color3, size: number, life: number, from: number?)
 	local p = piece({ Size = Vector3.new(size, 0.05, size), Transparency = 1, CFrame = CFrame.new(at) })
-	local gui = make("SurfaceGui", { Face = Enum.NormalId.Top, LightInfluence = 0, Brightness = 3, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
+	local gui = make("SurfaceGui", { Face = Enum.NormalId.Top, LightInfluence = 0, Brightness = 1.6, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
 		CanvasSize = Vector2.new(256, 256) }, p)
 	local img = make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = GameConfig.texture("Glow"), ImageColor3 = color,
 		ImageTransparency = from or 0.15 }, gui)
@@ -103,7 +104,7 @@ end
 local function arc(a: Vector3, b: Vector3, color: Color3, time: number)
 	local a0, a1 = terrainAttachment(), terrainAttachment()
 	a0.WorldPosition, a1.WorldPosition = a, b
-	local beam = make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 0.14, Width1 = 0.05, LightEmission = 1, LightInfluence = 0, Brightness = 4,
+	local beam = make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 0.3, Width1 = 0.12, LightEmission = 1, LightInfluence = 0, Brightness = 4,
 		FaceCamera = true, Segments = 10, Color = ColorSequence.new(WHITE, color) }, a0)
 	animate(a0, time, function()
 		beam.CurveSize0 = math.random(-3, 3)
@@ -115,7 +116,24 @@ end
 
 -- Feuille qui tombe en tournoyant jusqu'à floorY, se pose, dérive et s'efface (Saule).
 local function leaf(from: Vector3, floorY: number, color: Color3, life: number)
-	local p = piece({ Size = Vector3.new(0.5, 0.04, 0.24), Color = color, Material = Enum.Material.SmoothPlastic, CFrame = CFrame.new(from), Transparency = 1 })
+	-- pièce invisible portant une feuille dessinée sur ses deux faces (ovale + nervure) : elle tournoie, on voit les deux côtés
+	local p = piece({ Size = Vector3.new(1.1, 0.05, 0.5), CFrame = CFrame.new(from), Transparency = 1 })
+	local shapes = {}
+	for _, face in { Enum.NormalId.Top, Enum.NormalId.Bottom } do
+		local gui = make("SurfaceGui", { Face = face, LightInfluence = 0.4, Brightness = 1.4, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
+			CanvasSize = Vector2.new(220, 100) }, p)
+		local blade = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, BorderSizePixel = 0 }, gui)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, blade)
+		local vein = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.8, 0, 0, 6),
+			BackgroundColor3 = color:Lerp(Color3.new(), 0.35), BorderSizePixel = 0 }, blade)
+		table.insert(shapes, blade)
+		table.insert(shapes, vein)
+	end
+	local function alpha(a: number)
+		for _, f in shapes do
+			f.BackgroundTransparency = a
+		end
+	end
 	local phase = math.random() * math.pi * 2
 	local fall = math.max(from.Y - floorY, 0.1)
 	local land = 0.55 -- part de la vie passée à tomber
@@ -125,42 +143,52 @@ local function leaf(from: Vector3, floorY: number, color: Color3, life: number)
 		if k < land then
 			local f = k / land
 			local a = phase + t * 6
-			local pos = from + Vector3.new(math.cos(a) * 0.6, -fall * f * f, math.sin(a) * 0.6) + drift * f
+			local pos = from + Vector3.new(math.cos(a) * 0.9, -fall * f * f, math.sin(a) * 0.9) + drift * f
 			p.CFrame = CFrame.new(pos) * CFrame.Angles(math.sin(a) * 0.9, a, math.cos(a) * 0.6)
-			p.Transparency = math.max(0, 1 - k / 0.06)
+			alpha(math.max(0, 1 - k / 0.06))
 		else
 			local f = (k - land) / (1 - land)
 			local a = phase + land * life * 6
-			local pos = Vector3.new(from.X + math.cos(a) * 0.6, floorY + 0.03 + math.sin(t * 4) * 0.03, from.Z + math.sin(a) * 0.6) + drift * (1 + f * 0.6)
+			local pos = Vector3.new(from.X + math.cos(a) * 0.9, floorY + 0.03 + math.sin(t * 4) * 0.03, from.Z + math.sin(a) * 0.9) + drift * (1 + f * 0.6)
 			if not landed then
 				landed = true
-				VFX.ripple(pos, color:Lerp(WHITE, 0.5), 1.8, 0.7, 6)
+				VFX.ripple(pos, color:Lerp(WHITE, 0.5), 2.6, 0.8, 8)
 			end
 			p.CFrame = CFrame.new(pos) * CFrame.Angles(0, a + f * 0.6, 0)
-			p.Transparency = f * f
+			alpha(f * f)
 		end
 	end)
 end
 
--- Petit poisson lumineux qui suit path(k) (Océan). Le nez suit la trajectoire, une traînée derrière lui.
+-- Petit poisson lumineux qui suit path(k) (Océan) : silhouette du Néon (FishModel), tout en Neon de la couleur donnée.
+local GLOW_FISH = GameConfig.FishById.Neon
 local function swimmer(color: Color3, life: number, path: (number) -> Vector3)
-	local p = piece({ Size = Vector3.new(0.16, 0.16, 0.5), Color = color, Material = Enum.Material.Neon })
-	local a0 = make("Attachment", { Position = Vector3.new(0, 0.07, 0.22) }, p)
-	local a1 = make("Attachment", { Position = Vector3.new(0, -0.07, 0.22) }, p)
-	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(color), LightEmission = 1, Lifetime = 0.25,
-		Transparency = NumberSequence.new(0.3, 1), FaceCamera = true }, p)
-	animate(p, life, function(k)
+	local rig = FishModel.build(GLOW_FISH, 1.3, "GlowFish")
+	for _, part in rig.parts do
+		if not table.find(rig.skin, part) and not table.find(rig.fins, part) then
+			continue -- les yeux restent visibles
+		end
+		part.Material = Enum.Material.Neon
+		part.Color = color
+	end
+	for _, part in rig.parts do
+		part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+	end
+	rig.model.Parent = folder
+	animate(rig.model, life, function(k, t)
 		local pos = path(k)
 		local ahead = path(math.min(k + 0.02, 1))
-		p.CFrame = if (ahead - pos).Magnitude > 1e-3 then CFrame.lookAt(pos, ahead) else CFrame.new(pos)
-		p.Transparency = fade(k, 0.1, 0.3)
-		trail.Enabled = k < 0.8
+		FishModel.pose(rig, if (ahead - pos).Magnitude > 1e-3 then CFrame.lookAt(pos, ahead) else CFrame.new(pos), t, 3)
+		local a = fade(k, 0.1, 0.3)
+		for _, part in rig.parts do
+			part.Transparency = a
+		end
 	end)
 end
 
 -- Bulle de lave qui gonfle puis éclate en braises (Lave).
 local function emberBubble(at: Vector3, rod, life: number, embers: number)
-	local size = 0.3 + math.random() * 0.35
+	local size = 0.5 + math.random() * 0.4
 	local p = piece({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.1, Color = rod.color2, Material = Enum.Material.Neon, Transparency = 0.3,
 		CFrame = CFrame.new(at) })
 	animate(p, life, function(k)
@@ -252,14 +280,16 @@ end
 local Impact = {}
 
 function Impact.Bamboo(rod, water: Vector3, tier: number)
-	VFX.burst(water, { color = WHITE, color2 = Color3.fromRGB(200, 235, 255), count = 6 + tier, speed = 2, size = 0.35, lifetime = 1.1, texture = "Bubble",
-		gravity = -3, spread = 40, emission = 0.4 })
+	local bubbles = { color = WHITE, color2 = Color3.fromRGB(200, 235, 255), count = 10 + tier * 2, speed = 3, size = 0.75, lifetime = 1.8, texture = "Bubble",
+		gravity = -3, spread = 45, emission = 0.6 }
+	VFX.burst(water, bubbles)
+	task.delay(0.35, VFX.burst, water, bubbles)
 end
 
 function Impact.Willow(rod, water: Vector3, tier: number)
 	Impact.Bamboo(rod, water, tier)
 	for i = 1, 3 + tier do
-		task.delay(i * 0.06, leaf, around(water, 0.4, 2.2) + UP * (2.5 + math.random() * 2), water.Y, rod.glow:Lerp(rod.color2, math.random()), 2.6)
+		task.delay(i * 0.06, leaf, around(water, 0.6, 3) + UP * (3 + math.random() * 2.5), water.Y, rod.glow:Lerp(rod.color2, math.random()), 3.6)
 	end
 end
 
@@ -270,8 +300,8 @@ function Impact.Ocean(rod, water: Vector3, tier: number)
 		local a = offset + i * math.pi * 2 / n
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 		local side = dir:Cross(UP)
-		local reach = 5 + math.random() * 2
-		swimmer(if i % 2 == 0 then rod.color2 else rod.glow, 1.4, function(k)
+		local reach = 6 + math.random() * 3
+		swimmer(if i % 2 == 0 then rod.color2 else rod.glow, 2, function(k)
 			return water + dir * reach * (1 - (1 - k) ^ 2) + side * math.sin(k * 18) * 0.3 - UP * 0.08
 		end)
 	end
@@ -280,14 +310,15 @@ end
 
 function Impact.Neon(rod, water: Vector3, tier: number)
 	for i = 0, tier - 1 do
-		task.delay(i * 0.12, crispRing, water + UP * 0.08, if i % 2 == 0 then rod.glow else rod.color2, 9 + i * 1.5, 0.7)
+		task.delay(i * 0.12, crispRing, water + UP * 0.08, if i % 2 == 0 then rod.glow else rod.color2, 9 + i * 1.5, 0.9, 0.25)
 	end
 	for _ = 1, 3 do
-		arc(water + UP * 0.2, around(water, 3, 5) + UP * 0.1, rod.color2, 0.25)
+		arc(water + UP * 0.2, around(water, 3, 6) + UP * 0.1, rod.color2, 0.6)
 	end
 end
 
 function Impact.Lava(rod, water: Vector3, tier: number)
+	glowPool(water + UP * 0.03, Color3.fromRGB(255, 70, 20), 6, 1.6, 0.2)
 	-- l'eau frémit : petites ondes partout autour pendant 1,2 s
 	task.spawn(function()
 		local t0 = os.clock()
