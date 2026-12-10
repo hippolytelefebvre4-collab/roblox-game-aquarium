@@ -121,7 +121,8 @@ end
 local function underwaterGlow(target: Vector3, fx, rarity, scene)
 	local color = lightOf(fx, rarity, 0)
 	local disc = anchored({ Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = color, Transparency = 0.35, Size = Vector3.new(0.1, 2, 2),
-		CFrame = CFrame.new(target - UP * 1.2) * CFrame.Angles(0, 0, math.rad(90)) })
+		-- juste sous la surface : plus profond, l'eau du terrain le masquait presque entièrement
+		CFrame = CFrame.new(target - UP * 0.5) * CFrame.Angles(0, 0, math.rad(90)) })
 	local light = make("PointLight", { Color = color, Range = 6, Brightness = 2, Shadows = false }, disc)
 	-- le disque est couché (90° sur Z) : l'attachement est redressé pour que les bulles montent
 	local att = make("Attachment", { CFrame = CFrame.Angles(0, 0, math.rad(-90)) }, disc)
@@ -219,11 +220,15 @@ local function presentation(result, rarity, fx, time: number): Frame
 	if rays then
 		rays.Position = UDim2.fromScale(FX, FY)
 	end
-	local beam = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromScale(0.2, 0.75), BackgroundColor3 = WHITE,
-		BorderSizePixel = 0, BackgroundTransparency = 1 }, screen)
+	-- faisceau : fondu vers le haut (CanvasGroup) et bords latéraux adoucis (cadre intérieur), deux dégradés impossibles sur un seul cadre
+	local beamGroup = make("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromScale(0.2, 0.75),
+		BackgroundTransparency = 1, GroupTransparency = 1 }, screen)
 	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.8),
-		NumberSequenceKeypoint.new(1, 0.5) }) }, beam)
-	Tween.play(beam, time * 0.5, { BackgroundTransparency = 0 })
+		NumberSequenceKeypoint.new(1, 0.5) }) }, beamGroup)
+	local beam = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, beamGroup)
+	make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0),
+		NumberSequenceKeypoint.new(0.7, 0), NumberSequenceKeypoint.new(1, 1) }) }, beam)
+	Tween.play(beamGroup, time * 0.5, { GroupTransparency = 0 })
 	local pool = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromOffset(700, 220), ImageTransparency = 0.2 }, screen)
 	local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromOffset(460, 110), BackgroundTransparency = 1 },
@@ -449,7 +454,8 @@ function RarityReveal.play(result, ctx)
 			-- la lueur sous l'eau éclaire le joueur par en dessous
 			local under = anchored({ CFrame = CFrame.new(Vector3.new(hrp.Position.X, water.Y + 0.3, hrp.Position.Z) + toWater * 2.5) })
 			local light = make("PointLight", { Color = lightOf(fx, rarity, 0), Range = 16, Brightness = 0, Shadows = false }, under)
-			Tween.play(light, 0.3, { Brightness = 5 })
+			-- plus le monde est assombri (fx.dark), plus la lueur doit être forte pour rester visible
+			Tween.play(light, 0.3, { Brightness = 5 + 15 * fx.dark })
 			table.insert(scene.items, under)
 			table.insert(scene.lights, { light, { Brightness = 0 } })
 			if grow then
@@ -468,6 +474,11 @@ function RarityReveal.play(result, ctx)
 			burst(water, fx, rarity, leap)
 			wait_(d)
 		end
+		if not leaped then
+			-- séquence passée avant le jaillissement : le poisson saute quand même avec sa gerbe et son son
+			VFX.splash(water, lightOf(fx, rarity, os.clock()), fx.spray)
+			sfx("bigSplash", 1, fx.volume)
+		end
 		leap()
 
 		-- Retour : coupe vers la caméra du joueur, les effets s'éteignent en fondu
@@ -477,7 +488,7 @@ function RarityReveal.play(result, ctx)
 			RunService:UnbindFromRenderStep(CAMERA_STEP)
 			camera.FieldOfView = scene.fov
 			if camera.CameraType == Enum.CameraType.Scriptable then
-				VFX.releaseCamera(0.05, true) -- coupe : la caméra Roblox repart derrière le joueur
+				VFX.releaseCamera(0, true) -- coupe : la caméra Roblox repart derrière le joueur
 			end
 			Tween.play(Lighting, d, { ExposureCompensation = scene.exposure })
 			Tween.play(cc, d, { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = WHITE })
@@ -531,7 +542,7 @@ function RarityReveal.play(result, ctx)
 	-- remise à zéro : caméra, FOV, Lighting, post-effets
 	RunService:UnbindFromRenderStep(CAMERA_STEP)
 	if camera.CameraType == Enum.CameraType.Scriptable then
-		VFX.releaseCamera(0.05, true)
+		VFX.releaseCamera(0, true)
 	end
 	camera.FieldOfView = scene.fov
 	Lighting.ExposureCompensation = scene.exposure
