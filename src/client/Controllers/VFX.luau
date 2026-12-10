@@ -174,7 +174,7 @@ function VFX.releaseCamera(time: number, overShoulder: boolean?)
 		end
 	end)
 	RunService:BindToRenderStep("VFXReleaseCamera", Enum.RenderPriority.Camera.Value + 1, function()
-		local k = math.min((os.clock() - t0) / time, 1)
+		local k = if time > 0 then math.min((os.clock() - t0) / time, 1) else 1 -- time = 0 : coupe nette
 		-- fini, ou un autre plan (cinématique, tutoriel) a repris la caméra
 		if k >= 1 or camera.CameraType ~= Enum.CameraType.Custom then
 			stop()
