@@ -168,7 +168,7 @@ local function fishCard(result, autoKeep: number?, y: number)
 	make("UIScale", { Scale = 1.5 }, holder)
 	local card = UIKit.fishCard(holder, { species = species, weight = result.weight, value = result.value, slots = GameConfig.slotsOf(species),
 		view = function(frame)
-			Preview.fish(frame, result.species, true)
+			Preview.fish(frame, result.species, if GameConfig.RaritiesById[species.rarity].order >= 3 then "turn" else true)
 		end })
 	Tween.pop(holder, 0, 1.15)
 	UIKit.sound("reveal", 1, 0.7)
@@ -212,6 +212,31 @@ local function fishCard(result, autoKeep: number?, y: number)
 		UIKit.notify(species.name .. " rangé dans le sac !", "success", { icon = "Bag" })
 	end
 	return choice
+end
+
+---------------------------------------------------------------- Gros plan
+
+-- Gros plan de face sur le personnage, qui avance doucement de 7 à 5 studs (references/ref3-rarete s13-s14).
+-- Renvoie la fonction qui rend la main à la caméra du joueur.
+local function closeUp(hrp: BasePart): () -> ()
+	local camera = workspace.CurrentCamera
+	local from = camera.CFrame
+	camera.CameraType = Enum.CameraType.Scriptable
+	local base = hrp.CFrame
+	local focus = base.Position + Vector3.new(0, 1.3, 0)
+	local t0 = os.clock()
+	local conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		local eye = (base * CFrame.new(1.4, 1.6, -(7 - math.min(t / 3, 1) * 2))).Position -- -Z : devant le personnage
+		local k = math.min(t / 0.3, 1)
+		camera.CFrame = from:Lerp(CFrame.lookAt(eye, focus), k * k * (3 - 2 * k))
+	end)
+	return function()
+		conn:Disconnect()
+		if camera.CameraType == Enum.CameraType.Scriptable then
+			VFX.releaseCamera(0.6)
+		end
+	end
 end
 
 ---------------------------------------------------------------- Mythique
@@ -363,6 +388,21 @@ function RarityReveal.play(result)
 		mythicCinematic(cleanups)
 	end
 
+	-- Rare et plus : aura, gros plan sur le personnage, puis impact (silhouette noire sur blanc) juste avant la teinte (fx.flash)
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local stopAura = nil
+	if fx.aura and not fx.cinematic and character then
+		stopAura = VFX.aura(character, rarity.color, rarity.rainbow)
+	end
+	if fx.closeup and not fx.cinematic and character and hrp then
+		table.insert(cleanups, closeUp(hrp))
+		wait_(0.35)
+		VFX.silhouette(character, 0.16)
+		UIKit.sound("boom", 1, 0.6 + rarity.order * 0.06)
+		wait_(0.16)
+	end
+
 	-- couches de fond plein écran : voile, halo, rayons, étincelles
 	local backdrop = make("Frame", { Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, stage)
 	table.insert(cleanups, backdrop)
@@ -401,10 +441,6 @@ function RarityReveal.play(result)
 		task.delay(fx.slowmo, function()
 			VFX.timeScale = 1
 		end)
-	end
-	local stopAura = nil
-	if fx.aura and not fx.cinematic and player.Character then
-		stopAura = VFX.aura(player.Character, rarity.color, rarity.rainbow)
 	end
 	if fx.sparkles then
 		VFX.sparkles2D(backdrop, rarity.color:Lerp(Color3.new(1, 1, 1), 0.3), fx.sparkles, 520, math.max(fx.counter, 1))

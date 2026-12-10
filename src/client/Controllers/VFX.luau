@@ -223,6 +223,28 @@ function VFX.flash(color: Color3?, time: number?, from: number?)
 	return f
 end
 
+-- Impact (references/ref3-rarete s14-s15) : écran blanc et silhouette noire du personnage, vue de la caméra actuelle,
+-- pendant time secondes. Le personnage est copié dans un ViewportFrame plein écran éclairé en noir.
+function VFX.silhouette(character: Model, time: number)
+	local camera = workspace.CurrentCamera
+	local black = Color3.new()
+	local vp = make("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, Ambient = black, LightColor = black, ZIndex = 49 }, screen)
+	vp.CurrentCamera = make("Camera", { CFrame = camera.CFrame, FieldOfView = camera.FieldOfView }, vp)
+	local archivable = character.Archivable
+	character.Archivable = true
+	local copy = character:Clone()
+	character.Archivable = archivable
+	for _, d in copy:GetDescendants() do
+		-- rien qui tourne, brille ou s'affiche dans la copie : on ne garde que les formes
+		if d:IsA("LuaSourceContainer") or d:IsA("Highlight") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Sound")
+			or d:IsA("Beam") or d:IsA("Trail") or d:IsA("LayerCollector") or d:IsA("Humanoid") then
+			d:Destroy()
+		end
+	end
+	copy.Parent = vp
+	Debris:AddItem(vp, time)
+end
+
 -- Rayons qui tournent (2 couches en sens contraires, ~30°/s). Renvoie le cadre (à détruire).
 function VFX.rays(parent: GuiObject, color: Color3, size: number, rainbow: boolean?)
 	local holder = make("Frame", { Name = "Rays", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size, size),

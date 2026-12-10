@@ -232,9 +232,9 @@ GameConfig.Map = {
 GameConfig.Effects = {
 	Common = { popTime = 0.35, counter = 0, shake = 0, fov = 0, slowmo = 0 },
 	Uncommon = { popTime = 0.4, counter = 0, shake = 0, fov = 0, slowmo = 0, halo = true, sparkles = 8 },
-	Rare = { popTime = 0.45, counter = 1.2, shake = 0, fov = 0, slowmo = 0, halo = true, sparkles = 14, flash = c(80, 160, 255) },
-	Epic = { popTime = 0.5, counter = 1.6, shake = 0.3, fov = 0, slowmo = 0, halo = true, sparkles = 20, flash = c(180, 90, 255), rays = true, aura = true },
-	Legendary = { popTime = 0.55, counter = 2.2, shake = 0.6, fov = 50, slowmo = 1, halo = true, sparkles = 30, flash = c(255, 205, 60), rays = true, aura = true, title = "LÉGENDAIRE !" },
+	Rare = { popTime = 0.45, counter = 1.2, shake = 0, fov = 0, slowmo = 0, halo = true, sparkles = 14, flash = c(80, 160, 255), aura = true, closeup = true },
+	Epic = { popTime = 0.5, counter = 1.6, shake = 0.3, fov = 0, slowmo = 0, halo = true, sparkles = 20, flash = c(180, 90, 255), rays = true, aura = true, closeup = true },
+	Legendary = { popTime = 0.55, counter = 2.2, shake = 0.6, fov = 50, slowmo = 1, halo = true, sparkles = 30, flash = c(255, 205, 60), rays = true, aura = true, title = "LÉGENDAIRE !", closeup = true },
 	Mythic = { popTime = 0.6, counter = 3, shake = 1, fov = 50, slowmo = 1, halo = true, sparkles = 40, flash = c(255, 255, 255), rays = true, aura = true, title = "MYTHIQUE !", cinematic = 4.5 },
 	ShakeDecay = 0.6, -- secondes pour que la secousse s'éteigne
 	BaseFov = 70,

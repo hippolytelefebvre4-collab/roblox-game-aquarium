@@ -186,26 +186,29 @@ end
 
 ---------------------------------------------------------------- Flotteur et ligne
 
+local BOBBER = 1.6 -- échelle du flotteur : bien visible de loin, comme dans references/ref2-cannes
+
 local function makeBobber(rod)
 	local model = Instance.new("Model")
 	model.Name = "Bobber"
-	local top = make("Part", { Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, Color = Color3.fromRGB(235, 45, 45), Material = Enum.Material.SmoothPlastic,
+	local top = make("Part", { Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7 * BOBBER, Color = Color3.fromRGB(235, 45, 45), Material = Enum.Material.SmoothPlastic,
 		Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false }, model)
-	local bottom = make("Part", { Shape = Enum.PartType.Ball, Size = Vector3.new(0.68, 0.55, 0.68), Color = Color3.new(1, 1, 1), Anchored = true,
+	local bottom = make("Part", { Shape = Enum.PartType.Ball, Size = Vector3.new(0.68, 0.55, 0.68) * BOBBER, Color = Color3.new(1, 1, 1), Anchored = true,
 		CanCollide = false, CanQuery = false, CanTouch = false }, model)
-	local stick = make("Part", { Size = Vector3.new(0.07, 0.5, 0.07), Color = Color3.new(1, 1, 1), Anchored = true, CanCollide = false, CanQuery = false,
+	local stick = make("Part", { Size = Vector3.new(0.07, 0.5, 0.07) * BOBBER, Color = Color3.new(1, 1, 1), Anchored = true, CanCollide = false, CanQuery = false,
 		CanTouch = false }, model)
 	model.PrimaryPart = top
+	make("PointLight", { Color = rod.glow, Range = 10, Brightness = 2, Shadows = false }, top) -- le flotteur éclaire l'eau autour de lui
 	-- traînée de la couleur de la canne
 	local a0 = make("Attachment", { Position = Vector3.new(0, 0.2, 0) }, top)
 	local a1 = make("Attachment", { Position = Vector3.new(0, -0.2, 0) }, top)
-	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(rod.glow, rod.color2), LightEmission = 1, Lifetime = 0.35,
+	local trail = make("Trail", { Attachment0 = a0, Attachment1 = a1, Color = ColorSequence.new(rod.glow, rod.color2), LightEmission = 1, Lifetime = 0.5,
 		Transparency = NumberSequence.new(0.2, 1), WidthScale = NumberSequence.new(1, 0.2), FaceCamera = true }, top)
 	model.Parent = workspace
 	local function place(cf: CFrame)
-		top.CFrame = cf * CFrame.new(0, 0.12, 0)
-		bottom.CFrame = cf * CFrame.new(0, -0.15, 0)
-		stick.CFrame = cf * CFrame.new(0, 0.55, 0)
+		top.CFrame = cf * CFrame.new(0, 0.12 * BOBBER, 0)
+		bottom.CFrame = cf * CFrame.new(0, -0.15 * BOBBER, 0)
+		stick.CFrame = cf * CFrame.new(0, 0.55 * BOBBER, 0)
 	end
 	return { model = model, place = place, trail = trail, top = top }
 end
@@ -214,9 +217,39 @@ end
 local function makeLine(rod)
 	local a0 = make("Attachment", { Name = "LineStart" }, workspace.Terrain)
 	local a1 = make("Attachment", { Name = "LineEnd" }, workspace.Terrain)
-	local beam = make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 0.05, Width1 = 0.05, FaceCamera = true, LightEmission = 0.6,
-		Color = ColorSequence.new(Color3.fromRGB(235, 240, 255), rod.glow), Segments = 16, CurveSize0 = 0, CurveSize1 = 0 }, a0)
+	local beam = make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 0.09, Width1 = 0.09, FaceCamera = true, LightEmission = 1, Brightness = 3,
+		Color = ColorSequence.new(rod.glow, Color3.fromRGB(235, 240, 255)), Segments = 16, CurveSize0 = 0, CurveSize1 = 0 }, a0)
 	return { a0 = a0, a1 = a1, beam = beam }
+end
+
+---------------------------------------------------------------- Caméra du lancer
+
+-- Plan scripté qui suit focus() depuis eye() (lissé), rejoint depuis la caméra du joueur en blend secondes.
+-- Renvoie une fonction qui rend la main à la caméra Roblox en fondu.
+local function cameraShot(eye: () -> Vector3, focus: () -> Vector3, blend: number): (number?) -> ()
+	local camera = workspace.CurrentCamera
+	local from = camera.CFrame
+	camera.CameraType = Enum.CameraType.Scriptable
+	local t0 = os.clock()
+	local pos, look = eye(), focus()
+	local conn = RunService.RenderStepped:Connect(function(dt)
+		local a = 1 - math.exp(-dt * 8) -- lissage : pas d'à-coups quand le flotteur part
+		pos = pos:Lerp(eye(), a)
+		look = look:Lerp(focus(), a)
+		local k = math.min((os.clock() - t0) / blend, 1)
+		camera.CFrame = from:Lerp(CFrame.lookAt(pos, look), k * k * (3 - 2 * k))
+	end)
+	local released = false
+	return function(time: number?)
+		if released then
+			return
+		end
+		released = true
+		conn:Disconnect()
+		if camera.CameraType == Enum.CameraType.Scriptable then
+			VFX.releaseCamera(time or 0.6)
+		end
+	end
 end
 
 ---------------------------------------------------------------- Interface du mini-jeu
@@ -693,6 +726,18 @@ local function cast()
 	local receivedAt = os.clock()
 	local rod = currentRod()
 	session = response
+	-- caméra de 3/4 côté pendant l'armé et le lancer, puis elle suit le flotteur (references/ref2-cannes s03-s05)
+	local target = castTarget()
+	local bobberPos: Vector3? = nil
+	local base = hrp.CFrame
+	local release = cameraShot(function()
+		-- en vol : recule au-dessus de l'épaule pour voir le flotteur tomber dans le lac
+		return (base * (if bobberPos then CFrame.new(4, 6, 10) else CFrame.new(9, 3.5, 2))).Position
+	end, function()
+		local body = hrp.Position + Vector3.new(0, 1.5, 0) + base.LookVector * 2
+		return if bobberPos then body:Lerp(bobberPos, 0.75) else body
+	end, 0.35)
+	addCleanup(release)
 	-- armer en arrière en tournant le torse (0,35 s), pause, fouetter (FishCast : le flotteur part vers 0,57 s)
 	local animated = playAnim("FishCast", 0.1)
 	if not animated then
@@ -717,15 +762,15 @@ local function cast()
 		line.a0:Destroy()
 		line.a1:Destroy()
 	end)
-	local target = castTarget()
 	local start = rodTip() or hrp.Position + Vector3.new(0, 4, 0)
-	local bobberPos = start
+	bobberPos = start
 	local lineConn = RunService.RenderStepped:Connect(function()
 		local tip = rodTip()
 		if tip then
 			line.a0.WorldCFrame = CFrame.lookAt(tip, tip + Vector3.new(0, -1, 0))
 		end
-		line.a1.WorldCFrame = CFrame.lookAt(bobberPos, bobberPos + Vector3.new(0, 1, 0))
+		local b = bobberPos :: Vector3
+		line.a1.WorldCFrame = CFrame.lookAt(b, b + Vector3.new(0, 1, 0))
 	end)
 	addCleanup(function()
 		lineConn:Disconnect()
@@ -743,9 +788,13 @@ local function cast()
 	bobber.place(CFrame.new(target))
 	line.beam.CurveSize0 = 1.5
 	bobber.trail.Enabled = false
-	-- impact : éclaboussure, 2 ondes, son
-	VFX.splash(target, rod.glow, 1)
+	-- impact : éclaboussure, anneaux lumineux de la couleur de la canne, son ; la caméra reste un instant sur le flotteur
+	VFX.splash(target, rod.glow, 1.3)
+	VFX.ripple(target + Vector3.new(0, 0.06, 0), rod.glow, 12, 1.1, 14)
+	task.delay(0.2, VFX.ripple, target + Vector3.new(0, 0.06, 0), rod.glow, 8, 1, 10)
+	VFX.lightPulse(target + Vector3.new(0, 1, 0), rod.glow, 18, 0.8)
 	VFX.sound3D("splash", target)
+	task.delay(1, release, 0.8)
 	if not playAnim("FishWait", 0.3) then
 		armPose(math.rad(45), 0.3)
 	end
@@ -766,7 +815,7 @@ local function cast()
 		bobber.place(CFrame.new(bobberPos) * CFrame.Angles(math.sin(t * 2) * 0.12, 0, math.cos(t * 1.7) * 0.12))
 		if t - lastRipple > 1.2 then
 			lastRipple = t
-			VFX.ripple(target, Color3.fromRGB(200, 225, 255), 4, 1.2, 6)
+			VFX.ripple(target, rod.glow, 5, 1.4, 8)
 		end
 		task.wait()
 	end
@@ -854,7 +903,18 @@ local function cast()
 
 	-- prise : grosse éclaboussure, le poisson saute vers le joueur, effet de la canne
 	state = "reveal"
-	VFX.splash(target, rod.glow, 1.8)
+	-- gros plan bas sur la gerbe, pris côté rive et un peu de biais (references/ref2-cannes s12, s18) : la caméra reste entre le joueur et le flotteur
+	local toTarget = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z).Unit
+	local side = toTarget:Cross(Vector3.yAxis)
+	local catchEye = target - toTarget * 9 + side * 2.5 + Vector3.new(0, 3, 0)
+	local releaseCatch = cameraShot(function()
+		return catchEye
+	end, function()
+		return target + Vector3.new(0, 1.2, 0)
+	end, 0.2)
+	VFX.splash(target, rod.glow, 2.4)
+	VFX.lightPulse(target + Vector3.new(0, 1.5, 0), rod.glow, 30, 1)
+	VFX.shake(0.35)
 	VFX.sound3D("bigSplash", target)
 	rodCatchFX(rod, target)
 	fishJump(result.species, target)
@@ -863,6 +923,7 @@ local function cast()
 	end
 	clearCast()
 	task.wait(0.55)
+	releaseCatch(0.5)
 	armReset(0.4)
 	RarityReveal.play(result)
 	state = "idle"
