@@ -27,6 +27,11 @@ local content = window.content
 
 local gauge = UIKit.bar(content, { size = UDim2.fromOffset(420, 52), position = UDim2.fromOffset(66, 22), color = "green", radius = 26, stroke = 5, textSize = 30 })
 UIKit.icon(gauge.holder, "Bag", 76, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, -4), Rotation = -8 })
+UIKit.button(content, { text = "COLLECTION", textSize = 28, color = "purple", size = UDim2.fromOffset(250, 58), position = UDim2.fromOffset(512, 20),
+	icon = "Fish", onClick = function()
+		window:close()
+		require(script.Parent.Collection).open()
+	end })
 local sortMode = "rarity"
 local sortButtons = {}
 local refresh

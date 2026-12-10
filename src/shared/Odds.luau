@@ -32,19 +32,23 @@ function Odds.oneIn(p: number): number
 	return if p > 0 then 1 / p else math.huge
 end
 
--- Espèces d'une rareté (ordre de GameConfig.Fish).
-local byRarity = {}
+-- Espèces d'une rareté par lieu de pêche (ordre de GameConfig.Fish) : "Lake" ou species.pool (bassin de lave).
+-- Dans un bassin, une rareté sans espèce propre retombe sur celles du lac.
+local byPool = {}
 for _, species in GameConfig.Fish do
-	byRarity[species.rarity] = byRarity[species.rarity] or {}
-	table.insert(byRarity[species.rarity], species)
+	local pool = species.pool or "Lake"
+	byPool[pool] = byPool[pool] or {}
+	byPool[pool][species.rarity] = byPool[pool][species.rarity] or {}
+	table.insert(byPool[pool][species.rarity], species)
 end
-function Odds.speciesOf(rarityId: string)
-	return byRarity[rarityId] or {}
+function Odds.speciesOf(rarityId: string, pool: string?)
+	local list = byPool[pool or "Lake"]
+	return list and list[rarityId] or byPool.Lake[rarityId] or {}
 end
 
 -- « 1 sur X » d'une espèce précise avec une canne (les espèces d'une rareté sont équiprobables).
 function Odds.speciesOneIn(species, rod): number
-	local p = Odds.rarityChances(rod)[species.rarity] / #byRarity[species.rarity]
+	local p = Odds.rarityChances(rod)[species.rarity] / #Odds.speciesOf(species.rarity, species.pool)
 	return Odds.oneIn(p)
 end
 
@@ -61,10 +65,10 @@ function Odds.rollRarity(rod, rng: Random): string
 	return Rarities[1].id
 end
 
--- Tire un poisson : espèce et poids (kg, 2 décimales). forced : rareté imposée (test en Studio).
-function Odds.rollFish(rod, rng: Random, forced: string?)
+-- Tire un poisson : espèce et poids (kg, 2 décimales). forced : rareté imposée (test en Studio). pool : "Lava" au bassin de lave.
+function Odds.rollFish(rod, rng: Random, forced: string?, pool: string?)
 	local rarity = forced or Odds.rollRarity(rod, rng)
-	local list = byRarity[rarity]
+	local list = Odds.speciesOf(rarity, pool)
 	local species = list[rng:NextInteger(1, #list)]
 	local t = rng:NextNumber() ^ GameConfig.WeightSkew
 	local weight = species.weight[1] + (species.weight[2] - species.weight[1]) * t

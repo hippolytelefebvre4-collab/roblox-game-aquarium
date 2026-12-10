@@ -23,16 +23,20 @@ return function()
 		assert(GameConfig.Effects[rarity.id], rarity.id .. " : réglage des effets manquant")
 	end
 
-	-- Poissons : 18 espèces, répartition 5/4/3/3/2/1, valeurs positives
+	-- Poissons du lac (sans pool) : 18 espèces, répartition 5/4/3/3/2/1, valeurs positives
 	local expected = { Common = 5, Uncommon = 4, Rare = 3, Epic = 3, Legendary = 2, Mythic = 1 }
 	local counts = {}
+	local lake = 0
 	for _, s in GameConfig.Fish do
 		assert(GameConfig.RaritiesById[s.rarity], s.id .. " : rareté inconnue")
 		assert(s.value > 0 and s.income > 0 and s.size > 0, s.id .. " : valeurs > 0")
 		assert(s.weight[1] > 0 and s.weight[2] >= s.weight[1], s.id .. " : poids min <= max")
-		counts[s.rarity] = (counts[s.rarity] or 0) + 1
+		if not s.pool then
+			lake += 1
+			counts[s.rarity] = (counts[s.rarity] or 0) + 1
+		end
 	end
-	assert(#GameConfig.Fish == 18, "18 espèces prévues")
+	assert(lake == 18, "18 espèces du lac prévues")
 	for id, n in expected do
 		assert(counts[id] == n, `{id} : {n} espèces prévues, {counts[id] or 0} trouvées`)
 	end

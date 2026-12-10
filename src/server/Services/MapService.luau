@@ -57,6 +57,11 @@ local function buildTerrain()
 	terrain:FillCylinder(CFrame.new(lake.X, top - 18, lake.Z), 4, Map.LakeRadius, Enum.Material.Mud)
 	local depth = Map.WaterY - (top - 16)
 	terrain:FillCylinder(CFrame.new(lake.X, top - 16 + depth / 2, lake.Z), depth, Map.LakeRadius, Enum.Material.Water)
+	-- bassin de lave : rebord de basalte, creux (la lave elle-même est une pièce Neon, voir buildLavaPool)
+	local pool = Map.LavaPool
+	terrain:FillCylinder(CFrame.new(pool.Center.X, top - 2, pool.Center.Z), 4, pool.Radius + 7, Enum.Material.Basalt)
+	terrain:FillCylinder(CFrame.new(pool.Center.X, top - 2, pool.Center.Z), 12, pool.Radius, Enum.Material.Air)
+	terrain:FillCylinder(CFrame.new(pool.Center.X, top - 10, pool.Center.Z), 4, pool.Radius, Enum.Material.Basalt)
 	-- montagnes en silhouette au nord du lac
 	local rng = Random.new(5)
 	for i = 0, 6 do
@@ -522,6 +527,44 @@ local function buildMoon(parent: Instance)
 	end
 end
 
+-- Bassin de lave : surface Neon au niveau de l'eau du lac (Map.WaterY, le flotteur s'y pose comme sur le lac),
+-- braises, lumière, rochers sombres et panneau. La pêche y est réservée à la Canne de Lave et mieux (FishingService).
+local function buildLavaPool(parent: Instance)
+	local pool = Map.LavaPool
+	local folder = P.folder("LavaPool", parent)
+	local c = Vector3.new(pool.Center.X, Map.WaterY, pool.Center.Z)
+	local lava = P.cylinder("Lava", CFrame.new(c - Vector3.new(0, 3, 0)), 3, pool.Radius * 2 + 1, Color3.fromRGB(255, 90, 20), folder)
+	lava.Material = Enum.Material.Neon
+	lava.CanCollide = true -- on ne tombe pas dedans
+	P.light(lava, Color3.fromRGB(255, 120, 40), 40, 3)
+	local at = Instance.new("Attachment")
+	at.Position = Vector3.zero
+	at.Parent = lava
+	local embers = Instance.new("ParticleEmitter")
+	embers.Name = "Embers"
+	embers.Shape = Enum.ParticleEmitterShape.Cylinder
+	embers.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	embers.Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 10))
+	embers.LightEmission = 1
+	embers.Size = NumberSequence.new(0.35, 0)
+	embers.Lifetime = NumberRange.new(2, 4)
+	embers.Rate = 18
+	embers.Speed = NumberRange.new(2, 5)
+	embers.SpreadAngle = Vector2.new(20, 20)
+	embers.Parent = at
+	local rng = Random.new(7)
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local r = pool.Radius + rng:NextNumber(5, 9)
+		P.rock(CFrame.new(c.X + math.cos(a) * r, G - 0.5, c.Z + math.sin(a) * r), rng:NextNumber(3, 6), folder, rng, Color3.fromRGB(40, 30, 30))
+	end
+	-- panneau côté lac
+	local toward = flatDir(c, Map.LakeCenter)
+	local post = P.part({ Name = "Sign", Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(c + toward * (pool.Radius + 4) + Vector3.new(0, G + 2.5, 0)),
+		Color = Color3.fromRGB(70, 50, 40), Material = Enum.Material.Wood, Parent = folder })
+	P.label(post, "Bassin de lave\nCanne de Lave requise", 4, 120, Color3.fromRGB(255, 160, 60))
+end
+
 local function buildLake(map: Instance)
 	local lakeFolder = P.folder("Lake", map)
 	buildDock(map)
@@ -529,7 +572,8 @@ local function buildLake(map: Instance)
 	local lake = Map.LakeCenter
 	local dockAngle = math.atan2(Map.DockStart.Z - lake.Z, Map.DockStart.X - lake.X)
 	-- sapins autour du lac (pas devant le ponton ni sur le chemin du portail)
-	pineBelt(lake, Map.LakeRadius + 12, Map.LakeRadius + 70, 190, lakeFolder, rng, { { dockAngle, 0.5 } })
+	local pool = Map.LavaPool.Center
+	pineBelt(lake, Map.LakeRadius + 12, Map.LakeRadius + 70, 190, lakeFolder, rng, { { dockAngle, 0.5 }, { math.atan2(pool.Z - lake.Z, pool.X - lake.X), 0.25 } })
 	-- cabanes et leur petit ponton sur la rive d'en face
 	local center = Vector3.new(lake.X, G, lake.Z)
 	for _, a in { dockAngle + math.pi - 0.55, dockAngle + math.pi + 0.5 } do
@@ -575,6 +619,7 @@ local function buildLake(map: Instance)
 	P.part({ Name = "Path", Size = Vector3.new(8, 0.3, (b - a).Magnitude + 2), CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -0.27, 0),
 		Color = Color3.fromRGB(120, 105, 85), Material = Enum.Material.Pavement, Parent = lakeFolder })
 	buildMoon(lakeFolder)
+	buildLavaPool(lakeFolder)
 	walls(Map.LakeZone.min, Map.LakeZone.max, lakeFolder)
 end
 

@@ -6,6 +6,8 @@ local SWOOSH = "rbxassetid://9126229255"
 local REWARD = "rbxassetid://8630860073"
 local COINS = "rbxassetid://93529351909119"
 local SPLASH = "rbxasset://sounds/impact_water.mp3"
+local PLOP = "rbxassetid://9114175929" -- Pro Sound Effects « Drip Plop »
+local BUBBLES = "rbxassetid://9120310416" -- Pro Sound Effects « Underwater Bubbles »
 
 return {
 	-- Fond sonore continu (Controllers/Ambience), 0 = aucun. Creator Store, gratuits (DistroKid, Pro Sound Effects).
@@ -28,7 +30,8 @@ return {
 		cast = { id = SWOOSH, pitch = 1.5, volume = 0.5 },
 		splash = { id = SPLASH, volume = 0.6 },
 		bigSplash = { id = SPLASH, pitch = 0.7, volume = 1 },
-		bite = { id = REWARD, pitch = 1.8, volume = 0.7 },
+		bite = { id = PLOP, volume = 1 }, -- le poisson mord : plop + bulles
+		bubbles = { id = BUBBLES, volume = 0.8 },
 		perfect = { id = REWARD, pitch = 1.4, volume = 0.6 },
 		fail = { id = SWOOSH, pitch = 0.5, volume = 0.6 },
 		reveal = { id = REWARD, pitch = 1, volume = 0.7 },

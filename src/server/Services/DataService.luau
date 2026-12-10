@@ -5,6 +5,7 @@
 --   - versionnage du schéma : GameConfig.Data.SchemaVersion + table de migrations ci-dessous.
 -- Sans accès aux API dans Studio, ProfileStore passe en mode simulé : on joue, rien n'est sauvegardé (mode test signalé).
 
+local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,8 +59,34 @@ local function setupLeaderstats(player: Player)
 	local coins = Instance.new("IntValue")
 	coins.Name = "Pièces"
 	coins.Parent = stats
+	local record = Instance.new("IntValue")
+	record.Name = "Record" -- plus belle prise : « 1 sur X »
+	record.Parent = stats
 	stats.Parent = player
 end
+
+-- Classement mondial : record (« 1 sur X ») de chaque joueur dans un OrderedDataStore, affiché par le classement intégré de Roblox
+-- (onglets Mondial / Amis de la liste des joueurs). À enregistrer une fois dans le Creator Hub : GameConfig.Data.LeaderboardStore.
+local boardOk, boardStore = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, GameConfig.Data.LeaderboardStore)
+local pushed = {} -- [Player] = dernier record envoyé
+local function pushRecord(player: Player, record: number)
+	if not boardOk or ProfileStore.DataStoreState ~= "Access" or pushed[player] == record then
+		return
+	end
+	pushed[player] = record
+	task.spawn(function()
+		local ok, err = pcall(boardStore.UpdateAsync, boardStore, tostring(player.UserId), function(old)
+			return if old and old >= record then nil else record -- nil : pas d'écriture
+		end)
+		if not ok then
+			warn("[DataService] classement :", err)
+			pushed[player] = nil -- nouvel essai au prochain envoi
+		end
+	end)
+end
+Players.PlayerRemoving:Connect(function(player)
+	pushed[player] = nil
+end)
 
 -- Retire les entrées corrompues (espèce supprimée, uid placé introuvable, canne inconnue).
 local function sanitize(data)
@@ -154,8 +181,10 @@ function DataService.sync(player: Player)
 		local stats = player:FindFirstChild("leaderstats")
 		if stats then
 			stats["Pièces"].Value = math.min(data.Coins, 2 ^ 53)
+			stats.Record.Value = data.Stats.BestOneIn
 		end
 		Net.fire("Sync", player, data, { serverTime = os.time() })
+		pushRecord(player, data.Stats.BestOneIn)
 	end
 end
 

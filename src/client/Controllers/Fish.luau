@@ -108,7 +108,8 @@ local function place(info, t: number)
 				info.splashed = true
 				local at = Vector3.new(here.X, surface, here.Z)
 				VFX.splash(at, info.color, 0.8 + info.order * 0.15)
-				VFX.sound3D("splash", at, 1.1)
+				VFX.sound3D("bite", at)
+				VFX.sound3D("bubbles", at, 1.2)
 				VFX.burst(here, { color = Color3.new(1, 1, 1), color2 = info.color, count = 8 + info.order * 3, speed = 3, size = 0.3, texture = "Bubble",
 					lifetime = 1.2, gravity = -3 })
 			end
@@ -199,6 +200,33 @@ local function onLevelChanged(state: Folder, plotIndex: number)
 	VFX.sound3D("bigSplash", center)
 end
 
+-- Parcelle libre : quelques poissons communs de décor (sur ce client seulement), pour que le village ne paraisse pas vide.
+-- Ils partent dès qu'un joueur prend la parcelle.
+local DECOR = { "Guppy", "Clownfish", "Neon", "Angelfish" }
+local function decorate(state: Folder, plotIndex: number)
+	local entries = {}
+	local function update()
+		local free = state:GetAttribute("OwnerUserId") == nil
+		if free and #entries == 0 then
+			for i, id in DECOR do
+				local entry = Instance.new("Folder")
+				entry.Name = "Decor" .. plotIndex .. "_" .. i
+				entry:SetAttribute("Species", id)
+				entry:SetAttribute("Weight", GameConfig.FishById[id].weight[2])
+				table.insert(entries, entry)
+				addFish(entry, plotIndex)
+			end
+		elseif not free then
+			for _, entry in entries do
+				removeFish(entry)
+			end
+			table.clear(entries)
+		end
+	end
+	state:GetAttributeChangedSignal("OwnerUserId"):Connect(update)
+	update()
+end
+
 local function watchPlot(state: Folder)
 	local plotIndex = tonumber(state.Name)
 	plotLevel[plotIndex] = state:GetAttribute("Level") or 1
@@ -213,6 +241,7 @@ local function watchPlot(state: Folder)
 		addFish(entry, plotIndex)
 	end)
 	list.ChildRemoved:Connect(removeFish)
+	decorate(state, plotIndex)
 end
 
 for _, state in plotStates:GetChildren() do

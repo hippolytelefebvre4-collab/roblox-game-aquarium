@@ -162,8 +162,8 @@ end
 
 -- Petit poisson lumineux qui suit path(k) (Océan) : silhouette du Néon (FishModel), tout en Neon de la couleur donnée.
 local GLOW_FISH = GameConfig.FishById.Neon
-local function swimmer(color: Color3, life: number, path: (number) -> Vector3)
-	local rig = FishModel.build(GLOW_FISH, 1.3, "GlowFish")
+local function swimmer(color: Color3, life: number, path: (number) -> Vector3, length: number?)
+	local rig = FishModel.build(GLOW_FISH, length or 1.3, "GlowFish")
 	for _, part in rig.parts do
 		if not table.find(rig.skin, part) and not table.find(rig.fins, part) then
 			continue -- les yeux restent visibles
@@ -239,11 +239,11 @@ local function constellation(plane: CFrame, radius: number, color: Color3, life:
 	for i = 1, count do
 		local att = make("Attachment", { Position = p }, holder)
 		points[i] = att
-		local gui = make("BillboardGui", { Size = UDim2.fromScale(0.9, 0.9), LightInfluence = 0, Brightness = 3 }, att)
+		local gui = make("BillboardGui", { Size = UDim2.fromScale(1.6, 1.6), LightInfluence = 0, Brightness = 3 }, att)
 		stars[i] = make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = GameConfig.texture("Star"), ImageColor3 = WHITE,
 			ImageTransparency = 1 }, gui)
 		if i > 1 then
-			lines[i] = make("Beam", { Attachment0 = points[i - 1], Attachment1 = att, Width0 = 0.05, Width1 = 0.05, FaceCamera = true,
+			lines[i] = make("Beam", { Attachment0 = points[i - 1], Attachment1 = att, Width0 = 0.14, Width1 = 0.14, FaceCamera = true,
 				LightEmission = 1, LightInfluence = 0, Color = ColorSequence.new(color), Transparency = NumberSequence.new(1) }, holder)
 		end
 		-- pas suivant : à côté, sans sortir du disque
@@ -260,7 +260,7 @@ local function constellation(plane: CFrame, radius: number, color: Color3, life:
 			local line = lines[i]
 			if line then
 				local lit = math.clamp((k - i * step) / step, 0, 1)
-				line.Transparency = NumberSequence.new(1 - lit * (1 - out) * 0.6)
+				line.Transparency = NumberSequence.new(1 - lit * (1 - out) * 0.85)
 			end
 		end
 	end)
@@ -280,10 +280,12 @@ end
 local Impact = {}
 
 function Impact.Bamboo(rod, water: Vector3, tier: number)
-	local bubbles = { color = WHITE, color2 = Color3.fromRGB(200, 235, 255), count = 10 + tier * 2, speed = 3, size = 0.75, lifetime = 1.8, texture = "Bubble",
-		gravity = -3, spread = 45, emission = 0.6 }
+	local bubbles = { color = WHITE, color2 = Color3.fromRGB(200, 235, 255), count = 14 + tier * 3, speed = 4, size = 1.1, lifetime = 2, texture = "Bubble",
+		gravity = -3, spread = 50, emission = 0.7 }
+	-- trois vagues de grosses bulles (lisibles depuis le ponton)
 	VFX.burst(water, bubbles)
-	task.delay(0.35, VFX.burst, water, bubbles)
+	task.delay(0.3, VFX.burst, water, bubbles)
+	task.delay(0.6, VFX.burst, water, bubbles)
 end
 
 function Impact.Willow(rod, water: Vector3, tier: number)
@@ -300,11 +302,12 @@ function Impact.Ocean(rod, water: Vector3, tier: number)
 		local a = offset + i * math.pi * 2 / n
 		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
 		local side = dir:Cross(UP)
-		local reach = 6 + math.random() * 3
-		swimmer(if i % 2 == 0 then rod.color2 else rod.glow, 2, function(k)
-			return water + dir * reach * (1 - (1 - k) ^ 2) + side * math.sin(k * 18) * 0.3 - UP * 0.08
-		end)
+		local reach = 8 + math.random() * 3
+		swimmer(if i % 2 == 0 then rod.color2 else rod.glow, 2.2, function(k)
+			return water + dir * reach * (1 - (1 - k) ^ 2) + side * math.sin(k * 18) * 0.4 + UP * 0.05
+		end, 2.2)
 	end
+	glowPool(water + UP * 0.03, rod.glow, 7, 1.8, 0.25) -- l'eau s'éclaire sous les poissons
 	VFX.burst(water, { color = rod.glow, color2 = WHITE, count = 8, speed = 2, size = 0.3, lifetime = 1, texture = "Bubble", gravity = -3, spread = 40 })
 end
 
@@ -345,8 +348,9 @@ end
 function Impact.Celestial(rod, water: Vector3, tier: number)
 	-- reflets d'étoiles juste sous la surface
 	local plane = CFrame.new(water + UP * 0.05)
-	constellation(plane * CFrame.new(-1.5, 0, 0), 4.5, rod.glow, 2.4, 5)
-	task.delay(0.25, constellation, plane * CFrame.new(2, 0, 1), 4, WHITE, 2.2, 4)
+	glowPool(water + UP * 0.03, rod.glow, 8, 2.4, 0.2) -- le ciel se reflète : l'eau s'éclaire en rose
+	constellation(plane * CFrame.new(-2, 0.3, 0), 6.5, rod.glow, 2.6, 6)
+	task.delay(0.25, constellation, plane * CFrame.new(2.5, 0.3, 1.5), 5.5, WHITE, 2.4, 5)
 	VFX.burst(water + UP * 0.3, { color = WHITE, color2 = rod.glow, count = 6 + tier, speed = 3, size = 0.35, lifetime = 1.4, texture = "Star", spread = 60 })
 end
 

@@ -14,6 +14,7 @@ GameConfig.Data = {
 	-- Nouveau DataStore pour la refonte : les anciennes parties ne sont pas reprises.
 	StoreName = "AquaFishing_Profiles_v1",
 	KeyPrefix = "Player_",
+	LeaderboardStore = "AquaFishing_BestCatch_v1", -- OrderedDataStore du classement mondial (record « 1 sur X »)
 	SchemaVersion = 2, -- à augmenter avec une migration dans DataService à chaque changement de format
 }
 
@@ -68,6 +69,10 @@ GameConfig.Fish = {
 	-- Légendaire
 	{ id = "BabyKraken", name = "Kraken Bébé", rarity = "Legendary", value = 30000, income = 900, weight = { 20, 80 }, size = 4.2, color = c(140, 40, 90), description = "Il deviendra la terreur des lacs… un jour." },
 	{ id = "CelestialManta", name = "Raie Manta Céleste", rarity = "Legendary", value = 40000, income = 1200, weight = { 50, 200 }, size = 4.8, color = c(60, 60, 140), description = "Des étoiles brillent sur son dos." },
+	-- Bassin de lave (pool = "Lava") : ne se pêchent que là, et remplacent les espèces du lac de leur rareté
+	{ id = "EmberFish", name = "Poisson-Braise", rarity = "Rare", value = 800, income = 40, weight = { 0.5, 2 }, size = 2.2, color = c(255, 110, 30), pool = "Lava", description = "Ses écailles rougeoient comme des charbons." },
+	{ id = "MagmaSalamander", name = "Salamandre de Magma", rarity = "Epic", value = 5500, income = 210, weight = { 2, 8 }, size = 3, color = c(230, 60, 20), pool = "Lava", description = "Elle nage dans la lave comme dans un bain tiède." },
+	{ id = "LavaDragon", name = "Dragon de Lave", rarity = "Legendary", value = 50000, income = 1500, weight = { 40, 160 }, size = 4.6, color = c(200, 40, 10), pool = "Lava", description = "Il dort sous la croûte du bassin depuis mille ans." },
 	-- Mythique
 	{ id = "PearlLeviathan", name = "Léviathan de Nacre", rarity = "Mythic", value = 400000, income = 10000, weight = { 300, 1200 }, size = 6, color = c(240, 230, 255), description = "Ses écailles sont faites de nacre pure." },
 }
@@ -101,7 +106,6 @@ end
 
 GameConfig.Fishing = {
 	BiteDelay = { 3, 8 }, -- secondes avant la touche avec la canne de départ (× speed de la canne)
-	DockDistance = 14, -- distance max entre le joueur et le bout du ponton pour lancer et ferrer
 	CastDistance = 26, -- le flotteur tombe à cette distance devant le joueur (studs)
 	-- Le serveur refuse un mini-jeu fini plus vite que shots × MinShotTime (impossible pour un humain)
 	-- ou après react + shots × MaxShotTime + Slack (le poisson est parti).
@@ -115,14 +119,21 @@ GameConfig.Fishing = {
 --   speed  : allers-retours du curseur par seconde
 --   shots  : nombre de tirs réussis à enchaîner
 --   react  : secondes pour réagir à la touche (« ! ») avant que le poisson parte
+--   drift  : le poisson tire — la zone MAX descend et remonte (part de la jauge parcourue, absent = zone fixe)
 GameConfig.Minigame = {
 	Common = { zone = 0.32, speed = 0.55, shots = 1, react = 2.5 },
 	Uncommon = { zone = 0.27, speed = 0.65, shots = 1, react = 2.2 },
 	Rare = { zone = 0.22, speed = 0.8, shots = 2, react = 2 },
-	Epic = { zone = 0.18, speed = 0.95, shots = 2, react = 1.8 },
-	Legendary = { zone = 0.15, speed = 1.1, shots = 3, react = 1.6 },
-	Mythic = { zone = 0.12, speed = 1.25, shots = 3, react = 1.5 },
+	Epic = { zone = 0.18, speed = 0.95, shots = 2, react = 1.8, drift = 0.15 },
+	Legendary = { zone = 0.15, speed = 1.1, shots = 3, react = 1.6, drift = 0.3 },
+	Mythic = { zone = 0.12, speed = 1.25, shots = 3, react = 1.5, drift = 0.45 },
 }
+
+---------------------------------------------------------------- Événement
+
+-- Pluie d'étoiles filantes : Duration secondes toutes les Every secondes (heure du serveur : le même rendez-vous sur tous les serveurs),
+-- la chance de la canne est multipliée par Luck. En Studio : attribut DevEvent = true sur workspace pour la forcer.
+GameConfig.Event = { Name = "Pluie d'étoiles filantes", Every = 3600, Duration = 300, Luck = 2 }
 
 ---------------------------------------------------------------- Aquarium
 
@@ -217,6 +228,8 @@ GameConfig.Map = {
 	DockWidth = 10,
 	DockSpots = 4, -- lanternes de chaque côté
 	LakePortal = Vector3.new(800, 2, 62), -- portail de retour, derrière le ponton
+	-- Bassin de lave, à l'est du lac (hors de la ceinture de sapins) : on y pêche depuis un rebord rocheux, avec la Canne de Lave ou mieux
+	LavaPool = { Center = Vector3.new(922, 2, -26), Radius = 14, Rod = "Lava" },
 	LakeZone = { min = Vector3.new(640, 0, -230), max = Vector3.new(960, 0, 130) }, -- terrain et bordure du lac
 	-- Portails
 	PortalRadius = 7, -- rayon intérieur de l'anneau

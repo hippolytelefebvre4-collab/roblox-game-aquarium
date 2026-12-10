@@ -167,10 +167,12 @@ local function castTarget(character: Model?): Vector3
 	local hrp = (character or player.Character).HumanoidRootPart
 	local look = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z).Unit
 	local p = hrp.Position + look * GameConfig.Fishing.CastDistance
-	local lake = Map.LakeCenter
+	local lava = Layout.onLava(hrp.Position)
+	local lake = if lava then Map.LavaPool.Center else Map.LakeCenter
+	local radius = if lava then Map.LavaPool.Radius * 0.6 else Map.LakeRadius - 6
 	local flat = Vector3.new(p.X - lake.X, 0, p.Z - lake.Z)
-	if flat.Magnitude > Map.LakeRadius - 6 then
-		flat = flat.Unit * (Map.LakeRadius - 6)
+	if flat.Magnitude > radius then
+		flat = flat.Unit * radius
 	end
 	return Vector3.new(lake.X + flat.X, Map.WaterY, lake.Z + flat.Z)
 end
@@ -509,6 +511,11 @@ local function minigame(def): boolean
 	local zoneSize = def.zone
 	local zoneTop = 0.96 -- haut de la zone MAX (part de la jauge, depuis le bas)
 	local zoneBottom = zoneTop - zoneSize
+	local drift = def.drift or 0 -- le poisson tire : la zone descend et remonte
+	if drift > 0 then
+		hint.Text = "Le poisson tire ! Suis la zone MAX"
+	end
+	local t0 = os.clock()
 	zone.Size = UDim2.new(1, 16, zoneSize, 0)
 	zone.Position = UDim2.new(0, -8, 1 - zoneTop, 0)
 	local lastAuto = os.clock()
@@ -526,6 +533,11 @@ local function minigame(def): boolean
 			end
 		end
 		cursor.Position = UDim2.fromScale(0, 1 - position)
+		if drift > 0 then
+			zoneTop = 0.96 - drift * (0.5 - 0.5 * math.cos((os.clock() - t0) * 2.4))
+			zoneBottom = zoneTop - zoneSize
+			zone.Position = UDim2.new(0, -8, 1 - zoneTop, 0)
+		end
 		if autoFish() and moving and os.clock() - lastAuto > GameConfig.Fishing.MinShotTime + 0.15
 			and math.abs(position - (zoneBottom + zoneSize / 2)) < zoneSize * 0.3 then
 			lastAuto = os.clock()
@@ -709,7 +721,7 @@ local function cast()
 	if not hrp or not rodTool() then
 		return
 	end
-	if (hrp.Position - Layout.dockEnd()).Magnitude > GameConfig.Fishing.DockDistance + 6 then
+	if not (Layout.onDock(hrp.Position) or Layout.onLava(hrp.Position)) then
 		UIKit.notify("Va au bout du ponton pour pêcher ! (Boutique > Aquarium > Ponton)", "warning")
 		return
 	end
@@ -825,7 +837,8 @@ local function cast()
 		end
 		local t = os.clock()
 		local since = t - landedAt
-		local settle = -0.8 * math.exp(-4.5 * since) * math.sin(since * math.pi * 2 * 1.7)
+		-- enfoncé à l'impact, puis 3 rebonds qui s'amortissent (une période = 0,4 s)
+		local settle = -0.9 * math.exp(-3 * since) * math.cos(since * math.pi * 2 * 2.5)
 		bobberPos = target + Vector3.new(0, settle + math.sin(t * math.pi * 2 / 1.5) * 0.15 * math.min(since, 1), 0)
 		bobber.place(CFrame.new(bobberPos) * CFrame.Angles(math.sin(t * 2) * 0.12, 0, math.cos(t * 1.7) * 0.12))
 		if t - lastRipple > 1.2 then
@@ -853,6 +866,7 @@ local function cast()
 		markLabel.Rotation = 8 + math.sin(t * 9) * 6
 	end)
 	UIKit.sound("bite")
+	UIKit.sound("bubbles", 1.1)
 	VFX.sound3D("splash", target, 1.4)
 	-- écran « FERRE-LE ! » : titre, bouton TIRER, consigne (la jauge arrive après le ferrage)
 	showGauge(false)
@@ -1065,7 +1079,7 @@ end
 local castShown = false
 RunService.Heartbeat:Connect(function()
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local near = hrp ~= nil and (hrp.Position - Layout.dockEnd()).Magnitude <= GameConfig.Fishing.DockDistance + 6
+	local near = hrp ~= nil and (Layout.onDock(hrp.Position) or Layout.onLava(hrp.Position))
 	local show = near and state == "idle" and not UIKit.isOpen() and not RarityReveal.busy()
 	if show ~= castShown then
 		castShown = show

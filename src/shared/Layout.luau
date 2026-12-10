@@ -31,6 +31,19 @@ function Layout.dockEnd(): Vector3
 	return (Layout.dock() * CFrame.new(0, 0, -Map.DockLength)).Position
 end
 
+-- Le joueur est-il sur le ponton, assez loin du rivage pour pêcher ? (8 joueurs s'y répartissent sur les deux bords)
+-- Sur le rebord du bassin de lave (anneau autour du bassin, au niveau du sol).
+function Layout.onLava(position: Vector3): boolean
+	local pool = Map.LavaPool
+	local flat = Vector3.new(position.X - pool.Center.X, 0, position.Z - pool.Center.Z).Magnitude
+	return flat <= pool.Radius + 9 and math.abs(position.Y - pool.Center.Y) <= 8
+end
+
+function Layout.onDock(position: Vector3): boolean
+	local p = Layout.dock():PointToObjectSpace(position)
+	return math.abs(p.X) <= Map.DockWidth / 2 + 4 and p.Z <= -10 and p.Z >= -Map.DockLength - 8 and math.abs(p.Y) <= 8
+end
+
 -- Parcelle i : centre au sol sur l'anneau du village, l'avant (-Z local) regarde la place.
 function Layout.plot(i: number): CFrame
 	local a = math.rad(Map.PlotAngles[i])

@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Dev = require(Shared.Config.Dev)
+local Event = require(Shared.Event)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
@@ -26,8 +27,13 @@ local rng = Random.new()
 local sessions = {} -- [Player] = { token, biteAt, species, weight, rarity }
 local forced = {} -- [Player] = rareté imposée au prochain lancer (Studio seulement)
 
-local function nearDock(player: Player): boolean
-	return Util.near(player, Layout.dockEnd(), Fishing.DockDistance + 6)
+-- Lieu de pêche du joueur : "Lake" (ponton), "Lava" (rebord du bassin de lave) ou nil.
+local function spotOf(player: Player): string?
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then
+		return nil
+	end
+	return if Layout.onDock(hrp.Position) then "Lake" elseif Layout.onLava(hrp.Position) then "Lava" else nil
 end
 
 Net.handle("Cast", function(player)
@@ -35,14 +41,19 @@ Net.handle("Cast", function(player)
 	if not data then
 		return { ok = false, reason = "Données introuvables." }
 	end
-	if not nearDock(player) then
-		return { ok = false, reason = "Va au bout du ponton pour pêcher !" }
+	local spot = spotOf(player)
+	if not spot then
+		return { ok = false, reason = "Va sur le ponton pour pêcher !" }
+	end
+	local lava = GameConfig.RodsById[GameConfig.Map.LavaPool.Rod]
+	if spot == "Lava" and GameConfig.RodsById[data.Rod].order < lava.order then
+		return { ok = false, reason = "Seule une " .. lava.name .. " (ou mieux) résiste à la lave !" }
 	end
 	-- pas de vente automatique : sac plein, pas de lancer (le client propose de vendre ou d'ouvrir l'inventaire)
 	if DataService.looseCount(data) >= GameConfig.Economy.InventoryMax then
 		return { ok = false, full = true, reason = "Inventaire plein !" }
 	end
-	local rod = GameConfig.RodsById[data.Rod]
+	local rod = Event.rod(GameConfig.RodsById[data.Rod]) -- pluie d'étoiles filantes : chance ×2
 	local studio = RunService:IsStudio()
 	local force = if studio then (forced[player] or Dev.ForceRarity) else nil
 	forced[player] = nil
@@ -51,7 +62,7 @@ Net.handle("Cast", function(player)
 	if tutorial and not force then
 		force = GameConfig.Tutorial.Rarity[tutorial]
 	end
-	local species, weight = Odds.rollFish(rod, rng, force)
+	local species, weight = Odds.rollFish(rod, rng, force, spot)
 	local game_ = if tutorial then GameConfig.Tutorial.Minigame[tutorial] else GameConfig.Minigame[species.rarity]
 	local delay = if tutorial then GameConfig.Tutorial.BiteDelay else rng:NextNumber(Fishing.BiteDelay[1], Fishing.BiteDelay[2]) * rod.speed
 	if studio and Dev.FastBite then
@@ -64,6 +75,8 @@ Net.handle("Cast", function(player)
 		weight = weight,
 		game = game_,
 		tutorial = tutorial,
+		rod = rod,
+		spot = spot,
 	}
 	sessions[player] = session -- un nouveau lancer annule le précédent
 	return {
@@ -74,6 +87,7 @@ Net.handle("Cast", function(player)
 		speed = game_.speed,
 		shots = game_.shots,
 		react = game_.react,
+		drift = game_.drift,
 	}
 end)
 
@@ -92,12 +106,12 @@ Net.handle("Reel", function(player, token, success)
 	if elapsed < game_.shots * Fishing.MinShotTime then
 		return { ok = false, reason = "Trop rapide !" } -- mini-jeu impossible à finir si vite (ou avant la touche)
 	end
-	if elapsed > game_.react + game_.shots * Fishing.MaxShotTime + Fishing.Slack or not nearDock(player) then
+	if elapsed > game_.react + game_.shots * Fishing.MaxShotTime + Fishing.Slack or spotOf(player) ~= session.spot then
 		return { ok = true, caught = false }
 	end
 	local fish = { Species = session.species.id, Weight = session.weight }
 	local value = Odds.value(fish)
-	local oneIn = Odds.speciesOneIn(session.species, GameConfig.RodsById[data.Rod])
+	local oneIn = Odds.speciesOneIn(session.species, session.rod)
 	data.Stats.Caught += 1
 	data.Stats.BestOneIn = math.max(data.Stats.BestOneIn, math.floor(oneIn))
 	-- le sac a été vérifié au lancer ; s'il s'est rempli depuis (poisson retiré de l'aquarium), on garde quand même la prise

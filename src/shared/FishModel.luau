@@ -41,6 +41,9 @@ local SPECS = {
 	BabyKraken = { kind = "octopus", accent = c(255, 120, 200), big = true },
 	CelestialManta = { kind = "ray", manta = true, accent = c(255, 255, 200), stars = true },
 	PearlLeviathan = { kind = "serpent", accent = c(200, 230, 255), pearly = true },
+	EmberFish = { kind = "fish", w = 0.34, h = 0.5, accent = c(255, 220, 80), dots = true, fin = c(255, 60, 20) },
+	MagmaSalamander = { kind = "serpent", accent = c(255, 180, 40) },
+	LavaDragon = { kind = "serpent", accent = c(255, 140, 20) },
 }
 
 ---------------------------------------------------------------- Construction
