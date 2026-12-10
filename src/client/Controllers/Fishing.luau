@@ -19,6 +19,7 @@ local FishModel = require(Shared.FishModel)
 local RodModel = require(Shared.RodModel)
 local Hud = require(script.Parent.Hud)
 local RarityReveal = require(script.Parent.RarityReveal)
+local RodFx = require(script.Parent.RodFx)
 local State = require(script.Parent.State)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
@@ -161,9 +162,9 @@ local function currentRod()
 	return GameConfig.RodsById[tool and tool:GetAttribute("Rod") or "Bamboo"] or GameConfig.Rods[1]
 end
 
--- Point d'eau visé : devant le joueur, ramené dans le lac.
-local function castTarget(): Vector3
-	local hrp = player.Character.HumanoidRootPart
+-- Point d'eau visé : devant le personnage (le joueur par défaut), ramené dans le lac.
+local function castTarget(character: Model?): Vector3
+	local hrp = (character or player.Character).HumanoidRootPart
 	local look = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z).Unit
 	local p = hrp.Position + look * GameConfig.Fishing.CastDistance
 	local lake = Map.LakeCenter
@@ -788,12 +789,9 @@ local function cast()
 	bobber.place(CFrame.new(target))
 	line.beam.CurveSize0 = 1.5
 	bobber.trail.Enabled = false
-	-- impact : éclaboussure, anneaux lumineux de la couleur de la canne, son ; la caméra reste un instant sur le flotteur
-	VFX.splash(target, rod.glow, 1.3)
-	VFX.ripple(target + Vector3.new(0, 0.06, 0), rod.glow, 12, 1.1, 14)
-	task.delay(0.2, VFX.ripple, target + Vector3.new(0, 0.06, 0), rod.glow, 8, 1, 10)
-	VFX.lightPulse(target + Vector3.new(0, 1, 0), rod.glow, 18, 0.8)
-	VFX.sound3D("splash", target)
+	-- impact (flash, gouttes, ondes, lueur, signature de la canne) ; la caméra reste un instant sur le flotteur
+	RodFx.impact(rod, target)
+	local landedAt = os.clock()
 	task.delay(1, release, 0.8)
 	if not playAnim("FishWait", 0.3) then
 		armPose(math.rad(45), 0.3)
@@ -802,7 +800,8 @@ local function cast()
 		return
 	end
 
-	-- attente : le flotteur tangue (±0,15 stud, 1,5 s), une onde toutes les 1,2 s
+	-- attente : le flotteur s'enfonce puis remonte avec de petits rebonds (≈ 1 s), puis tangue (±0,15 stud, 1,5 s) ;
+	-- une onde toutes les 1,2 s
 	state = "waiting"
 	local biteAt = receivedAt + response.biteIn
 	local lastRipple = os.clock()
@@ -811,7 +810,9 @@ local function cast()
 			return
 		end
 		local t = os.clock()
-		bobberPos = target + Vector3.new(0, math.sin(t * math.pi * 2 / 1.5) * 0.15, 0)
+		local since = t - landedAt
+		local settle = -0.8 * math.exp(-4.5 * since) * math.sin(since * math.pi * 2 * 1.7)
+		bobberPos = target + Vector3.new(0, settle + math.sin(t * math.pi * 2 / 1.5) * 0.15 * math.min(since, 1), 0)
 		bobber.place(CFrame.new(bobberPos) * CFrame.Angles(math.sin(t * 2) * 0.12, 0, math.cos(t * 1.7) * 0.12))
 		if t - lastRipple > 1.2 then
 			lastRipple = t
@@ -883,11 +884,11 @@ local function cast()
 	end)
 	local won = minigame(response)
 	tension:Disconnect()
-	Tween.value(0.7, 0, 0.4, bendRod, Tween.Back, Tween.Out) -- la canne se redresse en vibrant
 	if won then
 		showGameUI(false)
 	end
 	if not won then
+		Tween.value(0.7, 0, 0.4, bendRod, Tween.Back, Tween.Out) -- la canne se redresse en vibrant
 		reel(false)
 		escape("Raté ! Le poisson s'est enfui…")
 		return
@@ -901,33 +902,57 @@ local function cast()
 		return
 	end
 
-	-- prise : grosse éclaboussure, le poisson saute vers le joueur, effet de la canne
+	-- prise : RarityReveal met en scène (plans de caméra selon la rareté) et appelle leap() au jaillissement.
+	-- Jusque-là, le joueur tire : ligne tendue, canne pliée, flotteur qui s'agite.
 	state = "reveal"
-	-- gros plan bas sur la gerbe, pris côté rive et un peu de biais (references/ref2-cannes s12, s18) : la caméra reste entre le joueur et le flotteur
-	local toTarget = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z).Unit
-	local side = toTarget:Cross(Vector3.yAxis)
-	local catchEye = target - toTarget * 9 + side * 2.5 + Vector3.new(0, 3, 0)
-	local releaseCatch = cameraShot(function()
-		return catchEye
-	end, function()
-		return target + Vector3.new(0, 1.2, 0)
-	end, 0.2)
-	VFX.splash(target, rod.glow, 2.4)
-	VFX.lightPulse(target + Vector3.new(0, 1.5, 0), rod.glow, 30, 1)
-	VFX.shake(0.35)
-	VFX.sound3D("bigSplash", target)
-	rodCatchFX(rod, target)
-	fishJump(result.species, target)
-	if not playAnim("FishCatch", 0.1) then
-		armPose(math.rad(160), 0.3, Tween.Back)
-	end
-	clearCast()
-	task.wait(0.55)
-	releaseCatch(0.5)
-	armReset(0.4)
-	RarityReveal.play(result)
+	local pull = RunService.RenderStepped:Connect(function()
+		local t = os.clock()
+		local p = target + Vector3.new(math.sin(t * 17) * 0.35, -0.6 + math.sin(t * 9) * 0.25, math.cos(t * 13) * 0.35)
+		bobberPos = p
+		bobber.place(CFrame.new(p))
+		bendRod(0.6 + 0.35 * math.abs(math.sin(t * 5.1)))
+	end)
+	addCleanup(function()
+		pull:Disconnect()
+	end)
+	RarityReveal.play(result, {
+		target = target,
+		leap = function()
+			pull:Disconnect()
+			Tween.value(0.7, 0, 0.4, bendRod, Tween.Back, Tween.Out) -- la canne se redresse en vibrant
+			rodCatchFX(rod, target)
+			fishJump(result.species, target)
+			if not playAnim("FishCatch", 0.1) then
+				armPose(math.rad(160), 0.3, Tween.Back)
+			end
+			clearCast()
+			task.delay(0.6, armReset, 0.4)
+		end,
+	})
 	state = "idle"
 end
+
+-- Prise d'un autre joueur : seulement la gerbe et le flash, au moment où son poisson jaillit (sans toucher à la caméra).
+Net.on("CatchFx", function(fisher: Player, rarityId: string)
+	local rarity = GameConfig.RaritiesById[rarityId]
+	local character = fisher.Character
+	local me = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if fisher == player or not rarity or not me or not (character and character:FindFirstChild("HumanoidRootPart")) then
+		return
+	end
+	local at = castTarget(character)
+	if (me.Position - at).Magnitude > 250 then
+		return
+	end
+	task.delay(RarityReveal.leapDelay(rarityId), function()
+		local color = GameConfig.Effects[rarityId].light or rarity.color
+		VFX.splash(at, color, 0.7 + rarity.order * 0.35)
+		VFX.burst(at + Vector3.new(0, 1, 0), { texture = "Glow", color = Color3.new(1, 1, 1), color2 = color, count = 1, speed = 0, size = 4 + rarity.order,
+			lifetime = 0.25, spread = 0 })
+		VFX.lightPulse(at + Vector3.new(0, 1.5, 0), color, 14 + rarity.order * 4, 0.8)
+		VFX.sound3D("bigSplash", at)
+	end)
+end)
 
 -- Clic avec la canne en main : lancer ; pendant la touche ou le mini-jeu : tirer.
 local function onActivate()

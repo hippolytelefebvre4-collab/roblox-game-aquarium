@@ -1,6 +1,8 @@
--- Socles de présentation des cannes (4 couches) : la canne tourne (360° en 6 s, linéaire) et flotte (±0,3 stud, 2 s),
--- anneau Neon au sol qui pulse (transparence 0,2 <-> 0,5), faisceau vertical en cône (~14 studs, dégradé),
--- deux émetteurs de particules qui montent (petites et grosses, LightEmission 1). Tout dans la couleur de la canne.
+-- Socles de présentation des cannes, comme un objet précieux dans un aquarium :
+--   la canne flotte et tourne lentement (360° en 10 s), monte et descend comme portée par l'eau (±0,35 stud en 4 s, léger roulis) ;
+--   anneau Neon qui pulse, faisceau, reflets de lumière ondulants (image caustics) au sol et, dès la 3e canne, dans une colonne d'eau ;
+--   bulles qui montent ; signature de la canne (RodFx : feuilles, poissons, anneaux, braises, rubans, constellations).
+--   Tout dans la couleur de la canne, et plus la canne est rare, plus la présentation est riche (anneau extérieur, étoiles).
 -- Aussi : animations propres à chaque canne (tags de RodModel) et séquence d'achat (caméra, flash, la canne
 -- s'allume de bas en haut).
 
@@ -15,6 +17,7 @@ local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local RodModel = require(Shared.RodModel)
+local RodFx = require(script.Parent.RodFx)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
 local VFX = require(script.Parent.VFX)
@@ -37,32 +40,81 @@ local function newPart(props)
 	return p
 end
 
--- Construit les couches animées au-dessus d'un point au sol. Renvoie { model, root, rod, destroy }.
+-- Reflets de lumière ondulants (image caustics) sur une face de part : deux couches qui glissent en sens contraires,
+-- dans une CanvasGroup (bords arrondis si round, dégradé vers le haut si fadeUp). Renvoie la CanvasGroup.
+local CAUSTICS_TILE = 128
+local function caustics(part: BasePart, face: Enum.NormalId, color: Color3, transparency: number, round: boolean?, fadeUp: boolean?)
+	local gui = make("SurfaceGui", { Face = face, LightInfluence = 0, Brightness = 2, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
+		CanvasSize = Vector2.new(256, 256) }, part)
+	local group = make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = transparency, GroupColor3 = color }, gui)
+	if round then
+		UIKit.corner(group, 128)
+	end
+	if fadeUp then
+		make("UIGradient", { Rotation = -90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) }, group)
+	end
+	local layers = {}
+	for i = 1, 2 do
+		layers[i] = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Caustics"), ScaleType = Enum.ScaleType.Tile,
+			TileSize = UDim2.fromOffset(CAUSTICS_TILE * (1 + i * 0.3), CAUSTICS_TILE * (1 + i * 0.3)), Size = UDim2.new(1, CAUSTICS_TILE * 2, 1, CAUSTICS_TILE * 2),
+			ImageTransparency = 0.25 * (i - 1) }, group)
+	end
+	Tween.every(part, function(t)
+		local tile = CAUSTICS_TILE
+		layers[1].Position = UDim2.fromOffset(-(t * 14 % (tile * 1.3)), -(t * 9 % (tile * 1.3)))
+		layers[2].Position = UDim2.fromOffset(-((-t * 11) % (tile * 1.6)), -(t * 16 % (tile * 1.6)))
+	end)
+	return group
+end
+
+-- Construit la présentation au-dessus d'un point au sol. Renvoie { model, rod, ring, base, spin, stop }.
 function RodShowcase.build(rodId: string, base: CFrame, parent: Instance)
 	local rod = GameConfig.RodsById[rodId]
+	local tier = rod.order -- 1 (Bambou) à 7 (Céleste) : plus la canne est rare, plus c'est riche
 	local model = Instance.new("Model")
 	model.Name = "Showcase_" .. rodId
-	-- anneau Neon au sol (tube fin) + disque de lumière
+	-- anneau Neon au sol (tube fin) + disque sombre teinté de la couleur de la canne
 	local ring = newPart({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 6.6, 6.6), Material = Enum.Material.Neon, Color = rod.glow,
 		CFrame = base * CFrame.new(0, 0.06, 0) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.2 })
 	ring.Parent = model
-	local inner = newPart({ Name = "RingInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.14, 5.8, 5.8), Color = Color3.fromRGB(15, 15, 25),
+	local inner = newPart({ Name = "RingInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.14, 5.8, 5.8), Color = Color3.fromRGB(12, 16, 28):Lerp(rod.glow, 0.12),
 		Material = Enum.Material.SmoothPlastic, CFrame = base * CFrame.new(0, 0.07, 0) * CFrame.Angles(0, 0, math.rad(90)) })
 	inner.Parent = model
-	make("PointLight", { Color = rod.glow, Range = 14, Brightness = 2.5, Shadows = false }, ring)
-	-- faisceau en cône : Beam entre le sol et 14 studs, plus large en haut, dégradé qui s'efface
-	local a0 = make("Attachment", { Name = "BeamBottom", Position = Vector3.new(0, 0, 0) }, ring)
+	make("PointLight", { Color = rod.glow, Range = 12 + tier * 1.5, Brightness = 2 + tier * 0.2, Shadows = false }, ring)
+	-- reflets ondulants sur le socle, comme la lumière vue à travers l'eau
+	local floor = newPart({ Name = "Caustics", Size = Vector3.new(5.8, 0.05, 5.8), Transparency = 1, CFrame = base * CFrame.new(0, 0.16, 0) })
+	floor.Parent = model
+	caustics(floor, Enum.NormalId.Top, rod.glow:Lerp(Color3.new(1, 1, 1), 0.35), 0.15, true)
+	-- dès la 3e canne : colonne d'eau (vitrine d'aquarium) avec des reflets qui s'effacent vers le haut
+	if tier >= 3 then
+		local column = newPart({ Name = "WaterColumn", Size = Vector3.new(5.2, 9 + tier * 0.5, 5.2), Transparency = 1,
+			CFrame = base * CFrame.new(0, (9 + tier * 0.5) / 2 + 0.1, 0) })
+		column.Parent = model
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
+			caustics(column, face, rod.glow, 0.82 - tier * 0.04, false, true)
+		end
+	end
+	-- dès la 5e canne : anneau extérieur qui pulse à contretemps
+	local outer = nil
+	if tier >= 5 then
+		outer = newPart({ Name = "RingOuter", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.08, 8.2, 8.2), Material = Enum.Material.Neon, Color = rod.color2,
+			CFrame = base * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.4 })
+		outer.Parent = model
+	end
+	-- faisceau en cône : Beam entre le sol et le haut, plus large en haut, dégradé qui s'efface
+	local a0 = make("Attachment", { Name = "BeamBottom" }, ring)
 	local a1 = make("Attachment", { Name = "BeamTop" }, ring)
-	a1.WorldPosition = (base * CFrame.new(0, 14, 0)).Position
+	a1.WorldPosition = (base * CFrame.new(0, 12 + tier, 0)).Position
 	a0.WorldPosition = (base * CFrame.new(0, 0.1, 0)).Position
-	make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 6.4, Width1 = 9, FaceCamera = true, LightEmission = 1, LightInfluence = 0,
+	make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 6.4, Width1 = 8 + tier * 0.3, FaceCamera = true, LightEmission = 1, LightInfluence = 0,
 		Color = ColorSequence.new(rod.glow), Texture = GameConfig.Textures.BeamGradient.id, TextureMode = Enum.TextureMode.Stretch,
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(0.6, 0.85), NumberSequenceKeypoint.new(1, 1) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6 - tier * 0.02), NumberSequenceKeypoint.new(0.6, 0.86), NumberSequenceKeypoint.new(1, 1) }),
 		Segments = 1 }, ring)
-	-- particules qui montent : petites et nombreuses, grosses et lentes
+	-- émetteurs : attachement à l'endroit (l'anneau est couché à 90°), pour que tout monte
 	local emitAt = make("Attachment", { Name = "Emit" }, ring)
-	emitAt.WorldPosition = (base * CFrame.new(0, 0.3, 0)).Position
-	for i, def in { { size = 0.16, rate = 22, speed = { 2, 4 } }, { size = 0.45, rate = 5, speed = { 1, 2 } } } do
+	emitAt.WorldCFrame = base * CFrame.new(0, 0.3, 0)
+	-- lumières de la couleur de la canne : petites et nombreuses, grosses et lentes
+	for i, def in { { size = 0.16, rate = 10 + tier * 3, speed = { 2, 4 } }, { size = 0.45, rate = 2 + tier, speed = { 1, 2 } } } do
 		make("ParticleEmitter", {
 			Name = "Motes" .. i, Texture = GameConfig.texture(if i == 1 then "Sparkle" else "Glow"),
 			Color = ColorSequence.new(rod.glow:Lerp(Color3.new(1, 1, 1), 0.35), rod.color2), LightEmission = 1, LightInfluence = 0,
@@ -73,19 +125,43 @@ function RodShowcase.build(rodId: string, base: CFrame, parent: Instance)
 			Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
 		}, emitAt)
 	end
+	-- bulles qui montent en oscillant (de plus en plus nombreuses avec la rareté)
+	make("ParticleEmitter", {
+		Name = "Bubbles", Texture = GameConfig.texture("Bubble"), Color = ColorSequence.new(Color3.new(1, 1, 1), rod.glow), LightEmission = 0.5, LightInfluence = 0,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(0.8, 0.3), NumberSequenceKeypoint.new(1, 0.4) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.85, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(3, 4.5), Speed = NumberRange.new(1.5, 2.6), Rate = 3 + tier * 2, SpreadAngle = Vector2.new(6, 6),
+		Acceleration = Vector3.new(0, 0.3, 0), RotSpeed = NumberRange.new(-60, 60), EmissionDirection = Enum.NormalId.Top,
+		Shape = Enum.ParticleEmitterShape.Cylinder, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume,
+	}, emitAt)
 	model.Parent = parent
 	local rodModel = RodModel.build(rodId)
 	rodModel.Parent = model
-	-- le talon (1,05 sous la poignée) affleure l'anneau : la canne se tient debout dessus
-	local root = base * CFrame.new(0, 1.4, 0)
+	-- dès la 6e canne : étoiles qui scintillent autour du bout de la canne
+	if tier >= 6 then
+		local tipAt = make("Attachment", { Name = "TipSparkle" }, ring)
+		tipAt.WorldCFrame = base * CFrame.new(0, 1.4 + RodModel.Length * 0.8, 0)
+		make("ParticleEmitter", { Texture = GameConfig.texture("Star"), Color = ColorSequence.new(Color3.new(1, 1, 1), rod.glow), LightEmission = 1, LightInfluence = 0,
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+			Lifetime = NumberRange.new(0.8, 1.4), Speed = NumberRange.new(0.2, 0.6), Rate = 4 + (tier - 6) * 6, SpreadAngle = Vector2.new(180, 180),
+			Shape = Enum.ParticleEmitterShape.Sphere, ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume }, tipAt)
+	end
+	-- le talon (1,05 sous la poignée) affleure l'anneau : la canne se tient au-dessus, portée par l'eau
+	local root = base * CFrame.new(0, 1.6, 0)
 	local self = { model = model, rod = rodModel, ring = ring, base = base, spin = true }
 	Tween.every(ring, function(t)
 		ring.Transparency = 0.35 + 0.15 * math.sin(t * 3)
+		if outer then
+			outer.Transparency = 0.5 - 0.2 * math.sin(t * 3)
+		end
 		if self.spin then
-			-- 360° en 6 s (linéaire) et ±0,3 stud en 2 s
-			rodModel:PivotTo(root * CFrame.new(0, math.sin(t * math.pi) * 0.3, 0) * CFrame.Angles(0, t * math.pi * 2 / 6, 0))
+			-- 360° en 10 s, ±0,35 stud en 4 s, roulis de ±3° comme sur une houle lente
+			local bob = math.sin(t * math.pi / 2) * 0.35
+			local sway = CFrame.Angles(math.rad(3) * math.sin(t * 0.9), 0, math.rad(3) * math.sin(t * 0.7 + 1))
+			rodModel:PivotTo(root * CFrame.new(0, bob, 0) * sway * CFrame.Angles(0, t * math.pi * 2 / 10, 0))
 		end
 	end)
+	self.stop = RodFx.ambient(rod, base)
 	return self
 end
 
@@ -177,6 +253,13 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 	-- halo de fond dans la couleur de la canne
 	local aura = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = rod.glow, ImageTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1300, 1300) }, screen)
+	-- reflets de lumière ondulants, comme vus à travers l'eau d'un aquarium
+	local water = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Caustics"), ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(256, 256), Size = UDim2.new(1, 512, 1, 512), ImageColor3 = rod.glow, ImageTransparency = 1 }, screen)
+	Tween.every(water, function(t)
+		water.Position = UDim2.fromOffset(-(t * 20 % 256), -(t * 12 % 256))
+	end)
+	Tween.play(water, 0.8, { ImageTransparency = 0.8 })
 	local rays = VFX.rays(screen, rod.glow, 2200, false)
 	rays.Position = UDim2.fromScale(0.5, 0.5)
 	for _, d in rays:GetDescendants() do

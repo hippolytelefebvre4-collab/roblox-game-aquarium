@@ -226,19 +226,44 @@ GameConfig.Map = {
 
 ---------------------------------------------------------------- Effets par rareté (client)
 
--- popTime : durée du pop de la carte ; counter : durée du défilement « 1 sur X » (0 = pas de compteur) ;
--- shake : amplitude de la secousse caméra ; fov : zoom (0 = aucun) ; slowmo : ralenti simulé (secondes) ;
--- flash : couleur du flash plein écran (nil = aucun) ; rays : rayons tournants ; aura : aura autour du joueur.
+-- Prise d'un poisson (Controllers/RarityReveal).
+-- shots : durée des plans en secondes (absent = plan sauté), dans l'ordre : tension (plan 1), effort (plan 2),
+--         burst (plan 3, jaillissement), present (plan 4, la carte y apparaît), back (retour à la caméra du joueur).
+--         Sans shots (Commun, Peu commun) : pas de changement de caméra, la carte finit son pop à pop secondes.
+-- light : couleur de l'unique lumière de la scène ; iridescent : blanc irisé (Mythique) ; dark : assombrissement 0-1 ;
+-- spray : taille de la gerbe ; doubleSpray : deuxième gerbe ; waves : ondes de choc ; fovKick : FOV au jaillissement ;
+-- shake : secousse ; volume : puissance des sons ; skip : passable d'un clic ou d'une touche ; title : titre au plan 4 ;
+-- orbit : la caméra fait le tour du poisson au plan 4 ; rays : rayons de lumière ; tremble : l'eau tremble au plan 1 ;
+-- halo / sparkles : léger halo et bulles brillantes (Peu commun).
 GameConfig.Effects = {
-	Common = { popTime = 0.35, counter = 0, shake = 0, fov = 0, slowmo = 0 },
-	Uncommon = { popTime = 0.4, counter = 0, shake = 0, fov = 0, slowmo = 0, halo = true, sparkles = 8 },
-	Rare = { popTime = 0.45, counter = 1.2, shake = 0, fov = 0, slowmo = 0, halo = true, sparkles = 14, flash = c(80, 160, 255), aura = true, closeup = true },
-	Epic = { popTime = 0.5, counter = 1.6, shake = 0.3, fov = 0, slowmo = 0, halo = true, sparkles = 20, flash = c(180, 90, 255), rays = true, aura = true, closeup = true },
-	Legendary = { popTime = 0.55, counter = 2.2, shake = 0.6, fov = 50, slowmo = 1, halo = true, sparkles = 30, flash = c(255, 205, 60), rays = true, aura = true, title = "LÉGENDAIRE !", closeup = true },
-	Mythic = { popTime = 0.6, counter = 3, shake = 1, fov = 50, slowmo = 1, halo = true, sparkles = 40, flash = c(255, 255, 255), rays = true, aura = true, title = "MYTHIQUE !", cinematic = 4.5 },
+	Common = { pop = 0.8, spray = 0.7, volume = 0.6 },
+	Uncommon = { pop = 1, spray = 0.9, volume = 0.7, halo = true, sparkles = 10 },
+	Rare = { shots = { burst = 0.6, back = 0.6 }, light = c(80, 160, 255), dark = 0.3, spray = 1.4, waves = 1, fovKick = 85, shake = 0.25, volume = 0.75,
+		skip = true },
+	Epic = { shots = { effort = 0.8, burst = 0.5, present = 1, back = 0.6 }, light = c(180, 90, 255), dark = 0.45, spray = 1.8, waves = 2, fovKick = 90,
+		shake = 0.35, volume = 0.85, skip = true },
+	Legendary = { shots = { tension = 1.2, effort = 0.8, burst = 0.4, present = 1.5, back = 0.6 }, light = c(255, 205, 60), dark = 0.65, spray = 2.4, waves = 3,
+		fovKick = 95, shake = 0.8, volume = 0.95, skip = true, title = "LÉGENDAIRE !" },
+	Mythic = { shots = { tension = 1.8, effort = 0.9, burst = 0.5, present = 2.2, back = 0.6 }, light = c(255, 255, 255), iridescent = true, dark = 0.9,
+		spray = 3, doubleSpray = true, waves = 5, fovKick = 100, shake = 1.1, volume = 1.1, skip = true, title = "MYTHIQUE !", orbit = true, rays = true,
+		tremble = true },
 	ShakeDecay = 0.6, -- secondes pour que la secousse s'éteigne
 	BaseFov = 70,
 }
+
+-- Durée d'une prise sans le temps de choix du joueur (secondes) : somme des plans (au plan 4, la carte finit son pop
+-- à la fin du plan), + le pop de la carte (0,28 s) quand elle apparaît après le retour. Vérifiée par SelfCheck.
+function GameConfig.revealLength(rarityId: string): number
+	local fx = GameConfig.Effects[rarityId]
+	if not fx.shots then
+		return fx.pop
+	end
+	local total = if fx.shots.present then 0 else 0.28
+	for _, seconds in fx.shots do
+		total += seconds
+	end
+	return total
+end
 
 ---------------------------------------------------------------- Textures
 

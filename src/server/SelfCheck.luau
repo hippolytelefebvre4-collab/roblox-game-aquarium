@@ -74,6 +74,24 @@ return function()
 		end
 	end
 
+	-- Prise d'un poisson : durées voulues (± 0,2 s), chaque rareté plus longue que la précédente,
+	-- plans de plus en plus courts vers le jaillissement, séquence passable dès Rare
+	local revealTargets = { Common = 0.8, Uncommon = 1, Rare = 1.5, Epic = 3, Legendary = 4.5, Mythic = 6 }
+	local lastLength = 0
+	for _, rarity in GameConfig.Rarities do
+		local fx = GameConfig.Effects[rarity.id]
+		local length = GameConfig.revealLength(rarity.id)
+		assert(math.abs(length - revealTargets[rarity.id]) <= 0.2, `{rarity.id} : prise de {length} s, {revealTargets[rarity.id]} s prévues`)
+		assert(length > lastLength, rarity.id .. " : la prise doit durer plus longtemps que la rareté précédente")
+		lastLength = length
+		if fx.shots then
+			local s = fx.shots
+			assert(s.burst and s.back, rarity.id .. " : plans burst et back obligatoires")
+			assert((s.tension or math.huge) >= (s.effort or 0) and (s.effort or math.huge) >= s.burst, rarity.id .. " : plans de plus en plus courts")
+			assert(fx.skip, rarity.id .. " : séquence passable dès Rare")
+		end
+	end
+
 	-- Remotes : chaque requête a une limite de fréquence positive
 	for name, gap in NetConfig.Requests do
 		assert(type(gap) == "number" and gap > 0, name .. " : limite de fréquence invalide")

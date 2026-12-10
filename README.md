@@ -19,6 +19,7 @@ Pour tester les sauvegardes dans Studio : *Game Settings → Security → Enable
 Tester en Studio (ignoré en jeu publié) : `src/shared/Config/Dev.luau` → `FastBite` (touche en 1 s), `StartCoins`, `ForceRarity`.
 En jeu, **Maj + 1 à 6** force la rareté du prochain poisson (1 = Commun … 6 = Mythique).
 Dans la barre de commande : `workspace:SetAttribute("DevAutoFish", true)` ferre et tire tout seul.
+Vérifier les effets de prise et de canne, rareté par rareté : `docs/TEST-EFFETS.md`.
 
 ignoré en jeu publié). Remettre `1` avant de publier.
 
@@ -49,7 +50,7 @@ Attention : la publication **remplace** la place. Tout ce qui est ajouté à la 
 | `src/shared` | `Odds` (tirages, cotes « 1 sur X », valeur et revenu), `RodModel` et `FishModel` (modèles 3D en code), `Layout`, `Net`, `Weighted`, `Format`, `Util`, `Config/Net` (anti-spam par remote), `Config/Audio`, `Config/Dev` |
 | `src/server/Services` | `DataService` (ProfileStore), `MapService` (lac, ponton, boutique, nuit), `AquariumService` (8 parcelles), `IncomeService` (revenu et hors ligne), `FishingService` (tirage au lancer, validation du mini-jeu), `InventoryService` (vente), `RodService` (achat, canne en main) |
 | `src/server` | `init.server` (arrivée des joueurs, téléportation), `SelfCheck` (vérifications et 100 000 lancers par canne en Studio), `Map/Props`, `Packages/ProfileStore` |
-| `src/client/Controllers` | `Tween`, `UIKit` (panneaux, boutons, fenêtres, notifications), `VFX` (effets monde, caméra, écran), `Hud`, `Inventory`, `Shop`, `RodShowcase` (socles et présentation d'achat), `Fishing` (lancer, mini-jeu), `RarityReveal` (moments de rareté), `Fish` (poissons qui nagent), `Ambience`, `Preview`, `State` |
+| `src/client/Controllers` | `Tween`, `UIKit` (panneaux, boutons, fenêtres, notifications), `VFX` (effets monde, caméra, écran), `Hud`, `Inventory`, `Shop`, `RodShowcase` (socles et présentation d'achat), `RodFx` (signature de chaque canne : impact du flotteur, socles), `Fishing` (lancer, mini-jeu), `RarityReveal` (prise en plans de cinéma selon la rareté), `Fish` (poissons qui nagent), `Ambience`, `Preview`, `State` |
 | `src/replicatedfirst` | Écran de chargement |
 | `assets/vfx` | `make_vfx.js` : textures d'effets et icônes en PNG |
 | `docs` | `ECONOMIE.md` (cotes, prix, progression), `LANCEMENT.md` (textures à importer, réglages) |

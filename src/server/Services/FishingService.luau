@@ -107,6 +107,8 @@ Net.handle("Reel", function(player, token, success)
 		data.Tutorial += 1 -- 1re prise -> 2e prise garantie -> retour au village
 	end
 	DataService.changed(player)
+	-- les autres joueurs voient la gerbe et le flash (chacun calcule le point d'eau depuis le personnage du pêcheur)
+	Net.fireAll("CatchFx", player, session.species.rarity)
 	return {
 		ok = true,
 		caught = true,

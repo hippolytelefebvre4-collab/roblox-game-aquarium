@@ -1,13 +1,14 @@
--- Révélations par rareté (réglages : GameConfig.Effects), avec les composants de references/figma/01-systeme-composants.png
--- et les séquences de references/ref3-rarete :
---   Commun     : carte poisson agrandie qui pop.
---   Peu commun : + halo vert et étincelles.
---   Rare       : + « 1 sur X » géant (≈ 80 % de la largeur) qui défile, sauts d'échelle, glitch rouge / cyan franc, anneau plein écran.
---   Épique     : + rayons plein écran, secousse, aura autour du joueur.
---   Légendaire : + rayons dorés, zoom, ralenti, « LÉGENDAIRE ! » géant (copies rouge et cyan décalées).
---   Mythique   : mini-cinématique sur fond étoilé et nébuleuse sombre, tout en arc-en-ciel vif qui tourne, couleurs saturées,
---                flashs blancs de 0,15 s au plus.
--- La carte propose GARDER et VENDRE. Tout se passe d'un clic, sauf la première seconde (l'impact).
+-- Prise d'un poisson : courte séquence de cinéma, de plus en plus impressionnante avec la rareté (réglages : GameConfig.Effects).
+--   Commun / Peu commun : pas de changement de caméra. Le poisson saute, petite éclaboussure, la carte pop.
+--   Rare et plus : vrais plans (caméra Scriptable, coupes nettes), de plus en plus courts vers le moment fort :
+--     Plan 1 Tension       : plan large depuis le ponton, le monde s'assombrit, lueur et bulles sous l'eau de plus en plus fortes.
+--     Plan 2 Effort        : contre-plongée de 3/4 sur le joueur qui tire, secousse, la lueur l'éclaire par en dessous.
+--     Plan 3 Jaillissement : au ras de l'eau, le poisson jaillit (gerbe, ondes, flash, surface qui s'illumine), FOV élargi d'un coup.
+--     Plan 4 Présentation  : le poisson seul sur fond sombre, anneau de lumière, faisceau, bulles lumineuses, la carte.
+--     Retour              : caméra normale derrière le joueur, effets en fondu, le poisson part vers le sac.
+-- Une seule lumière, de la couleur de la rareté, raconte l'action (le reste est assombri par ColorCorrection et l'exposition).
+-- Dès Rare, un clic ou une touche passe la séquence. À la fin : caméra, FOV, Lighting et post-effets remis comme avant.
+-- Les autres joueurs ne voient que la gerbe et le flash (Fishing, remote CatchFx).
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -16,10 +17,12 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
+local Audio = require(Shared.Config.Audio)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Net = require(Shared.Net)
 local Preview = require(script.Parent.Preview)
+local RodFx = require(script.Parent.RodFx)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
 local VFX = require(script.Parent.VFX)
@@ -29,6 +32,9 @@ local RarityReveal = {}
 local player = Players.LocalPlayer
 local make = UIKit.make
 local Effects = GameConfig.Effects
+local WHITE = Color3.new(1, 1, 1)
+local UP = Vector3.yAxis
+local CAMERA_STEP = "RevealShot"
 
 local running = false
 local skip = false
@@ -41,7 +47,14 @@ end
 -- Appelée à la fin d'une révélation (choix : "keep" ou "sell").
 RarityReveal.finished = Instance.new("BindableEvent")
 
--- Calque plein écran de la séquence (sous les notifications).
+-- Secondes entre la fin du mini-jeu et le jaillissement : les autres joueurs voient la gerbe à ce moment-là.
+function RarityReveal.leapDelay(rarityId: string): number
+	local fx = Effects[rarityId]
+	local shots = fx and fx.shots
+	return if shots then (shots.tension or 0) + (shots.effort or 0) else 0
+end
+
+-- Calque plein écran (sous les notifications). Le bouton du fond capte le clic qui passe la séquence.
 local stage = make("Frame", { Name = "Reveal", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, UIKit.fx)
 local skipButton = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
 skipButton.Activated:Connect(function()
@@ -49,137 +62,275 @@ skipButton.Activated:Connect(function()
 		skip = true
 	end
 end)
+UserInputService.InputBegan:Connect(function(input)
+	if canSkip and (input.UserInputType == Enum.UserInputType.Keyboard or input.UserInputType.Name:find("Gamepad")) then
+		skip = true
+	end
+end)
 
--- Attente qui se raccourcit avec skip et s'allonge avec le ralenti (VFX.timeScale).
+-- Attente interrompue par un passage de la séquence.
 local function wait_(seconds: number)
-	local t = 0
-	while t < seconds and not skip do
-		t += task.wait() * VFX.timeScale
-	end
-end
-
----------------------------------------------------------------- Textes géants
-
--- Texte géant avec glitch franc : copies rouge (#FF2D55) et cyan (#2DF5FF) décalées de 16 à 28 px (plus que le contour de 10 px
--- du texte, sinon on ne les voit pas) qui sautent toutes les 0,04 s,
--- tremblement du texte. width : largeur du cadre (le texte s'y ajuste).
-local function glitchText(parent: GuiObject, text: string, width: number, height: number, color, y: number)
-	local holder = make("Frame", { Name = "Glitch", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(width, height),
-		BackgroundTransparency = 1 }, parent)
-	local copies = {}
-	for i, col in { UIKit.hex(0xFF2D55), UIKit.hex(0x2DF5FF) } do
-		-- UIKit.text comme le texte principal (un TextLabel TextScaled seul plafonne à 100 px), sans contour,
-		-- par-dessus le texte : son contour sombre les cachait
-		local copy = UIKit.text(holder, text, height, { title = true, shadow = false, color = col, Size = UDim2.fromScale(1, 1), TextScaled = true, ZIndex = 3 })
-		copy.Face.UIStroke.Enabled = false
-		copy.Face.TextTransparency = 0.5
-		copies[i] = copy
-	end
-	local props = { title = true, Size = UDim2.fromScale(1, 1), TextScaled = true }
-	if color == "rainbow" then
-		props.gradient = "rainbow"
-	elseif typeof(color) == "Color3" then
-		props.gradient = { color:Lerp(UIKit.White, 0.55), color }
-	end
-	local main = UIKit.text(holder, text, height, props)
-	main.UIStroke.Thickness = 10
-	main.Face.UIStroke.Thickness = 10
-	local self = { holder = holder, main = main, copies = copies, glitch = true }
-	local last = 0
-	Tween.every(holder, function(t)
-		if self.glitch then
-			if t - last > 0.04 then
-				last = t
-				local a = math.random(16, 28)
-				copies[1].Position = UDim2.fromOffset(-a, math.random(-8, 8))
-				copies[2].Position = UDim2.fromOffset(a, math.random(-8, 8))
-				main.Position = UDim2.fromOffset(math.random(-4, 4), math.random(-4, 4))
-			end
-		else
-			-- au repos : texte net, les copies s'effacent
-			main.Position = UDim2.new()
-			copies[1].Face.TextTransparency, copies[2].Face.TextTransparency = 1, 1
-		end
-	end)
-	function self:setText(s: string)
-		main.Text = s
-		copies[1].Text = s
-		copies[2].Text = s
-	end
-	return self
-end
-
--- Compteur « 1 sur X » : environ 80 % de la largeur de l'écran, défile en montant avec sauts d'échelle et « tic »,
--- s'arrête sur la vraie valeur avec un gros saut (1,45 -> 1), un flash bref et un anneau.
-local function oneInCounter(oneIn: number, rarity, duration: number, backdrop: GuiObject, y: number)
-	local width = UIKit.Base.X * 0.8
-	-- 480 de haut : un nombre court grandit jusqu'à remplir la largeur (TextScaled garde les proportions)
-	local glitch = glitchText(stage, "1 SUR 1", width, 480, if rarity.rainbow then "rainbow" else rarity.color, y)
-	glitch.holder.Size = UDim2.new(0.8, 0, 0, 480) -- 80 % de l'écran réel (la base 1920 est réduite sur les écrans très larges)
-	local scale = Tween.scaleOf(glitch.holder)
-	Tween.pop(glitch.holder, 0, 1.3)
-	local target = math.max(1, math.floor(oneIn + 0.5))
 	local t0 = os.clock()
-	local shown = 0
-	local lastTick = 0
-	while true do
-		local k = math.min((os.clock() - t0) * VFX.timeScale / duration, 1)
-		if skip then
-			k = 1
-		end
-		-- croissance exponentielle : les chiffres défilent vite puis ralentissent
-		local eased = 1 - (1 - k) ^ 3
-		local value = math.max(1, math.floor(target ^ eased))
-		if value ~= shown then
-			shown = value
-			glitch:setText("1 SUR " .. Format.thousands(value))
-			scale.Scale = 1.12
-			Tween.play(scale, 0.08, { Scale = 1 }, Tween.Back, Tween.Out)
-			if os.clock() - lastTick > 0.045 then
-				lastTick = os.clock()
-				UIKit.sound("tick", 0.8 + k * 0.8)
-			end
-		end
-		if k >= 1 then
-			break
-		end
+	while os.clock() - t0 < seconds and not skip do
 		task.wait()
 	end
-	glitch:setText("1 SUR " .. Format.thousands(target))
-	glitch.glitch = false
-	scale.Scale = 1.45
-	Tween.play(scale, 0.4, { Scale = 1 }, Tween.Back, Tween.Out)
-	VFX.flash(Color3.new(1, 1, 1), 0.15, 0.45)
-	VFX.ring2D(backdrop, if rarity.rainbow then UIKit.White else rarity.color, 200, 2600, 0.8)
-	UIKit.sound("boom", 1.2, 0.5 + rarity.order * 0.08)
-	return glitch
+end
+
+-- Son calé sur l'image ; gain : puissance de la rareté (GameConfig.Effects.volume).
+local function sfx(name: string, pitch: number, gain: number)
+	local def = Audio.Sounds[name]
+	UIKit.sound(name, pitch, (def and def.volume or 0.5) * gain)
+end
+
+-- Couleur de la lumière de la rareté ; Mythique : blanc irisé (nacre qui change doucement de reflet).
+local function lightOf(fx, rarity, t: number): Color3
+	if fx.iridescent then
+		return Color3.fromHSV((t * 0.25) % 1, 0.18, 1)
+	end
+	return fx.light or rarity.color
+end
+
+local function anchored(props): Part
+	local p = make("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1,
+		Size = Vector3.one * 0.2 })
+	for k, v in props do
+		p[k] = v
+	end
+	p.Parent = workspace
+	return p
+end
+
+---------------------------------------------------------------- Caméra
+
+-- Coupe nette vers un plan : la caméra suit fn(secondes depuis la coupe) jusqu'au plan suivant.
+-- Priorité Camera + 1 : la secousse de VFX (Camera + 2) s'ajoute par-dessus.
+local function shoot(fn: (number) -> CFrame)
+	local camera = workspace.CurrentCamera
+	RunService:UnbindFromRenderStep(CAMERA_STEP)
+	camera.CameraType = Enum.CameraType.Scriptable
+	local t0 = os.clock()
+	camera.CFrame = fn(0)
+	RunService:BindToRenderStep(CAMERA_STEP, Enum.RenderPriority.Camera.Value + 1, function()
+		camera.CFrame = fn(os.clock() - t0)
+	end)
+end
+
+---------------------------------------------------------------- Éléments du monde
+
+-- Lueur sous l'eau (disque Neon + lumière) et bulles qui montent ; grow(from, to, time) la fait grossir.
+local function underwaterGlow(target: Vector3, fx, rarity, scene)
+	local color = lightOf(fx, rarity, 0)
+	local disc = anchored({ Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = color, Transparency = 0.35, Size = Vector3.new(0.1, 2, 2),
+		CFrame = CFrame.new(target - UP * 1.2) * CFrame.Angles(0, 0, math.rad(90)) })
+	local light = make("PointLight", { Color = color, Range = 6, Brightness = 2, Shadows = false }, disc)
+	-- le disque est couché (90° sur Z) : l'attachement est redressé pour que les bulles montent
+	local att = make("Attachment", { CFrame = CFrame.Angles(0, 0, math.rad(-90)) }, disc)
+	local bubbles = make("ParticleEmitter", { Texture = GameConfig.texture("Bubble"), Color = ColorSequence.new(WHITE, color), LightEmission = 0.6,
+		Size = NumberSequence.new(0.3, 0.1), Transparency = NumberSequence.new(0.2, 1), Lifetime = NumberRange.new(0.6, 1), Speed = NumberRange.new(2, 3),
+		SpreadAngle = Vector2.new(20, 20), Rate = 4, EmissionDirection = Enum.NormalId.Top }, att)
+	table.insert(scene.items, disc)
+	table.insert(scene.lights, { light, { Brightness = 0 } })
+	table.insert(scene.lights, { disc, { Transparency = 1 } })
+	local level = 0
+	Tween.every(disc, function(t)
+		if fx.iridescent then
+			local c = lightOf(fx, rarity, t)
+			disc.Color, light.Color = c, c
+		end
+		disc.Size = Vector3.new(0.1, 2 + 8 * level, 2 + 8 * level)
+		bubbles.Rate = 4 + 60 * level
+		bubbles.Speed = NumberRange.new(2 + 6 * level, 3 + 7 * level)
+	end)
+	return function(from: number, to: number, time: number)
+		Tween.value(from, to, time, function(v)
+			level = v
+			light.Range = 6 + 16 * v
+			light.Brightness = 2 + 4 * v
+		end, Tween.Quad, Tween.In)
+	end
+end
+
+-- Mythique, plan 1 : l'eau tremble tout autour (petites ondes partout, légère vibration de l'image).
+local function tremble(target: Vector3, fx, rarity, time: number)
+	task.spawn(function()
+		local t0 = os.clock()
+		local lastShake = 0
+		while os.clock() - t0 < time and not skip do
+			local a, r = math.random() * math.pi * 2, 1 + math.random() * 11
+			VFX.ripple(target + Vector3.new(math.cos(a) * r, 0.05, math.sin(a) * r), lightOf(fx, rarity, os.clock()), 1.5 + math.random() * 2, 0.6, 5)
+			if os.clock() - lastShake > 0.25 then
+				lastShake = os.clock()
+				VFX.shake(0.12 + 0.25 * (os.clock() - t0) / time, 0.3)
+			end
+			task.wait(0.05)
+		end
+	end)
+end
+
+-- Moment fort : gerbe d'eau, ondes, flash, surface qui s'illumine depuis le point de sortie, FOV élargi d'un coup.
+local function burst(water: Vector3, fx, rarity, leap: () -> ())
+	local color = lightOf(fx, rarity, os.clock())
+	workspace.CurrentCamera.FieldOfView = fx.fovKick
+	leap()
+	VFX.splash(water, color, fx.spray)
+	if fx.doubleSpray then
+		task.delay(0.15, VFX.splash, water, WHITE, fx.spray * 0.8)
+	end
+	for i = 1, fx.waves do
+		task.delay((i - 1) * 0.12, VFX.ripple, water + UP * 0.06, color, 10 + i * 6, 1.2, 14)
+	end
+	VFX.flash(color, 0.15, 0.25)
+	RodFx.glowPool(water + UP * 0.03, color, 10 + fx.spray * 4, 1.2, 0)
+	VFX.lightPulse(water + UP * 1.5, color, 20 + fx.spray * 8, 1)
+	VFX.shake(fx.shake)
+	sfx("bigSplash", 1, fx.volume)
+	sfx("boom", 1.15 - rarity.order * 0.07, fx.volume)
+end
+
+---------------------------------------------------------------- Écran
+
+-- Bulles lumineuses qui montent (cadres ronds), centrées en (cx, cy) sur la largeur w et la hauteur h (pixels).
+local function risingBubbles(parent: GuiObject, count: number, cx: number, cy: number, w: number, h: number, color: (number) -> Color3)
+	local list = {}
+	for i = 1, count do
+		local size = math.random(6, 16)
+		local m = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, parent)
+		UIKit.corner(m, 99)
+		list[i] = { frame = m, stroke = make("UIStroke", { Thickness = 2 }, m), x = math.random() - 0.5, speed = 0.15 + math.random() * 0.25,
+			phase = math.random() }
+	end
+	Tween.every(parent, function(t)
+		local c = color(t)
+		for _, b in list do
+			local k = (t * b.speed + b.phase) % 1
+			b.frame.Position = UDim2.new(cx, b.x * w + math.sin(t * 2 + b.phase * 6) * 10, cy, -k * h)
+			b.frame.BackgroundTransparency = 0.2 + 0.8 * k * k
+			b.stroke.Transparency = 0.2 + 0.8 * k
+			b.stroke.Color = c
+		end
+	end)
+end
+
+-- Plan 4 : le poisson seul sur fond très sombre, anneau de lumière dessous, faisceau en fondu au-dessus, bulles, titre.
+local function presentation(result, rarity, fx, time: number): Frame
+	local FX, FY = 0.38, 0.46 -- position du poisson (la carte est à droite)
+	local screen = make("Frame", { Name = "Present", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.hex(0x03060F), BorderSizePixel = 0 }, stage)
+	local rays = if fx.rays then VFX.rays(screen, WHITE, 2400) else nil
+	if rays then
+		rays.Position = UDim2.fromScale(FX, FY)
+	end
+	local beam = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromScale(0.2, 0.75), BackgroundColor3 = WHITE,
+		BorderSizePixel = 0, BackgroundTransparency = 1 }, screen)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.8),
+		NumberSequenceKeypoint.new(1, 0.5) }) }, beam)
+	Tween.play(beam, time * 0.5, { BackgroundTransparency = 0 })
+	local pool = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromOffset(700, 220), ImageTransparency = 0.2 }, screen)
+	local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(FX, 0.72), Size = UDim2.fromOffset(460, 110), BackgroundTransparency = 1 },
+		screen)
+	UIKit.corner(ring, 999)
+	local ringStroke = make("UIStroke", { Thickness = 10 }, ring)
+	Tween.pop(ring, 0, 1.2)
+	local view = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(FX, FY), Size = UDim2.fromOffset(640, 430), BackgroundTransparency = 1 },
+		screen)
+	local vp = Preview.fish(view, result.species, "turn")
+	if fx.orbit then
+		-- la caméra fait un tour complet autour du poisson (au centre du ViewportFrame)
+		local camera = vp.CurrentCamera :: Camera
+		local base = camera.CFrame
+		local t0 = os.clock()
+		Tween.every(vp, function()
+			local k = math.min((os.clock() - t0) / time, 1)
+			camera.CFrame = CFrame.Angles(0, k * k * (3 - 2 * k) * math.pi * 2, 0) * base
+		end)
+	end
+	risingBubbles(screen, 10 + rarity.order * 3, FX, 0.72, 520, 700, function(t)
+		return lightOf(fx, rarity, t)
+	end)
+	Tween.every(screen, function(t)
+		local c = lightOf(fx, rarity, t)
+		vp.Ambient = c:Lerp(Color3.new(), 0.45)
+		ringStroke.Color = c
+		ringStroke.Transparency = 0.1 * (0.5 + 0.5 * math.sin(t * 4))
+		pool.ImageColor3 = c
+		beam.BackgroundColor3 = c:Lerp(WHITE, 0.5)
+	end)
+	if fx.title then
+		local light = lightOf(fx, rarity, 0)
+		local title = UIKit.text(screen, fx.title, 130, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.09),
+			Size = UDim2.fromOffset(1500, 150), gradient = if fx.iridescent then { WHITE, UIKit.hex(0xCDB8FF) } else { light:Lerp(WHITE, 0.55), light } })
+		Tween.pop(title, time * 0.15, 1.4)
+		task.delay(time * 0.15, function()
+			if title.Parent then
+				sfx("boom", 0.9, fx.volume)
+			end
+		end)
+		if fx.iridescent then
+			local gradient = title:FindFirstChild("UIGradient", true)
+			if gradient then
+				Tween.every(title, function(t)
+					gradient.Rotation = (t * 90) % 360
+				end)
+			end
+		end
+	end
+	return screen
+end
+
+-- Le poisson rangé vole de la carte jusqu'au bouton Inventaire.
+local function flyToBag(from: Vector2)
+	local bag = require(script.Parent.Hud).tile("Inventory")
+	if not bag then
+		return
+	end
+	local s = UIKit.scale
+	local start = from / s
+	local finish = (bag.AbsolutePosition + bag.AbsoluteSize / 2) / s
+	local icon = UIKit.icon(UIKit.fx, "Fish", 110, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(start.X, start.Y), ZIndex = 45 })
+	Tween.play(icon, 0.5, { Position = UDim2.fromOffset(finish.X, finish.Y), Size = UDim2.fromOffset(44, 44) }, Tween.Quad, Tween.In)
+	task.delay(0.5, function()
+		icon:Destroy()
+		Tween.punch(bag, 1.2, 0.15)
+		UIKit.sound("coin", 0.8)
+	end)
 end
 
 ---------------------------------------------------------------- Carte poisson
 
--- Carte agrandie (×1,5) + GARDER (bleu) et VENDRE (vert, prix). Renvoie le choix ("keep" / "sell").
-local function fishCard(result, autoKeep: number?, y: number)
+-- Carte agrandie (×1,5) + GARDER et VENDRE, centrée en (x, y). Dès Rare, « 1 SUR X » au-dessus.
+-- Renvoie le choix ("keep" / "sell") et le centre de la carte à l'écran (pixels).
+local function fishCard(result, autoKeep: number?, x: number, y: number): (string, Vector2)
 	if RunService:IsStudio() and workspace:GetAttribute("DevAutoFish") == "loop" then
 		autoKeep = 1 -- test en boucle : garde tout
 	end
 	local species = GameConfig.FishById[result.species]
-	local holder = make("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromOffset(220, 290),
+	local rarity = GameConfig.RaritiesById[species.rarity]
+	local items = {}
+	local holder = make("Frame", { Name = "Card", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(220, 290),
 		BackgroundTransparency = 1 }, stage)
 	make("UIScale", { Scale = 1.5 }, holder)
-	local card = UIKit.fishCard(holder, { species = species, weight = result.weight, value = result.value, slots = GameConfig.slotsOf(species),
+	table.insert(items, holder)
+	UIKit.fishCard(holder, { species = species, weight = result.weight, value = result.value, slots = GameConfig.slotsOf(species),
 		view = function(frame)
-			Preview.fish(frame, result.species, if GameConfig.RaritiesById[species.rarity].order >= 3 then "turn" else true)
+			Preview.fish(frame, result.species, if rarity.order >= 3 then "turn" else true)
 		end })
 	Tween.pop(holder, 0, 1.15)
 	UIKit.sound("reveal", 1, 0.7)
-	-- revenu sous la carte
+	if rarity.order >= 3 then
+		local odds = UIKit.text(stage, "1 SUR " .. Format.thousands(math.max(1, math.floor(result.oneIn + 0.5))), 44, { title = true,
+			AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(x, 0, y, -236), Size = UDim2.fromOffset(600, 52), color = rarity.color })
+		Tween.pop(odds, 0.08)
+		table.insert(items, odds)
+	end
 	local income = UIKit.text(stage, string.format("+%s /s dans l'aquarium", Format.rate(result.income)), 36, { AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, y, 232), Size = UDim2.fromOffset(700, 44), color = UIKit.IncomeGreen })
+		Position = UDim2.new(x, 0, y, 232), Size = UDim2.fromOffset(700, 44), color = UIKit.IncomeGreen })
 	Tween.pop(income, 0.1)
+	table.insert(items, income)
 
 	local choice = nil
-	local buttons = make("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, y, 286), Size = UDim2.fromOffset(640, 96),
+	local buttons = make("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(x, 0, y, 286), Size = UDim2.fromOffset(640, 96),
 		BackgroundTransparency = 1 }, stage)
+	table.insert(items, buttons)
 	UIKit.button(buttons, { text = "GARDER", textSize = 40, color = "blue", size = UDim2.fromOffset(300, 88), icon = "Bag", onClick = function()
 		choice = "keep"
 	end })
@@ -200,301 +351,199 @@ local function fishCard(result, autoKeep: number?, y: number)
 		end
 		task.wait()
 	end
-	for _, gui in { holder, buttons, income } do
+	local center = holder.AbsolutePosition + holder.AbsoluteSize / 2
+	for _, gui in items do
 		Tween.play(Tween.scaleOf(gui), 0.15, { Scale = 0 }, Tween.Back, Tween.In)
 	end
 	task.delay(0.16, function()
-		holder:Destroy()
-		buttons:Destroy()
-		income:Destroy()
+		for _, gui in items do
+			gui:Destroy()
+		end
 	end)
 	if choice == "keep" then
 		UIKit.notify(species.name .. " rangé dans le sac !", "success", { icon = "Bag" })
 	end
-	return choice
-end
-
----------------------------------------------------------------- Gros plan
-
--- Gros plan de face sur le personnage, qui avance doucement de 7 à 5 studs (references/ref3-rarete s13-s14).
--- Le personnage est cadré dans le tiers gauche de l'écran : la carte du poisson, au centre, ne le cache pas.
--- Renvoie la fonction qui rend la main à la caméra du joueur.
-local function closeUp(hrp: BasePart): () -> ()
-	local camera = workspace.CurrentCamera
-	local from = camera.CFrame
-	camera.CameraType = Enum.CameraType.Scriptable
-	local base = hrp.CFrame
-	local focus = (base * CFrame.new(-3, 1.3, 0)).Position -- vu de face, -X est à droite du personnage : il passe à gauche
-	local t0 = os.clock()
-	local conn = RunService.RenderStepped:Connect(function()
-		local t = os.clock() - t0
-		local eye = (base * CFrame.new(1.4, 1.6, -(7 - math.min(t / 3, 1) * 2))).Position -- -Z : devant le personnage
-		local k = math.min(t / 0.3, 1)
-		camera.CFrame = from:Lerp(CFrame.lookAt(eye, focus), k * k * (3 - 2 * k))
-	end)
-	return function()
-		conn:Disconnect()
-		if camera.CameraType == Enum.CameraType.Scriptable then
-			VFX.releaseCamera(0.6, true)
-		end
-	end
-end
-
----------------------------------------------------------------- Mythique
-
--- Fond étoilé sombre (étoiles + nébuleuse) qui scintille et tourne doucement.
-local function starfield(parent: GuiObject)
-	local sky = make("Frame", { Name = "Starfield", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.hex(0x070B24), BackgroundTransparency = 0.12 }, parent)
-	local nebula = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Nebula"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1.6, 1.6), ImageColor3 = UIKit.hex(0xB04DFF), ImageTransparency = 0.35 }, sky)
-	local nebula2 = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Nebula"), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.35, 0.6),
-		Size = UDim2.fromScale(1.2, 1.2), ImageColor3 = UIKit.hex(0x4DC9FF), ImageTransparency = 0.45 }, sky)
-	local stars = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Starfield"), Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Tile,
-		TileSize = UDim2.fromOffset(512, 512) }, sky)
-	Tween.every(sky, function(t)
-		nebula.Rotation = t * 6
-		nebula2.Rotation = -t * 4
-		stars.ImageTransparency = 0.1 + 0.15 * math.sin(t * 5)
-	end)
-	sky.BackgroundTransparency = 1
-	Tween.play(sky, 0.3, { BackgroundTransparency = 0.12 })
-	return sky
-end
-
--- Mini-cinématique (≈ 4,5 s) : fond étoilé, caméra qui tourne autour du joueur, aura arc-en-ciel, arcs électriques,
--- explosion de couleurs, « MYTHIQUE ! » arc-en-ciel en glitch. Couleurs saturées, aucun voile blanc.
-local function mythicCinematic(cleanups)
-	local character = player.Character
-	local hrp = character and character:FindFirstChild("HumanoidRootPart")
-	if not hrp then
-		return
-	end
-	UIKit.sound("whoosh", 0.6)
-	local sky = starfield(stage)
-	table.insert(cleanups, sky)
-	-- monde assombri et saturé (ColorCorrection : saturation 0,5, contraste 0,3)
-	local saved = { ExposureCompensation = Lighting.ExposureCompensation }
-	Lighting.ExposureCompensation = saved.ExposureCompensation - 0.4
-	-- tenu jusqu'à la fermeture de la révélation (sinon le monde redevient terne avant la carte)
-	table.insert(cleanups, VFX.grade(0.3, 0.5))
-	local center = hrp.Position
-	local cosmos = make("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(50, 24, 50),
-		CFrame = CFrame.new(center) }, workspace)
-	local att = make("Attachment", {}, cosmos)
-	local stars = make("ParticleEmitter", { Texture = GameConfig.texture("Star"), LightEmission = 1, LightInfluence = 0, Color = ColorSequence.new(Color3.new(1, 1, 1),
-		Color3.fromRGB(200, 220, 255)), Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.5, 0.5), NumberSequenceKeypoint.new(1, 0) }),
-		Lifetime = NumberRange.new(4, 5), Speed = NumberRange.new(0, 0.3), Rate = 0, Shape = Enum.ParticleEmitterShape.Sphere,
-		ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume }, att)
-	stars:Emit(300)
-
-	local stopAura = VFX.aura(character, Color3.fromRGB(255, 120, 220), true)
-	local arcs = {}
-	for i = 1, 5 do
-		local a0 = make("Attachment", {}, workspace.Terrain)
-		local a1 = make("Attachment", {}, workspace.Terrain)
-		local beam = make("Beam", { Attachment0 = a0, Attachment1 = a1, Width0 = 0.25, Width1 = 0.1, LightEmission = 1, LightInfluence = 0, FaceCamera = true,
-			Segments = 12, Color = ColorSequence.new(GameConfig.Rainbow[i]) }, a0)
-		arcs[i] = { a0 = a0, a1 = a1, beam = beam }
-	end
-	local arcConn = RunService.Heartbeat:Connect(function()
-		for _, arc in arcs do
-			local dir = Vector3.new(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5).Unit
-			arc.a0.WorldPosition = hrp.Position + Vector3.new(0, math.random() * 2 - 0.5, 0)
-			arc.a1.WorldPosition = hrp.Position + dir * (3 + math.random() * 3)
-			arc.beam.CurveSize0 = math.random(-4, 4)
-			arc.beam.CurveSize1 = math.random(-4, 4)
-			arc.beam.Color = ColorSequence.new(GameConfig.Rainbow[math.random(#GameConfig.Rainbow)])
-		end
-	end)
-
-	-- caméra qui fait le tour du personnage (rayon 8, 3 s)
-	local camera = workspace.CurrentCamera
-	camera.CameraType = Enum.CameraType.Scriptable
-	-- on arrive du plan de la prise, tourné vers le lac : demi-tour impossible à fondre proprement, coupe masquée par un flash
-	VFX.flash(Color3.new(1, 1, 1), 0.3)
-	local t0 = os.clock()
-	local startAngle = math.atan2(camera.CFrame.Position.X - center.X, camera.CFrame.Position.Z - center.Z)
-	local camConn = RunService.RenderStepped:Connect(function()
-		local k = math.min((os.clock() - t0) / 3, 1)
-		local eased = 1 - (1 - k) ^ 2
-		local a = startAngle + eased * math.pi * 2
-		local focus = hrp.Position + Vector3.new(0, 1.5, 0)
-		local orbit = CFrame.lookAt(focus + Vector3.new(math.sin(a) * 8, 2.5 - k * 1.2, math.cos(a) * 8), focus)
-		camera.CFrame = orbit
-	end)
-	UIKit.sound("boom", 0.6, 1)
-	VFX.shake(Effects.Mythic.shake)
-	local rays = VFX.rays(stage, UIKit.White, 2600, true)
-	table.insert(cleanups, rays)
-	local title = glitchText(stage, "MYTHIQUE !", 1500, 230, "rainbow", 0.45)
-	Tween.pop(title.holder, 0, 1.35)
-	task.wait(0.9)
-	-- explosion de couleurs
-	for i = 1, 4 do
-		VFX.burst(hrp.Position, { color = GameConfig.Rainbow[i], color2 = GameConfig.Rainbow[i + 2], count = 50, speed = 26, size = 1, lifetime = 1.6, spread = 180 })
-	end
-	VFX.flash(Color3.new(1, 1, 1), 0.12, 0.5)
-	UIKit.sound("reward", 0.8, 1)
-	local remaining = (Effects.Mythic.cinematic or 4.5) - 1.1
-	local tw = os.clock()
-	while os.clock() - tw < remaining - 0.2 do
-		task.wait()
-	end
-	VFX.flash(Color3.new(1, 1, 1), 0.15, 0.4)
-	UIKit.sound("boom", 1.4, 1)
-	camConn:Disconnect()
-	arcConn:Disconnect()
-	for _, arc in arcs do
-		arc.a0:Destroy()
-		arc.a1:Destroy()
-	end
-	Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.1) }, Tween.Back, Tween.Out)
-	Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.5 })
-	table.insert(cleanups, title.holder)
-	if camera.CameraType == Enum.CameraType.Scriptable then
-		VFX.releaseCamera(0.6, true) -- la caméra du joueur repart au-dessus de l'épaule, pas face au personnage
-	end
-	table.insert(cleanups, function()
-		Lighting.ExposureCompensation = saved.ExposureCompensation
-	end)
-	stars.Enabled = false
-	task.delay(2, function()
-		cosmos:Destroy()
-	end)
-	task.delay(2.5, stopAura)
+	return choice, center
 end
 
 ---------------------------------------------------------------- Séquence
 
 -- result : réponse de Reel (species, weight, value, income, oneIn, uid).
-function RarityReveal.play(result)
+-- ctx    : { target = point d'eau du flotteur, leap = fonction qui fait jaillir le poisson (Fishing) }.
+function RarityReveal.play(result, ctx)
 	if running then
 		return
 	end
 	running = true
 	skip = false
-	canSkip = false
+	ctx = ctx or {}
 	local species = GameConfig.FishById[result.species]
 	local rarity = GameConfig.RaritiesById[species.rarity]
 	local fx = Effects[rarity.id]
-	stage.Visible = true
-	require(script.Parent.Hud).setVisible(false)
-	task.delay(1, function()
-		canSkip = true -- la seconde d'impact ne se passe pas
-	end)
-	local spaceConn = UserInputService.InputBegan:Connect(function(input)
-		if canSkip and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return) then
-			skip = true
-		end
-	end)
-	local cleanups = {}
-
-	if fx.cinematic then
-		mythicCinematic(cleanups)
-	end
-
-	-- Rare et plus : aura, gros plan sur le personnage, puis impact (silhouette noire sur blanc) juste avant la teinte (fx.flash)
+	local shots = fx.shots
+	local Hud = require(script.Parent.Hud)
+	local camera = workspace.CurrentCamera
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local stopAura = nil
-	if fx.aura and not fx.cinematic and character then
-		stopAura = VFX.aura(character, rarity.color, rarity.rainbow)
+	local target: Vector3? = ctx.target
+	local leaped = false
+	local function leap()
+		if not leaped then
+			leaped = true
+			if ctx.leap then
+				ctx.leap()
+			end
+		end
 	end
-	if fx.closeup and not fx.cinematic and character and hrp then
-		table.insert(cleanups, closeUp(hrp))
-		wait_(0.35)
-		VFX.silhouette(character, 0.16)
-		UIKit.sound("boom", 1, 0.6 + rarity.order * 0.06)
-		wait_(0.16)
-	end
+	stage.Visible = true
+	Hud.setVisible(false)
+	canSkip = fx.skip == true
 
-	-- couches de fond plein écran : voile, halo, rayons, étincelles
-	local backdrop = make("Frame", { Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, stage)
-	table.insert(cleanups, backdrop)
-	if rarity.order >= 3 and not fx.cinematic then
-		local veil = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 1 }, backdrop)
-		Tween.play(veil, 0.25, { BackgroundTransparency = 0.35 })
-	end
-	if fx.halo then
-		local glow = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = rarity.color, AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(1100, 1100), ImageTransparency = 0.2 }, backdrop)
-		Tween.pop(glow)
-		if rarity.rainbow then
-			Tween.every(glow, function(t)
-				glow.ImageColor3 = GameConfig.Rainbow[math.floor(t * 4) % #GameConfig.Rainbow + 1]
+	-- tout ce qui sera remis comme avant
+	local scene = { items = {}, lights = {}, fov = camera.FieldOfView, exposure = Lighting.ExposureCompensation }
+	local cinematic = shots ~= nil and hrp ~= nil and target ~= nil
+	local choice, cardCenter
+
+	if cinematic and hrp and target then
+		local water = Vector3.new(target.X, GameConfig.Map.WaterY, target.Z)
+		local toWater = Vector3.new(water.X - hrp.Position.X, 0, water.Z - hrp.Position.Z).Unit
+		local side = toWater:Cross(UP)
+		-- le monde s'assombrit pendant le premier plan
+		local cc = make("ColorCorrectionEffect", { Name = "RevealGrade" }, Lighting)
+		table.insert(scene.items, cc)
+		local darkTime = (shots.tension or shots.effort or shots.burst) * 0.8
+		Tween.play(Lighting, darkTime, { ExposureCompensation = scene.exposure - fx.dark * 2.5 })
+		Tween.play(cc, darkTime, { Brightness = -0.08 * fx.dark, Contrast = 0.1 + 0.25 * fx.dark, Saturation = -0.7 * fx.dark,
+			TintColor = WHITE:Lerp(lightOf(fx, rarity, 0), 0.1) })
+		local grow = if shots.tension or shots.effort then underwaterGlow(water, fx, rarity, scene) else nil
+
+		-- Plan 1 : Tension
+		if shots.tension and not skip then
+			local d = shots.tension
+			sfx("whoosh", 0.55, 0.8 * fx.volume)
+			local mid = hrp.Position:Lerp(water, 0.45) + UP
+			local eye = hrp.Position - toWater * 10 + side * 6 + UP * 3.5
+			shoot(function(t)
+				return CFrame.lookAt(eye:Lerp(mid, math.min(t / d, 1) * 0.12), mid)
 			end)
+			if grow then
+				grow(0, 0.5, d)
+			end
+			if fx.tremble then
+				tremble(water, fx, rarity, d)
+			end
+			wait_(d)
 		end
-	end
-	if fx.rays then
-		VFX.rays(backdrop, rarity.color, 2600, rarity.rainbow)
-	end
-	if fx.flash then
-		VFX.flash(fx.flash, 0.15, 0.35)
-		VFX.colorPulse(fx.flash:Lerp(UIKit.White, 0.6), 0.25, 0.35, 0.8)
-	end
-	if fx.shake > 0 and not fx.cinematic then
-		VFX.shake(fx.shake)
-	end
-	if fx.fov > 0 then
-		VFX.fov(fx.fov, 0.35)
-		table.insert(cleanups, function()
-			VFX.fov(Effects.BaseFov, 0.5)
-		end)
-	end
-	if fx.slowmo > 0 then
-		VFX.timeScale = 0.3
-		task.delay(fx.slowmo, function()
-			VFX.timeScale = 1
-		end)
-	end
-	if fx.sparkles then
-		VFX.sparkles2D(backdrop, rarity.color:Lerp(Color3.new(1, 1, 1), 0.3), fx.sparkles, 520, math.max(fx.counter, 1))
-	end
-	local title = nil
-	if fx.title and not fx.cinematic then
-		VFX.flash(Color3.fromRGB(255, 215, 80), 0.15, 0.3)
-		title = glitchText(stage, fx.title, 1500, 210, rarity.color, 0.15)
-		title.glitch = false
-		Tween.pop(title.holder, 0, 1.4)
-		table.insert(cleanups, title.holder)
-		UIKit.sound("boom", 0.9, 0.9)
-		wait_(0.5)
-	end
 
-	-- compteur « 1 sur X » au centre, puis il remonte sous le titre
-	if fx.counter > 0 then
-		VFX.ring2D(backdrop, if rarity.rainbow then UIKit.White else rarity.color, 120, 2200, 0.9)
-		if title then
-			Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.08) }, Tween.Back, Tween.Out)
-			Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.55 })
+		-- Plan 2 : Effort
+		if shots.effort and not skip then
+			local d = shots.effort
+			sfx("whoosh", 0.95, 0.8 * fx.volume)
+			sfx("boom", 1.8, 0.4 * fx.volume)
+			local focus = hrp.Position + UP * 1.5
+			local eye = hrp.Position + toWater * 4 + side * 3 - UP * 1.6
+			shoot(function(t)
+				return CFrame.lookAt(eye + Vector3.new(math.noise(t * 12, 0), math.noise(0, t * 12), 0) * 0.08, focus)
+			end)
+			VFX.shake(fx.shake * 0.4, d)
+			-- la lueur sous l'eau éclaire le joueur par en dessous
+			local under = anchored({ CFrame = CFrame.new(Vector3.new(hrp.Position.X, water.Y + 0.3, hrp.Position.Z) + toWater * 2.5) })
+			local light = make("PointLight", { Color = lightOf(fx, rarity, 0), Range = 16, Brightness = 0, Shadows = false }, under)
+			Tween.play(light, 0.3, { Brightness = 5 })
+			table.insert(scene.items, under)
+			table.insert(scene.lights, { light, { Brightness = 0 } })
+			if grow then
+				grow(0.5, 1, d)
+			end
+			wait_(d)
 		end
-		-- avec un titre (LÉGENDAIRE !, MYTHIQUE !) en haut, le compteur descend : ses sauts d'échelle (×1,45) le chevauchaient
-		local counter = oneInCounter(result.oneIn, rarity, fx.counter, backdrop, if title or fx.cinematic then 0.52 else 0.42)
-		table.insert(cleanups, counter.holder)
-		VFX.sparkles2D(backdrop, Color3.new(1, 1, 1), 12, 700, 0.6)
-		wait_(0.6)
-		Tween.play(counter.holder, 0.35, { Position = UDim2.fromScale(0.5, if title or fx.cinematic then 0.27 else 0.15) }, Tween.Back, Tween.Out)
-		Tween.play(Tween.scaleOf(counter.holder), 0.35, { Scale = 0.42 }, Tween.Back, Tween.Out)
-	end
 
-	-- carte du poisson (Commun / Peu commun : rangé tout seul au bout de 3 s)
-	local choice = fishCard(result, if rarity.order <= 2 then 3 else nil, if fx.counter > 0 then 0.55 else 0.45)
+		-- Plan 3 : Jaillissement
+		if shots.burst and not skip then
+			local d = shots.burst
+			local eye = water - toWater * 7 + side * 2.5 + UP * 0.6
+			shoot(function(t)
+				return CFrame.lookAt(eye + UP * t * 1.2, water + UP * (2.5 + t * 3))
+			end)
+			burst(water, fx, rarity, leap)
+			wait_(d)
+		end
+		leap()
 
-	-- nettoyage
-	spaceConn:Disconnect()
-	VFX.timeScale = 1
-	if stopAura then
-		stopAura()
-	end
-	for _, item in cleanups do
-		if typeof(item) == "Instance" then
-			item:Destroy()
+		-- Retour : coupe vers la caméra du joueur, les effets s'éteignent en fondu
+		local function back()
+			local d = shots.back or 0.5
+			sfx("whoosh", 1.4, 0.5 * fx.volume)
+			RunService:UnbindFromRenderStep(CAMERA_STEP)
+			camera.FieldOfView = scene.fov
+			if camera.CameraType == Enum.CameraType.Scriptable then
+				VFX.releaseCamera(0.05, true) -- coupe : la caméra Roblox repart derrière le joueur
+			end
+			Tween.play(Lighting, d, { ExposureCompensation = scene.exposure })
+			Tween.play(cc, d, { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = WHITE })
+			for _, entry in scene.lights do
+				Tween.play(entry[1], d, entry[2])
+			end
+			task.wait(d) -- jamais raccourci : le fondu doit finir avant la remise à zéro
+		end
+
+		-- Plan 4 : Présentation (la carte y apparaît), puis Retour après le choix
+		if shots.present and not skip then
+			local d = shots.present
+			sfx("reveal", 0.8 + rarity.order * 0.05, fx.volume)
+			sfx("reward", 1, 0.7 * fx.volume)
+			local screen = presentation(result, rarity, fx, d)
+			table.insert(scene.items, screen)
+			wait_(d - 0.28) -- la carte finit son pop à la fin du plan
+			canSkip = false
+			choice, cardCenter = fishCard(result, nil, 0.74, 0.42)
+			screen:Destroy()
+			back()
 		else
-			item()
+			canSkip = false
+			back()
+			choice, cardCenter = fishCard(result, nil, 0.5, 0.45)
 		end
+	else
+		-- Commun / Peu commun : sans changement de caméra
+		leap()
+		local color = if fx.halo then rarity.color else WHITE
+		if target then
+			VFX.splash(target, color, fx.spray)
+			if fx.halo then
+				RodFx.glowPool(target + UP * 0.05, rarity.color, 8, 1, 0.3)
+				VFX.burst(target + UP * 0.5, { color = WHITE, color2 = rarity.color, count = fx.sparkles, speed = 4, size = 0.45, lifetime = 1, texture = "Bubble",
+					gravity = -4, spread = 50 })
+			end
+		end
+		sfx("splash", 1.1, fx.volume)
+		if fx.halo then
+			local glow = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = rarity.color, AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(900, 900), ImageTransparency = 0.45 }, stage)
+			table.insert(scene.items, glow)
+			Tween.pop(glow, fx.pop - 0.28)
+			VFX.sparkles2D(stage, rarity.color:Lerp(WHITE, 0.3), fx.sparkles, 420, 1)
+		end
+		task.wait(fx.pop - 0.28) -- la carte finit son pop à fx.pop secondes
+		choice, cardCenter = fishCard(result, 3, 0.5, 0.45)
 	end
+
+	-- remise à zéro : caméra, FOV, Lighting, post-effets
+	RunService:UnbindFromRenderStep(CAMERA_STEP)
+	if camera.CameraType == Enum.CameraType.Scriptable then
+		VFX.releaseCamera(0.05, true)
+	end
+	camera.FieldOfView = scene.fov
+	Lighting.ExposureCompensation = scene.exposure
+	for _, item in scene.items do
+		item:Destroy()
+	end
+	canSkip = false
 	stage.Visible = false
-	require(script.Parent.Hud).setVisible(true)
+	Hud.setVisible(true)
+	if choice == "keep" then
+		task.delay(0.3, flyToBag, cardCenter) -- le temps que la barre du HUD revienne
+	end
 	running = false
 	RarityReveal.finished:Fire(choice, result)
 end

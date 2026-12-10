@@ -1,11 +1,10 @@
 -- Effets visuels réutilisables. Tout ce qui est créé ici se nettoie seul (Debris ou fin de boucle).
---   Monde : particules (burst), éclaboussure, onde circulaire, halo sous l'eau, lumière qui pulse, aura, son 3D.
---   Écran : flash, secousse de caméra, ColorCorrection qui pulse, zoom (FOV), rayons tournants, anneau,
+--   Monde : particules (burst), éclaboussure, onde circulaire, halo sous l'eau, lumière qui pulse, son 3D.
+--   Écran : flash, secousse de caméra, zoom (FOV), rayons tournants, anneau,
 --           étincelles en croix, pièces qui volent jusqu'au compteur, texte flottant.
 -- Les textures viennent de GameConfig.Textures (avec repli) ; sans texture, les formes 2D sont dessinées en cadres.
 
 local Debris = game:GetService("Debris")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -24,9 +23,6 @@ local WHITE = Color3.new(1, 1, 1)
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "ClientFX"
 fxFolder.Parent = workspace
-
--- Vitesse des effets (ralenti simulé des Légendaires : 0,3 pendant 1 s).
-VFX.timeScale = 1
 
 ---------------------------------------------------------------- Monde
 
@@ -76,7 +72,7 @@ end
 
 -- Onde circulaire à plat (anneau dessiné par un UIStroke dans un SurfaceGui : aucune texture requise).
 function VFX.ripple(position: Vector3, color: Color3?, size: number?, time: number?, thickness: number?)
-	time = (time or 0.8) / VFX.timeScale
+	local life = time or 0.8
 	local p = make("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(0.5, 0.05, 0.5),
 		CFrame = CFrame.new(position) }, fxFolder)
 	local gui = make("SurfaceGui", { Face = Enum.NormalId.Top, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize, CanvasSize = Vector2.new(200, 200),
@@ -85,9 +81,9 @@ function VFX.ripple(position: Vector3, color: Color3?, size: number?, time: numb
 	UIKit.corner(ring, 100)
 	local stroke = make("UIStroke", { Color = color or WHITE, Thickness = thickness or 10, Transparency = 0.1 }, ring)
 	local final = size or 8
-	Tween.play(p, time, { Size = Vector3.new(final, 0.05, final) }, Tween.Quad, Tween.Out)
-	Tween.play(stroke, time, { Transparency = 1, Thickness = 2 })
-	Debris:AddItem(p, time + 0.1)
+	Tween.play(p, life, { Size = Vector3.new(final, 0.05, final) }, Tween.Quad, Tween.Out)
+	Tween.play(stroke, life, { Transparency = 1, Thickness = 2 })
+	Debris:AddItem(p, life + 0.1)
 	return p
 end
 
@@ -119,38 +115,6 @@ function VFX.lightPulse(position: Vector3, color: Color3, range: number, time: n
 	local p = anchor(position, time + 0.2)
 	local light = make("PointLight", { Color = color, Range = range, Brightness = 6, Shadows = false }, p)
 	Tween.play(light, time, { Brightness = 0 })
-end
-
--- Aura autour d'un personnage : particules qui montent + Highlight (contour lumineux). Renvoie une fonction d'arrêt.
-function VFX.aura(character: Model, color: Color3, rainbow: boolean?)
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not root then
-		return function() end
-	end
-	local att = make("Attachment", { Position = Vector3.new(0, -2, 0) }, root)
-	local e = make("ParticleEmitter", {
-		Texture = GameConfig.texture("Glow"), Color = ColorSequence.new(color), LightEmission = 1,
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0) }),
-		Transparency = NumberSequence.new(0.3, 1), Lifetime = NumberRange.new(0.6, 1.1), Speed = NumberRange.new(4, 8),
-		SpreadAngle = Vector2.new(20, 20), Rate = 40, Acceleration = Vector3.new(0, 4, 0),
-		Shape = Enum.ParticleEmitterShape.Cylinder, ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward, ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
-	}, att)
-	local highlight = make("Highlight", { FillColor = color, FillTransparency = 0.7, OutlineColor = color, OutlineTransparency = 0,
-		DepthMode = Enum.HighlightDepthMode.Occluded }, character)
-	if rainbow then
-		Tween.every(highlight, function(t)
-			local col = Color3.fromHSV(t * 0.5 % 1, 0.8, 1)
-			highlight.OutlineColor = col
-			highlight.FillColor = col
-			e.Color = ColorSequence.new(col)
-		end)
-	end
-	return function()
-		e.Enabled = false
-		Tween.play(highlight, 0.4, { FillTransparency = 1, OutlineTransparency = 1 })
-		Debris:AddItem(att, 1.2)
-		Debris:AddItem(highlight, 0.5)
-	end
 end
 
 ---------------------------------------------------------------- Caméra
@@ -221,36 +185,6 @@ function VFX.releaseCamera(time: number, overShoulder: boolean?)
 	end)
 end
 
-local cc = make("ColorCorrectionEffect", { Name = "FxColor" }, Lighting)
--- ColorCorrection qui pulse (teinte, contraste, saturation) puis revient au neutre.
-local held = 0 -- nombre de VFX.grade actifs : les pulses ne les écrasent pas
-function VFX.colorPulse(tint: Color3, contrast: number, saturation: number, time: number)
-	if held > 0 then
-		return
-	end
-	cc.TintColor = tint
-	cc.Contrast = contrast
-	cc.Saturation = saturation
-	Tween.play(cc, time, { TintColor = WHITE, Contrast = 0, Saturation = 0 })
-end
-
--- Étalonnage tenu (contraste, saturation) jusqu'à l'appel de la fonction renvoyée, qui revient au neutre.
-function VFX.grade(contrast: number, saturation: number): (number?) -> ()
-	held += 1
-	Tween.play(cc, 0.2, { TintColor = WHITE, Contrast = contrast, Saturation = saturation })
-	local released = false
-	return function(time: number?)
-		if released then
-			return
-		end
-		released = true
-		held -= 1
-		if held == 0 then
-			Tween.play(cc, time or 0.5, { TintColor = WHITE, Contrast = 0, Saturation = 0 })
-		end
-	end
-end
-
 ---------------------------------------------------------------- Écran
 
 local screen = UIKit.fx
@@ -261,28 +195,6 @@ function VFX.flash(color: Color3?, time: number?, from: number?)
 	Tween.play(f, time or 0.3, { BackgroundTransparency = 1 })
 	Debris:AddItem(f, (time or 0.3) + 0.1)
 	return f
-end
-
--- Impact (references/ref3-rarete s14-s15) : écran blanc et silhouette noire du personnage, vue de la caméra actuelle,
--- pendant time secondes. Le personnage est copié dans un ViewportFrame plein écran éclairé en noir.
-function VFX.silhouette(character: Model, time: number)
-	local camera = workspace.CurrentCamera
-	local black = Color3.new()
-	local vp = make("ViewportFrame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, Ambient = black, LightColor = black, ZIndex = 49 }, screen)
-	vp.CurrentCamera = make("Camera", { CFrame = camera.CFrame, FieldOfView = camera.FieldOfView }, vp)
-	local archivable = character.Archivable
-	character.Archivable = true
-	local copy = character:Clone()
-	character.Archivable = archivable
-	for _, d in copy:GetDescendants() do
-		-- rien qui tourne, brille ou s'affiche dans la copie : on ne garde que les formes
-		if d:IsA("LuaSourceContainer") or d:IsA("Highlight") or d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Sound")
-			or d:IsA("Beam") or d:IsA("Trail") or d:IsA("LayerCollector") or d:IsA("Humanoid") then
-			d:Destroy()
-		end
-	end
-	copy.Parent = vp
-	Debris:AddItem(vp, time)
 end
 
 -- Rayons qui tournent (2 couches en sens contraires, ~30°/s). Renvoie le cadre (à détruire).
@@ -319,8 +231,8 @@ function VFX.rays(parent: GuiObject, color: Color3, size: number, rainbow: boole
 		layers[i] = layer
 	end
 	Tween.every(holder, function(t, dt)
-		layers[1].Rotation += 30 * dt * VFX.timeScale
-		layers[2].Rotation -= 30 * dt * VFX.timeScale
+		layers[1].Rotation += 30 * dt
+		layers[2].Rotation -= 30 * dt
 		if rainbow then
 			local col = Color3.fromHSV(t * 0.3 % 1, 0.7, 1)
 			for _, d in holder:GetDescendants() do

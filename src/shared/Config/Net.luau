@@ -17,5 +17,5 @@ return {
 		DevForceRarity = 0.2, -- Studio seulement
 	},
 	-- Serveur -> client (RemoteEvent)
-	Events = { "Sync", "Notify", "Away" },
+	Events = { "Sync", "Notify", "Away", "CatchFx" }, -- CatchFx : gerbe et flash d'une prise, vus par les autres joueurs
 }
