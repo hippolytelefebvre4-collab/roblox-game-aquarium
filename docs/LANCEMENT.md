@@ -47,3 +47,17 @@ Roblox intégrée ou un dessin de secours : tout marche sans import, mais c'est 
 ## 5. Avant d'ouvrir au public
 - `Config/Dev.luau` : `ForceRarity = nil`, `FastBite = false`, `StartCoins = 0` (ignorés hors Studio de toute façon).
 - Jouer 30 min sur mobile (Studio → *Device Emulator*, puis un vrai téléphone).
+
+## 6. Relecture de sécurité (point 11, 2026-12-10)
+Tout passe par `Net.handle` : limite de fréquence par joueur et par remote (`Config/Net.luau`), erreurs rattrapées.
+- **Cast / Reel** : poisson tiré par le serveur (le client ne voit que délai et difficulté), jeton à usage unique,
+  durée du mini-jeu bornée (ni trop rapide, ni trop lente), distance au ponton vérifiée au lancer et à la prise, sac plein refusé.
+- **PlaceFish / RemoveFish / SellFish / SellCommons** : uid de type chaîne ≤ 40 car., poisson possédé, places libres
+  (`Odds.slots`), prix lus dans `GameConfig`.
+- **BuyRod / EquipRod / UpgradeAquarium** : id connu, prix de `GameConfig`, canne possédée, `spendCoins` refuse si pas assez.
+- **Portal** : zone connue, joueur près du portail, délai `PortalCooldown` ; c'est le serveur qui téléporte.
+- **Tutorial** : « skip » ou « next » de l'étape en cours uniquement ; les étapes de pêche n'avancent qu'à la prise.
+- **Outils de test** : `DevForceRarity`, `ForceRarity`, `FastBite`, `StartCoins`, `DevAutoFish` et Maj+1…6 n'agissent qu'en Studio.
+- **Données** : profil nettoyé au chargement (espèces, cannes, niveau, étape), clé = UserId (`AddUserId`, RGPD).
+- **Clés** : aucune dans le dépôt ni l'historique ; `ROBLOX_API_KEY` en secret GitHub, `ROBLOX_ASSETS_API_KEY` en variable d'environnement.
+- Limite connue : la position du personnage vient du client (comme tout jeu Roblox) ; les distances la bornent sans la garantir.
