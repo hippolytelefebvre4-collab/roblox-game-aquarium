@@ -308,8 +308,9 @@ local function mythicCinematic(cleanups)
 
 	-- caméra qui fait le tour du personnage (rayon 8, 3 s)
 	local camera = workspace.CurrentCamera
-	local oldType = camera.CameraType
 	camera.CameraType = Enum.CameraType.Scriptable
+	-- on arrive du plan de la prise, tourné vers le lac : demi-tour impossible à fondre proprement, coupe masquée par un flash
+	VFX.flash(Color3.new(1, 1, 1), 0.3)
 	local t0 = os.clock()
 	local startAngle = math.atan2(camera.CFrame.Position.X - center.X, camera.CFrame.Position.Z - center.Z)
 	local camConn = RunService.RenderStepped:Connect(function()
@@ -348,7 +349,9 @@ local function mythicCinematic(cleanups)
 	Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.1) }, Tween.Back, Tween.Out)
 	Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.5 })
 	table.insert(cleanups, title.holder)
-	camera.CameraType = if oldType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else oldType
+	if camera.CameraType == Enum.CameraType.Scriptable then
+		VFX.releaseCamera(0.6) -- la caméra du joueur repart derrière le personnage, pas face à lui
+	end
 	table.insert(cleanups, function()
 		Lighting.ExposureCompensation = saved.ExposureCompensation
 	end)

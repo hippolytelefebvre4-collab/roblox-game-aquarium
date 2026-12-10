@@ -183,20 +183,21 @@ function VFX.fov(target: number, time: number)
 end
 
 -- Rend la main à la caméra du joueur (Custom) en fondant depuis le plan scripté actuel pendant time secondes.
--- La caméra Roblox repart de camera.CFrame : on la replace derrière le personnage (vers le lac), sinon elle garderait
--- l'angle du dernier plan (ex. face au personnage après le gros plan).
+-- La caméra Roblox repart de camera.CFrame : on la replace au-dessus de l'épaule droite (vers le lac, flotteur visible à
+-- côté du personnage, comme le plan du lancer), sinon elle garderait l'angle du dernier plan (ex. face au personnage).
 function VFX.releaseCamera(time: number)
 	local camera = workspace.CurrentCamera
 	local from = camera.CFrame
+	-- image calculée par la caméra Roblox, rendue avant son calcul suivant (pas de dérive vers le plan) ;
+	-- au départ, au-dessus de l'épaule. camera.CFrame reste le plan : un plan qui reprend la main tout de suite part de là.
+	local own: CFrame? = nil
 	local character = Players.LocalPlayer.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if hrp then
-		local focus = hrp.Position + Vector3.new(0, 1.5, 0)
-		camera.CFrame = CFrame.lookAt(focus - hrp.CFrame.LookVector * 12 + Vector3.new(0, 4, 0), focus)
+		own = CFrame.lookAt((hrp.CFrame * CFrame.new(4, 6, 10)).Position, hrp.Position + Vector3.new(0, 1.5, 0))
 	end
 	camera.CameraType = Enum.CameraType.Custom
 	local t0 = os.clock()
-	local own: CFrame? = nil -- image calculée par la caméra Roblox, rendue avant son calcul suivant (pas de dérive vers le plan)
 	local function stop()
 		RunService:UnbindFromRenderStep("VFXReleaseCameraPre")
 		RunService:UnbindFromRenderStep("VFXReleaseCamera")
