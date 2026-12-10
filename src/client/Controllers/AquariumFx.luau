@@ -10,8 +10,10 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
+local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
+local Odds = require(Shared.Odds)
 local Fish = require(script.Parent.Fish)
 local Hud = require(script.Parent.Hud)
 local Tween = require(script.Parent.Tween)
@@ -164,6 +166,75 @@ local function play(plotIndex: number, old: number, new: number)
 	Hud.setVisible(true)
 	AquariumFx.playing = false
 end
+
+---------------------------------------------------------------- Plongeon d'un poisson placé
+
+-- Bouton PLACER : le poisson plonge dans ton bassin (Fish.luau) et le revenu gagné s'affiche.
+-- Rare et plus : la caméra va voir le plongeon, puis rend la main. En dessous : pas de coupure (on en place souvent plusieurs d'affilée).
+local diveShot = false
+function AquariumFx.expectDive(species)
+	diveShot = GameConfig.RaritiesById[species.rarity].order >= GameConfig.RaritiesById.Rare.order and not AquariumFx.playing
+	Fish.diveDelay = if diveShot then 0.55 else 0.1
+	Fish.diveUntil = os.clock() + 3
+	return diveShot
+end
+
+-- « +X /s » qui monte au-dessus du bassin.
+local function incomeBillboard(at: Vector3, text: string)
+	local anchor = Instance.new("Part")
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch, anchor.Transparency = true, false, false, false, 1
+	anchor.Size = Vector3.one
+	anchor.CFrame = CFrame.new(at)
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(360, 90)
+	board.LightInfluence = 0
+	board.Parent = anchor
+	local label = UIKit.text(board, text, 70, { title = true, Size = UDim2.fromScale(1, 1), color = UIKit.IncomeGreen })
+	anchor.Parent = workspace
+	Tween.pop(label)
+	Tween.play(board, 1.6, { StudsOffsetWorldSpace = Vector3.new(0, 3, 0) }, Tween.Quad, Tween.Out)
+	Tween.play(label, 0.5, { TextTransparency = 1 }, Tween.Quad, Tween.In, 1.1)
+	task.delay(1.7, anchor.Destroy, anchor)
+end
+
+local function diveCinematic(plotIndex: number, info, gain: number)
+	AquariumFx.playing = true
+	local state = ReplicatedStorage.Plots:FindFirstChild(tostring(plotIndex))
+	local level = state and state:GetAttribute("Level") or 1
+	local size = Levels[level].tank
+	local center = Layout.tank(plotIndex, level)
+	Hud.setVisible(false)
+	local camera = workspace.CurrentCamera
+	local from = camera.CFrame
+	camera.CameraType = Enum.CameraType.Scriptable
+	local shot = CFrame.lookAt((center * CFrame.new(0, size.Y * 0.45, -(size.X * 0.7 + 3))).Position, (center * CFrame.new(0, size.Y * 0.2, 0)).Position)
+	UIKit.sound("whoosh", 1.3, 0.5)
+	animate(0.5, function(k)
+		camera.CFrame = from:Lerp(shot, TweenService:GetValue(k, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut))
+	end)
+	task.wait(0.75) -- le plongeon (Fish.luau) touche l'eau
+	VFX.lightPulse(center.Position, info.color, 30, 1)
+	UIKit.sound("reward", 1.2, 0.6)
+	incomeBillboard((center * CFrame.new(0, size.Y / 2 + 2, 0)).Position, "+" .. Format.rate(gain) .. " /s")
+	task.wait(1.1)
+	VFX.releaseCamera(0.5)
+	task.wait(0.5)
+	Hud.setVisible(true)
+	Hud.incomeGain(gain)
+	AquariumFx.playing = false
+end
+
+Fish.arrived.Event:Connect(function(info, plotIndex, species, entry)
+	local state = ReplicatedStorage.Plots:FindFirstChild(tostring(plotIndex))
+	local level = Levels[state and state:GetAttribute("Level") or 1] or Levels[1]
+	local gain = Odds.income({ Species = species.id, Weight = entry:GetAttribute("Weight") }) * level.income
+	if diveShot then
+		diveShot = false
+		task.spawn(diveCinematic, plotIndex, info, gain)
+	else
+		Hud.incomeGain(gain)
+	end
+end)
 
 -- Attend la fin de la cinématique demandée (au plus 15 s : si le serveur n'a pas changé le niveau, on ne bloque pas).
 function AquariumFx.wait()

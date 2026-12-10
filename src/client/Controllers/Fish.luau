@@ -34,6 +34,12 @@ local Fish = {}
 --   aside[plotIndex] = 0..1 : les poissons s'écartent vers les côtés (1) puis reviennent (0).
 Fish.volume = {}
 Fish.aside = {}
+-- Plongeon : jusqu'à diveUntil (os.clock), le prochain poisson ajouté à TON bassin y plonge d'en haut (posé par AquariumFx.expectDive).
+-- arrived(info, plotIndex, species, entry) est émis à son arrivée ; info.dive = instant où il quitte le point de départ.
+Fish.diveUntil = 0
+Fish.diveDelay = 0
+Fish.arrived = Instance.new("BindableEvent")
+local DIVE_TIME = 0.9
 function Fish.setLevel(plotIndex: number, level: number)
 	plotLevel[plotIndex] = level
 end
@@ -79,7 +85,37 @@ local function swimPosition(info, t: number): Vector3
 	return (center * CFrame.new(x * math.max(hx, 0), y * math.max(hy, 0) * 0.8, z * math.max(hz, 0))).Position
 end
 
+-- Trajet du plongeon : du dessus du bassin jusqu'à la position de nage, en accélérant, avec une petite cloche.
+local function divePosition(info, k: number): Vector3
+	local level = plotLevel[info.plotIndex] or 1
+	local center = Layout.tank(info.plotIndex, level)
+	local from = (center * CFrame.new(0, GameConfig.Aquarium.Levels[level].tank.Y / 2 + 3.5, 0)).Position
+	local to = swimPosition(info, info.dive + DIVE_TIME)
+	return from:Lerp(to, k * k) + Vector3.new(0, math.sin(k * math.pi) * 1, 0)
+end
+
 local function place(info, t: number)
+	if info.dive then
+		local k = (t - info.dive) / DIVE_TIME
+		if k < 1 then
+			k = math.max(k, 0)
+			local here, ahead = divePosition(info, k), divePosition(info, math.min(k + 0.05, 1))
+			FishModel.pose(info.rig, CFrame.lookAt(here, here + (ahead - here + Vector3.new(0, -1e-3, 0))), t + info.seed, 2)
+			-- entrée dans l'eau (haut de l'eau = haut du bassin - 0,8) : gerbe, son et bulles de la couleur de la rareté
+			local level = plotLevel[info.plotIndex] or 1
+			local surface = Layout.tank(info.plotIndex, level).Y + GameConfig.Aquarium.Levels[level].tank.Y / 2 - 0.8
+			if not info.splashed and here.Y < surface then
+				info.splashed = true
+				local at = Vector3.new(here.X, surface, here.Z)
+				VFX.splash(at, info.color, 0.8 + info.order * 0.15)
+				VFX.sound3D("splash", at, 1.1)
+				VFX.burst(here, { color = Color3.new(1, 1, 1), color2 = info.color, count = 8 + info.order * 3, speed = 3, size = 0.3, texture = "Bubble",
+					lifetime = 1.2, gravity = -3 })
+			end
+			return
+		end
+		info.dive = nil
+	end
 	local here = swimPosition(info, t)
 	local ahead = swimPosition(info, t + 0.3)
 	local dir = ahead - here
@@ -108,12 +144,22 @@ local function addFish(entry: Folder, plotIndex: number)
 	local rarity = GameConfig.RaritiesById[species.rarity]
 	addTrail(rig, rarity)
 	local info = { rig = rig, plotIndex = plotIndex, seed = seed % 1000, length = length, upright = FishModel.upright(rig),
-		rainbow = rarity.rainbow }
+		rainbow = rarity.rainbow, color = rarity.color, order = rarity.order }
+	local state = entry.Parent and entry.Parent.Parent
+	local diving = os.clock() < Fish.diveUntil and state and state:GetAttribute("OwnerUserId") == Players.LocalPlayer.UserId
+	if diving then
+		Fish.diveUntil = 0
+		info.dive = os.clock() + Fish.diveDelay
+	end
 	place(info, os.clock())
 	rig.model.Parent = folder
 	fishes[entry] = info
-	-- arrivée : petit pop d'échelle et bulles
-	VFX.burst(rig.parts[1].Position, { color = Color3.fromRGB(180, 230, 255), count = 10, speed = 4, size = 0.3, texture = "Bubble", lifetime = 1 })
+	if diving then
+		Fish.arrived:Fire(info, plotIndex, species, entry)
+	else
+		-- arrivée : bulles
+		VFX.burst(rig.parts[1].Position, { color = Color3.fromRGB(180, 230, 255), count = 10, speed = 4, size = 0.3, texture = "Bubble", lifetime = 1 })
+	end
 end
 
 local function removeFish(entry: Folder)

@@ -27,6 +27,7 @@ DataService.Template = {
 	Aquarium = { Level = 1, Fish = {} }, -- Fish = liste d'uid placés (ils restent dans Inventory)
 	LastOnline = 0,
 	Stats = { Caught = 0, Sold = 0, BestOneIn = 0 },
+	Species = {}, -- [id d'espèce] = true : espèces déjà pêchées (collection, objectif « nouvelle espèce »)
 	Tutorial = 1, -- étape des 3 premières minutes (GameConfig.Tutorial), Done = terminé ou passé
 }
 
@@ -75,6 +76,15 @@ local function sanitize(data)
 		end
 	end
 	data.Aquarium.Fish = placed
+	-- collection : espèces connues, au moins celles du sac (profils d'avant la collection)
+	for id in data.Species do
+		if not GameConfig.FishById[id] then
+			data.Species[id] = nil
+		end
+	end
+	for _, fish in data.Inventory do
+		data.Species[fish.Species] = true
+	end
 	data.Aquarium.Level = math.clamp(math.floor(tonumber(data.Aquarium.Level) or 1), 1, #GameConfig.Aquarium.Levels)
 	for id in data.Rods do
 		if not GameConfig.RodsById[id] then

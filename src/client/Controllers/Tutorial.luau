@@ -247,6 +247,8 @@ local function run()
 end
 
 -- Après le tutoriel : le prochain achat (canne ou aquarium, le moins cher des deux), avec l'avancement en pièces.
+-- Tant que cet achat est loin (moins de DISCOVER_BELOW du prix), la collection prend le relais : une prise peut la faire avancer.
+local DISCOVER_BELOW = 0.35
 local function nextObjective()
 	local data = State.data
 	if not data or step() < T.Done then
@@ -262,6 +264,11 @@ local function nextObjective()
 	local level = GameConfig.Aquarium.Levels[data.Aquarium.Level + 1]
 	if level and (not best or level.price < best) then
 		best, text = level.price, "Agrandis ton aquarium (niv. " .. (data.Aquarium.Level + 1) .. ")"
+	end
+	local known = Util.count(data.Species or {})
+	if known < #GameConfig.Fish and (not best or data.Coins < best * DISCOVER_BELOW) then
+		Hud.setObjective("Découvre une nouvelle espèce", known, #GameConfig.Fish)
+		return
 	end
 	Hud.setObjective(text, if best then math.min(math.floor(data.Coins), best) else 0, best or 1)
 end

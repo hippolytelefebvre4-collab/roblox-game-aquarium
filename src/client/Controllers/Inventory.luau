@@ -9,6 +9,7 @@ local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Net = require(Shared.Net)
 local Odds = require(Shared.Odds)
+local AquariumFx = require(script.Parent.AquariumFx)
 local Hud = require(script.Parent.Hud)
 local Preview = require(script.Parent.Preview)
 local State = require(script.Parent.State)
@@ -69,10 +70,14 @@ local placeButton = UIKit.button(actionBar, { text = "PLACER DANS L'AQUARIUM", t
 			return
 		end
 		local placed = table.find(data.Aquarium.Fish, uid) ~= nil
+		local fish = data.Inventory[uid]
+		local shot = not placed and fish and AquariumFx.expectDive(GameConfig.FishById[fish.Species])
 		local response = Net.request(if placed then "RemoveFish" else "PlaceFish", uid)
 		if UIKit.check(response) then
 			if not placed then
-				Inventory.onPlaced(uid)
+				if shot then
+					window:close() -- la caméra va voir le plongeon (AquariumFx)
+				end
 			else
 				UIKit.notify("Poisson rangé dans le sac.", "success", { icon = "Bag" })
 			end
@@ -221,11 +226,6 @@ end
 State.watch(function()
 	refresh(false)
 end)
-
--- Appelé après qu'un poisson a été placé (remplacé par l'animation de plongée, voir AquariumFx).
-function Inventory.onPlaced(_uid: string)
-	UIKit.notify("Poisson placé dans ton aquarium !", "success", { icon = "Aquarium" })
-end
 
 function Inventory.open(uid: string?)
 	selected = uid

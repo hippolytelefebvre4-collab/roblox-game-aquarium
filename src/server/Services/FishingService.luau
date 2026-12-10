@@ -106,9 +106,25 @@ Net.handle("Reel", function(player, token, success)
 	if session.tutorial and data.Tutorial == session.tutorial then
 		data.Tutorial += 1 -- 1re prise -> 2e prise garantie -> retour au village
 	end
+	local discovered = not data.Species[fish.Species]
+	data.Species[fish.Species] = true
 	DataService.changed(player)
 	-- les autres joueurs voient la gerbe et le flash (chacun calcule le point d'eau depuis le personnage du pêcheur)
 	Net.fireAll("CatchFx", player, session.species.rarity)
+	-- après la séquence de prise : nouvelle espèce pour le pêcheur, annonce des belles prises (Épique et plus) aux autres
+	local rarity = GameConfig.RaritiesById[session.species.rarity]
+	task.delay(GameConfig.revealLength(rarity.id) + 0.5, function()
+		if discovered and player.Parent then
+			Net.notify(player, string.format("Nouvelle espèce : %s ! (%d / %d)", session.species.name, Util.count(data.Species), #GameConfig.Fish), "success")
+		end
+		if rarity.order >= GameConfig.RaritiesById.Epic.order then
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					Net.notify(other, string.format("%s a pêché un poisson %s : %s !", player.DisplayName, rarity.name, session.species.name), "reward")
+				end
+			end
+		end
+	end)
 	return {
 		ok = true,
 		caught = true,

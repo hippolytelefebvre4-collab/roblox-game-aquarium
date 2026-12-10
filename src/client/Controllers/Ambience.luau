@@ -162,14 +162,39 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
--- Musique d'ambiance
-if Audio.Music ~= 0 then
-	local music = Instance.new("Sound")
-	music.SoundId = "rbxassetid://" .. Audio.Music
-	music.Looped = true
-	music.Volume = Audio.MusicVolume
-	music.Parent = SoundService
-	music:Play()
-end
+-- Fond sonore continu : musique douce + nature (grillons partout, clapotis au lac), en fondu selon la zone du joueur.
+-- Ambience.swell (0-1, posé par RarityReveal) : pendant une prise Rare et plus, la musique monte et la nature se retire.
+local Ambience = { swell = 0 }
+local Layout = require(Shared.Layout)
 
-return {}
+local function loop(id: number): Sound?
+	if id == 0 then
+		return nil
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxassetid://" .. id
+	sound.Looped = true
+	sound.Volume = 0
+	sound.Parent = SoundService
+	sound:Play()
+	return sound
+end
+local music, crickets, water = loop(Audio.Music), loop(Audio.Crickets), loop(Audio.Water)
+local swell = 0
+RunService.Heartbeat:Connect(function(dt)
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local lake = hrp ~= nil and Layout.zoneAt(hrp.Position) == "Lake"
+	swell += (Ambience.swell - swell) * math.min(dt * 3, 1)
+	local k = math.min(dt * 1.5, 1) -- fondu d'environ 1 s au passage du portail
+	local nature = 1 - swell * 0.7
+	local function fade(sound: Sound?, target: number)
+		if sound then
+			sound.Volume += (target - sound.Volume) * k
+		end
+	end
+	fade(music, Audio.MusicVolume * (1 + swell))
+	fade(crickets, Audio.CricketsVolume[if lake then 2 else 1] * nature)
+	fade(water, (if lake then Audio.WaterVolume else 0) * nature)
+end)
+
+return Ambience

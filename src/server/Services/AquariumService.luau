@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
@@ -280,7 +281,7 @@ function AquariumService.refreshSign(player: Player)
 	local plot = byPlayer[player]
 	local data = DataService.get(player)
 	if plot and data then
-		plot.sign.Text = string.format("Aquarium de %s · Niv. %d", player.DisplayName, data.Aquarium.Level)
+		plot.sign.Text = string.format("Aquarium de %s · Niv. %d\n+%s /s", player.DisplayName, data.Aquarium.Level, Format.rate(Odds.aquariumIncome(data)))
 	end
 end
 
@@ -291,6 +292,7 @@ function AquariumService.publish(player: Player)
 	if not plot or not data then
 		return
 	end
+	AquariumService.refreshSign(player) -- le revenu du panneau suit les poissons placés
 	local wanted = {}
 	for _, uid in data.Aquarium.Fish do
 		wanted[uid] = data.Inventory[uid]

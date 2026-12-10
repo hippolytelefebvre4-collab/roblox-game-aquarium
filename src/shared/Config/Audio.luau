@@ -8,8 +8,13 @@ local COINS = "rbxassetid://93529351909119"
 local SPLASH = "rbxasset://sounds/impact_water.mp3"
 
 return {
-	Music = 0, -- musique d'ambiance de nuit (0 = aucune)
-	MusicVolume = 0.25,
+	-- Fond sonore continu (Controllers/Ambience), 0 = aucun. Creator Store, gratuits (DistroKid, Pro Sound Effects).
+	Music = 111095289287774, -- « Whispering Stars », musique douce de nuit
+	MusicVolume = 0.18, -- doublé pendant une prise Rare et plus
+	Crickets = 9112764573, -- grillons de nuit, boucle
+	CricketsVolume = { 0.15, 0.3 }, -- village, lac
+	Water = 9120570701, -- clapotis sous le ponton, boucle
+	WaterVolume = 0.35, -- au lac seulement
 	Sounds = {
 		click = { id = CLICK, volume = 0.5 },
 		hover = { id = CLICK, pitch = 1.6, volume = 0.15 },

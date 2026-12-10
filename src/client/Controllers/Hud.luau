@@ -146,6 +146,13 @@ function Hud.incomeTick()
 	end)
 end
 
+-- Revenu gagné (poisson placé) : « +X /s » vert qui monte au-dessus de la barre Revenu.
+function Hud.incomeGain(amount: number)
+	VFX.floatText(incomeItem, "+" .. Format.rate(amount) .. " /s", UIKit.IncomeGreen, UDim2.fromOffset(190, -36), 46)
+	Tween.punch(incomeCircle, 1.3, 0.3)
+	UIKit.sound("coin", 1.1)
+end
+
 ---------------------------------------------------------------- Bandeau OBJECTIF
 
 -- Violet, centré en haut : icône poisson, « OBJECTIF » (or), texte LuckiestGuy, pilule de progression « 1 / 3 ».

@@ -327,6 +327,33 @@ function RodModel.build(rodId: string, at: CFrame?): Model
 	local model = Instance.new("Model")
 	model.Name = rod.id
 	BUILD[rod.id](model, rod)
+	-- cannes chères (Néon et au-delà) : aura visible de loin, plus forte à chaque palier — étincelles de la couleur de la canne
+	-- qui montent le long du blank et lueur qui éclaire le joueur (la canne en main est construite par le serveur : tout le monde la voit)
+	local tier = rod.order - 3
+	local handle = model:FindFirstChild("Handle") :: BasePart?
+	if tier > 0 and handle then
+		local aura = Instance.new("Attachment")
+		aura.Name = "Aura"
+		aura.CFrame = handle.CFrame:ToObjectSpace(CFrame.new(0, TIP_Y * 0.6, 0))
+		aura.Parent = handle
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "AuraSparks"
+		sparks.Texture = GameConfig.texture("Sparkle")
+		sparks.Color = ColorSequence.new(rod.glow, rod.color2)
+		sparks.LightEmission, sparks.LightInfluence = 1, 0
+		sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.3 + tier * 0.1), NumberSequenceKeypoint.new(1, 0) })
+		sparks.Lifetime = NumberRange.new(1.2, 2)
+		sparks.Speed = NumberRange.new(0.5, 1.5)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Acceleration = Vector3.new(0, 1.5, 0)
+		sparks.Drag = 1
+		sparks.Rate = 6 + tier * 5
+		sparks.Parent = aura
+		local light = Instance.new("PointLight")
+		light.Name = "AuraLight"
+		light.Color, light.Range, light.Brightness, light.Shadows = rod.glow, 8 + tier * 3, 1.2 + tier * 0.3, false
+		light.Parent = aura
+	end
 	model.PrimaryPart = model:FindFirstChild("Handle")
 	model:SetAttribute("Rod", rod.id)
 	if at then

@@ -403,6 +403,8 @@ function RarityReveal.play(result, ctx)
 	stage.Visible = true
 	Hud.setVisible(false)
 	canSkip = fx.skip == true
+	local Ambience = require(script.Parent.Ambience)
+	Ambience.swell = if shots then 1 else 0 -- Rare et plus : la musique monte
 
 	-- tout ce qui sera remis comme avant
 	local scene = { items = {}, lights = {}, fov = camera.FieldOfView, exposure = Lighting.ExposureCompensation }
@@ -552,6 +554,7 @@ function RarityReveal.play(result, ctx)
 	canSkip = false
 	stage.Visible = false
 	Hud.setVisible(true)
+	Ambience.swell = 0
 	if choice == "keep" then
 		task.delay(0.3, flyToBag, cardCenter) -- le temps que la barre du HUD revienne
 	end
