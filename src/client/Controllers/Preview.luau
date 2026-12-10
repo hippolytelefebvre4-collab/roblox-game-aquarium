@@ -24,7 +24,8 @@ local function viewport(parent: Instance, props)
 end
 
 -- Poisson de profil. spin : tourne lentement et ondule.
-function Preview.fish(parent: Instance, speciesId: string, spin: boolean?, props)
+-- spin : true = balancement, "turn" = tour complet (révélations Rare et plus).
+function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "turn")?, props)
 	local species = GameConfig.FishById[speciesId]
 	local vp, camera = viewport(parent, props)
 	local rig = FishModel.build(species, 4)
@@ -38,7 +39,11 @@ function Preview.fish(parent: Instance, speciesId: string, spin: boolean?, props
 	local dist = fit / 2 / math.tan(math.rad(15)) / 0.75
 	local dir = if flat then Vector3.new(1, 1.1, 0).Unit else Vector3.new(1, 0.15, 0).Unit
 	camera.CFrame = CFrame.lookAt(dir * dist, Vector3.zero)
-	if spin then
+	if spin == "turn" then
+		Tween.every(vp, function(t)
+			FishModel.pose(rig, CFrame.Angles(0, angle + t * 1.4, math.sin(t * 1.5) * 0.1), t, 0.8)
+		end)
+	elseif spin then
 		-- balancement de ±35° plutôt qu'un tour complet : de face, un poisson n'est plus qu'une tache
 		Tween.every(vp, function(t)
 			FishModel.pose(rig, CFrame.Angles(0, angle + math.sin(t * 0.9) * 0.6, math.sin(t * 1.5) * 0.1), t, 0.8)

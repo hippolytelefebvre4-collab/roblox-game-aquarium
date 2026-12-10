@@ -111,10 +111,10 @@ end
 
 -- Compteur « 1 sur X » : environ 80 % de la largeur de l'écran, défile en montant avec sauts d'échelle et « tic »,
 -- s'arrête sur la vraie valeur avec un gros saut (1,45 -> 1), un flash bref et un anneau.
-local function oneInCounter(oneIn: number, rarity, duration: number, backdrop: GuiObject)
+local function oneInCounter(oneIn: number, rarity, duration: number, backdrop: GuiObject, y: number)
 	local width = UIKit.Base.X * 0.8
 	-- 480 de haut : un nombre court grandit jusqu'à remplir la largeur (TextScaled garde les proportions)
-	local glitch = glitchText(stage, "1 SUR 1", width, 480, if rarity.rainbow then "rainbow" else rarity.color, 0.42)
+	local glitch = glitchText(stage, "1 SUR 1", width, 480, if rarity.rainbow then "rainbow" else rarity.color, y)
 	glitch.holder.Size = UDim2.new(0.8, 0, 0, 480) -- 80 % de l'écran réel (la base 1920 est réduite sur les écrans très larges)
 	local scale = Tween.scaleOf(glitch.holder)
 	Tween.pop(glitch.holder, 0, 1.3)
@@ -168,7 +168,7 @@ local function fishCard(result, autoKeep: number?, y: number)
 	make("UIScale", { Scale = 1.5 }, holder)
 	local card = UIKit.fishCard(holder, { species = species, weight = result.weight, value = result.value, slots = GameConfig.slotsOf(species),
 		view = function(frame)
-			Preview.fish(frame, result.species, true)
+			Preview.fish(frame, result.species, if GameConfig.RaritiesById[species.rarity].order >= 3 then "turn" else true)
 		end })
 	Tween.pop(holder, 0, 1.15)
 	UIKit.sound("reveal", 1, 0.7)
@@ -212,6 +212,32 @@ local function fishCard(result, autoKeep: number?, y: number)
 		UIKit.notify(species.name .. " rangé dans le sac !", "success", { icon = "Bag" })
 	end
 	return choice
+end
+
+---------------------------------------------------------------- Gros plan
+
+-- Gros plan de face sur le personnage, qui avance doucement de 7 à 5 studs (references/ref3-rarete s13-s14).
+-- Le personnage est cadré dans le tiers gauche de l'écran : la carte du poisson, au centre, ne le cache pas.
+-- Renvoie la fonction qui rend la main à la caméra du joueur.
+local function closeUp(hrp: BasePart): () -> ()
+	local camera = workspace.CurrentCamera
+	local from = camera.CFrame
+	camera.CameraType = Enum.CameraType.Scriptable
+	local base = hrp.CFrame
+	local focus = (base * CFrame.new(-3, 1.3, 0)).Position -- vu de face, -X est à droite du personnage : il passe à gauche
+	local t0 = os.clock()
+	local conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		local eye = (base * CFrame.new(1.4, 1.6, -(7 - math.min(t / 3, 1) * 2))).Position -- -Z : devant le personnage
+		local k = math.min(t / 0.3, 1)
+		camera.CFrame = from:Lerp(CFrame.lookAt(eye, focus), k * k * (3 - 2 * k))
+	end)
+	return function()
+		conn:Disconnect()
+		if camera.CameraType == Enum.CameraType.Scriptable then
+			VFX.releaseCamera(0.6, true)
+		end
+	end
 end
 
 ---------------------------------------------------------------- Mythique
@@ -283,8 +309,9 @@ local function mythicCinematic(cleanups)
 
 	-- caméra qui fait le tour du personnage (rayon 8, 3 s)
 	local camera = workspace.CurrentCamera
-	local startCf = camera.CFrame
 	camera.CameraType = Enum.CameraType.Scriptable
+	-- on arrive du plan de la prise, tourné vers le lac : demi-tour impossible à fondre proprement, coupe masquée par un flash
+	VFX.flash(Color3.new(1, 1, 1), 0.3)
 	local t0 = os.clock()
 	local startAngle = math.atan2(camera.CFrame.Position.X - center.X, camera.CFrame.Position.Z - center.Z)
 	local camConn = RunService.RenderStepped:Connect(function()
@@ -293,8 +320,7 @@ local function mythicCinematic(cleanups)
 		local a = startAngle + eased * math.pi * 2
 		local focus = hrp.Position + Vector3.new(0, 1.5, 0)
 		local orbit = CFrame.lookAt(focus + Vector3.new(math.sin(a) * 8, 2.5 - k * 1.2, math.cos(a) * 8), focus)
-		local blend = math.min((os.clock() - t0) / 0.4, 1) -- rejoint l'orbite depuis la caméra du joueur en 0,4 s
-		camera.CFrame = startCf:Lerp(orbit, blend * blend * (3 - 2 * blend))
+		camera.CFrame = orbit
 	end)
 	UIKit.sound("boom", 0.6, 1)
 	VFX.shake(Effects.Mythic.shake)
@@ -325,7 +351,9 @@ local function mythicCinematic(cleanups)
 	Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.1) }, Tween.Back, Tween.Out)
 	Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.5 })
 	table.insert(cleanups, title.holder)
-	VFX.releaseCamera(0.6)
+	if camera.CameraType == Enum.CameraType.Scriptable then
+		VFX.releaseCamera(0.6, true) -- la caméra du joueur repart au-dessus de l'épaule, pas face au personnage
+	end
 	table.insert(cleanups, function()
 		Lighting.ExposureCompensation = saved.ExposureCompensation
 	end)
@@ -363,6 +391,21 @@ function RarityReveal.play(result)
 
 	if fx.cinematic then
 		mythicCinematic(cleanups)
+	end
+
+	-- Rare et plus : aura, gros plan sur le personnage, puis impact (silhouette noire sur blanc) juste avant la teinte (fx.flash)
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local stopAura = nil
+	if fx.aura and not fx.cinematic and character then
+		stopAura = VFX.aura(character, rarity.color, rarity.rainbow)
+	end
+	if fx.closeup and not fx.cinematic and character and hrp then
+		table.insert(cleanups, closeUp(hrp))
+		wait_(0.35)
+		VFX.silhouette(character, 0.16)
+		UIKit.sound("boom", 1, 0.6 + rarity.order * 0.06)
+		wait_(0.16)
 	end
 
 	-- couches de fond plein écran : voile, halo, rayons, étincelles
@@ -404,10 +447,6 @@ function RarityReveal.play(result)
 			VFX.timeScale = 1
 		end)
 	end
-	local stopAura = nil
-	if fx.aura and not fx.cinematic and player.Character then
-		stopAura = VFX.aura(player.Character, rarity.color, rarity.rainbow)
-	end
 	if fx.sparkles then
 		VFX.sparkles2D(backdrop, rarity.color:Lerp(Color3.new(1, 1, 1), 0.3), fx.sparkles, 520, math.max(fx.counter, 1))
 	end
@@ -429,11 +468,12 @@ function RarityReveal.play(result)
 			Tween.play(title.holder, 0.3, { Position = UDim2.fromScale(0.5, 0.08) }, Tween.Back, Tween.Out)
 			Tween.play(Tween.scaleOf(title.holder), 0.3, { Scale = 0.55 })
 		end
-		local counter = oneInCounter(result.oneIn, rarity, fx.counter, backdrop)
+		-- avec un titre (LÉGENDAIRE !, MYTHIQUE !) en haut, le compteur descend : ses sauts d'échelle (×1,45) le chevauchaient
+		local counter = oneInCounter(result.oneIn, rarity, fx.counter, backdrop, if title or fx.cinematic then 0.52 else 0.42)
 		table.insert(cleanups, counter.holder)
 		VFX.sparkles2D(backdrop, Color3.new(1, 1, 1), 12, 700, 0.6)
 		wait_(0.6)
-		Tween.play(counter.holder, 0.35, { Position = UDim2.fromScale(0.5, if title or fx.cinematic then 0.22 else 0.15) }, Tween.Back, Tween.Out)
+		Tween.play(counter.holder, 0.35, { Position = UDim2.fromScale(0.5, if title or fx.cinematic then 0.27 else 0.15) }, Tween.Back, Tween.Out)
 		Tween.play(Tween.scaleOf(counter.holder), 0.35, { Scale = 0.42 }, Tween.Back, Tween.Out)
 	end
 
