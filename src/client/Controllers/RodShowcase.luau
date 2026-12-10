@@ -40,31 +40,43 @@ local function newPart(props)
 	return p
 end
 
--- Reflets de lumière ondulants (image caustics) sur une face de part : deux couches qui glissent en sens contraires,
--- dans une CanvasGroup (bords arrondis si round, dégradé vers le haut si fadeUp). Renvoie la CanvasGroup.
+-- Reflets de lumière ondulants (image caustics) sur une face de part : deux couches qui bougent en sens contraires.
+-- round : disque (les couches tournent) ; fadeUp : dégradé vers le haut (les couches glissent à l'horizontale) ;
+-- sinon les couches glissent en diagonale dans un cadre qui les découpe.
+-- Pas de CanvasGroup : dans une SurfaceGui, Roblox peut l'afficher sans sa couleur, sa transparence ni sa découpe
+-- (constaté en Studio : murs blancs opaques deux fois plus grands que les socles). Tout est donc réglé sur chaque image.
 local CAUSTICS_TILE = 128
 local function caustics(part: BasePart, face: Enum.NormalId, color: Color3, transparency: number, round: boolean?, fadeUp: boolean?)
 	local gui = make("SurfaceGui", { Face = face, LightInfluence = 0, Brightness = 2, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
 		CanvasSize = Vector2.new(256, 256) }, part)
-	local group = make("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, GroupTransparency = transparency, GroupColor3 = color }, gui)
-	if round then
-		UIKit.corner(group, 128)
-	end
-	if fadeUp then
-		make("UIGradient", { Rotation = -90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) }, group)
-	end
+	local clip = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true }, gui)
 	local layers = {}
 	for i = 1, 2 do
-		layers[i] = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Caustics"), ScaleType = Enum.ScaleType.Tile,
-			TileSize = UDim2.fromOffset(CAUSTICS_TILE * (1 + i * 0.3), CAUSTICS_TILE * (1 + i * 0.3)), Size = UDim2.new(1, CAUSTICS_TILE * 2, 1, CAUSTICS_TILE * 2),
-			ImageTransparency = 0.25 * (i - 1) }, group)
+		local tile = CAUSTICS_TILE * (1 + i * 0.3)
+		local layer = make("ImageLabel", { BackgroundTransparency = 1, Image = GameConfig.texture("Caustics"), ScaleType = Enum.ScaleType.Tile,
+			TileSize = UDim2.fromOffset(tile, tile), ImageColor3 = color, ImageTransparency = 1 - (1 - transparency) * (1 - 0.25 * (i - 1)),
+			Size = if round then UDim2.fromScale(1, 1) elseif fadeUp then UDim2.new(1, tile, 1, 0) else UDim2.new(1, tile, 1, tile) }, clip)
+		if round then
+			UIKit.corner(layer, 128)
+		elseif fadeUp then
+			make("UIGradient", { Rotation = -90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) },
+				layer)
+		end
+		layers[i] = layer
 	end
 	Tween.every(part, function(t)
-		local tile = CAUSTICS_TILE
-		layers[1].Position = UDim2.fromOffset(-(t * 14 % (tile * 1.3)), -(t * 9 % (tile * 1.3)))
-		layers[2].Position = UDim2.fromOffset(-((-t * 11) % (tile * 1.6)), -(t * 16 % (tile * 1.6)))
+		local a, b = CAUSTICS_TILE * 1.3, CAUSTICS_TILE * 1.6
+		if round then
+			layers[1].Rotation = t * 6
+			layers[2].Rotation = -t * 4
+		elseif fadeUp then
+			layers[1].Position = UDim2.fromOffset(-(t * 14 % a), 0)
+			layers[2].Position = UDim2.fromOffset(-((-t * 11) % b), 0)
+		else
+			layers[1].Position = UDim2.fromOffset(-(t * 14 % a), -(t * 9 % a))
+			layers[2].Position = UDim2.fromOffset(-((-t * 11) % b), -(t * 16 % b))
+		end
 	end)
-	return group
 end
 
 -- Construit la présentation au-dessus d'un point au sol. Renvoie { model, rod, ring, base, spin, stop }.
