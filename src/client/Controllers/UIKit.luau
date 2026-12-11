@@ -770,7 +770,8 @@ function UIKit.window(opts)
 		openId += 1
 		local myId = openId
 		UIKit.sound("open")
-		-- 1) fond flouté et assombri en 0,2 s ; 2) échelle 0 -> 1,1 -> 1 avec inclinaison −6° -> −1,5°
+		-- 1) fond flouté et assombri en 0,2 s ; 2) échelle 0 -> 1,1 -> 1 avec inclinaison −6° -> 0°
+		-- (à plat une fois ouverte : Roblox ignore ClipsDescendants sous un ancêtre tourné, la grille débordait)
 		dim.Visible = true
 		Tween.play(dim, 0.2, { BackgroundTransparency = 0.45 })
 		Tween.play(blur, 0.2, { Size = 16 })
@@ -782,7 +783,7 @@ function UIKit.window(opts)
 				return
 			end
 			Tween.play(scale, 0.22, { Scale = 1.1 }, Tween.Back, Tween.Out)
-			Tween.play(holder, 0.34, { Rotation = -1.5 }, Tween.Back, Tween.Out)
+			Tween.play(holder, 0.34, { Rotation = 0 }, Tween.Back, Tween.Out)
 			task.delay(0.22, function()
 				if self.open_ and openId == myId then
 					Tween.play(scale, 0.12, { Scale = 1 })
@@ -1003,7 +1004,7 @@ end
 
 -- Notification bleue inclinée en haut à droite (icône + texte LuckiestGuy), empilées.
 -- opts facultatif : { icon = "Rod", time = 3, buttons = { { text, color, onClick } } }
-local stack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -40, 0, 170), Size = UDim2.fromOffset(560, 600),
+local stack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -64, 0, 170), Size = UDim2.fromOffset(560, 600),
 	BackgroundTransparency = 1 }, UIKit.top)
 local notes = {}
 local KINDS = { info = "blue", success = "green", warning = "orange", reward = "orange", error = "red" }
@@ -1025,7 +1026,7 @@ function UIKit.notify(text: string, kind: string?, opts)
 	if iconName then
 		UIKit.icon(body, iconName, 76, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(50, 46), Rotation = -12 })
 	end
-	UIKit.text(body, text, 30, { title = true, Position = UDim2.fromOffset(if iconName then 96 else 20, 10), Size = UDim2.new(1, if iconName then -112 else -40, 0, 72),
+	UIKit.text(body, text, 30, { title = true, Position = UDim2.fromOffset(if iconName then 96 else 20, 10), Size = UDim2.new(1, if iconName then -128 else -48, 0, 72),
 		TextWrapped = true, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left })
 	if opts.buttons then
 		for i, b in opts.buttons do

@@ -40,10 +40,10 @@ local SPECS = {
 	LeafySeadragon = { kind = "seahorse", leafy = true },
 	BabyKraken = { kind = "octopus", accent = c(255, 120, 200), big = true },
 	CelestialManta = { kind = "ray", manta = true, accent = c(255, 255, 200), stars = true },
-	PearlLeviathan = { kind = "serpent", accent = c(200, 230, 255), pearly = true },
+	PearlLeviathan = { kind = "serpent", accent = c(140, 120, 255), pearly = true, horns = true },
 	EmberFish = { kind = "fish", w = 0.34, h = 0.5, accent = c(255, 220, 80), dots = true, fin = c(255, 60, 20) },
 	MagmaSalamander = { kind = "serpent", accent = c(255, 180, 40) },
-	LavaDragon = { kind = "serpent", accent = c(255, 140, 20) },
+	LavaDragon = { kind = "serpent", accent = c(255, 140, 20), horns = true },
 }
 
 ---------------------------------------------------------------- Construction
@@ -279,21 +279,29 @@ function KINDS.jelly(b, s)
 	end
 end
 
+-- Pieuvre : manteau dressé au-dessus de la tête, huit tentacules qui pendent et se recourbent vers l'extérieur
+-- (couchés vers l'arrière et passés en Neon par la rareté, ils faisaient une coquille d'escargot sur un pied jaune).
 function KINDS.octopus(b, s)
 	local color = b.color
 	local k = if s.big then 1.15 else 1
-	b:add("ball", Vector3.new(0.6, 0.65, 0.7) * k, CFrame.new(0, 0.2, 0.15), color, "skin")
-	b:add("ball", Vector3.new(0.5, 0.35, 0.45) * k, CFrame.new(0, -0.05, -0.1), color, "skin")
-	for i, spot in { { -0.15, 0.4, 0.1 }, { 0.18, 0.3, 0.3 }, { 0, 0.45, 0.35 } } do
-		b:add("ball", Vector3.new(0.12, 0.1, 0.12) * k, CFrame.new(spot[1], spot[2], spot[3] - 0.05) * CFrame.new(0, 0, -0.18), s.accent, "detail")
+	b:add("ball", Vector3.new(0.55, 0.8, 0.6) * k, CFrame.new(0, 0.32 * k, 0.1) * CFrame.Angles(math.rad(-20), 0, 0), color, "skin")
+	b:add("ball", Vector3.new(0.5, 0.42, 0.46) * k, CFrame.new(0, -0.02, -0.04), color, "skin")
+	for _, spot in { { -0.16, 0.42, 0.02 }, { 0.17, 0.3, 0.12 }, { 0.02, 0.58, 0.16 }, { -0.1, 0.22, 0.24 } } do
+		b:add("ball", Vector3.new(0.1, 0.1, 0.1) * k, CFrame.new(spot[1] * k, spot[2] * k, spot[3] * k), s.accent, "detail")
 	end
-	for i = 1, 6 do
-		local a = (i - 0.5) / 6 * math.pi * 2
-		local x, z = math.cos(a) * 0.22, math.sin(a) * 0.22
-		b:add("ball", Vector3.new(0.11, 0.11, 0.6) * k, CFrame.new(x, -0.2, z + 0.25) * CFrame.Angles(math.rad(-25), a * 0.3, 0),
-			darker(color, 0.05), "fin", { joint = Vector3.new(x, -0.15, z), axis = "X", amp = 0.35, phase = i * 1.1 })
+	local tip = lighter(color, 0.15)
+	for i = 1, 8 do
+		local a = (i - 0.5) / 8 * math.pi * 2
+		local r = Vector3.new(math.cos(a), 0, math.sin(a))
+		local tilt = Vector3.new(math.sin(a), 0, -math.cos(a)) -- axe qui fait partir le bas du tentacule vers l'extérieur
+		local base = r * 0.17 * k + Vector3.new(0, -0.16, -0.02)
+		local wiggle = { joint = base, axis = "X", amp = 0.22, phase = i * 0.8 }
+		b:add("ball", Vector3.new(0.11, 0.42, 0.11) * k, CFrame.new(base + r * 0.07 + Vector3.new(0, -0.18 * k, 0)) * CFrame.fromAxisAngle(tilt, -0.4),
+			color, "skin", wiggle)
+		b:add("ball", Vector3.new(0.08, 0.24, 0.08) * k, CFrame.new(base + r * 0.2 * k + Vector3.new(0, -0.38 * k, 0)) * CFrame.fromAxisAngle(tilt, -1.1),
+			tip, "skin", wiggle)
 	end
-	face(b, 0.17 * k, 0.05, -0.32 * k, 0.15 * k, false)
+	face(b, 0.16 * k, 0.04, -0.24 * k, 0.17 * k, false)
 end
 
 function KINDS.seahorse(b, s)
@@ -404,18 +412,27 @@ end
 function KINDS.serpent(b, s)
 	local color = b.color
 	-- corps en segments qui ondulent en vague
-	local n = 5
+	-- (plus épais qu'avant, et bagué de la couleur d'accent : blanc sur blanc, le Léviathan ressemblait à une larve)
+	local n = 6
 	for i = 1, n do
 		local t = (i - 1) / (n - 1)
-		local r = 0.3 - t * 0.17
-		local seg = b:add("ball", Vector3.new(r, r * 1.05, 0.28), CFrame.new(0, 0, -0.32 + t * 0.85), if i % 2 == 0 then lighter(color, 0.12) else color,
+		local r = 0.36 - t * 0.2
+		local seg = b:add("ball", Vector3.new(r, r * 1.1, 0.26), CFrame.new(0, 0, -0.32 + t * 0.85), if i % 2 == 0 then color:Lerp(s.accent, if s.pearly then 0.65 else 0.35) else color,
 			"skin", { joint = Vector3.new(0, 0, -0.32 + t * 0.85 - 0.25), axis = "Y", amp = 0.06 + t * 0.25, phase = -t * 2.5 })
 		if s.pearly then
 			seg.Reflectance = 0.25
 		end
 	end
-	-- tête
-	b:add("ball", Vector3.new(0.3, 0.28, 0.32), CFrame.new(0, 0.03, -0.5), color, "skin")
+	-- tête et museau
+	b:add("ball", Vector3.new(0.34, 0.32, 0.34), CFrame.new(0, 0.03, -0.5), color, "skin")
+	b:add("ball", Vector3.new(0.2, 0.16, 0.2), CFrame.new(0, -0.03, -0.64), color, "skin")
+	if s.horns then -- cornes couchées vers l'arrière et barbillons
+		for _, side in { -1, 1 } do
+			b:add("ball", Vector3.new(0.06, 0.06, 0.26), CFrame.new(side * 0.1, 0.2, -0.42) * CFrame.Angles(math.rad(30), math.rad(side * 15), 0), s.accent, "detail")
+			b:add("ball", Vector3.new(0.025, 0.025, 0.3), CFrame.new(side * 0.13, -0.08, -0.6) * CFrame.Angles(math.rad(-15), math.rad(side * 40), 0), s.accent,
+				"fin", { joint = Vector3.new(side * 0.08, -0.06, -0.68), axis = "Y", amp = 0.25, phase = side })
+		end
+	end
 	-- crête / nageoire dorsale continue
 	for i = 1, 3 do
 		b:add("ball", Vector3.new(0.03, 0.2, 0.25), CFrame.new(0, 0.18 - i * 0.02, -0.3 + i * 0.22), s.accent, "fin",
@@ -427,8 +444,8 @@ function KINDS.serpent(b, s)
 				s.accent, "fin", { joint = Vector3.new(side * 0.12, 0.1, -0.45), axis = "Y", amp = 0.3, phase = side })
 		end
 	end
-	tailFan(b, 0.55, 0.3, s.accent)
-	face(b, 0.12, 0.08, -0.58, 0.1)
+	tailFan(b, 0.55, 0.3, s.accent, s.horns)
+	face(b, 0.14, 0.09, -0.56, 0.11)
 end
 
 ---------------------------------------------------------------- API
@@ -460,8 +477,9 @@ function FishModel.build(species, length: number, name: string?)
 		local aura = Instance.new("PointLight")
 		aura.Name = "Aura"
 		aura.Color = rarity.color
-		aura.Range = length * 2.2
-		aura.Brightness = if order >= 6 then 1.6 else 1
+		-- discrète : plusieurs poissons rares dans un même bassin brûlaient le sable en blanc
+		aura.Range = length * 1.6
+		aura.Brightness = if order >= 6 then 0.8 else 0.5
 		aura.Shadows = false
 		aura.Parent = rig.parts[1]
 		for _, p in rig.fins do

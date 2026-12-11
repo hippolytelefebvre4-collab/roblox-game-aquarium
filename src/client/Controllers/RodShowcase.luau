@@ -93,6 +93,13 @@ function RodShowcase.build(rodId: string, base: CFrame, parent: Instance)
 		Material = Enum.Material.SmoothPlastic, CFrame = base * CFrame.new(0, 0.07, 0) * CFrame.Angles(0, 0, math.rad(90)) })
 	inner.Parent = model
 	make("PointLight", { Color = rod.glow, Range = 12 + tier * 1.5, Brightness = 2 + tier * 0.2, Shadows = false }, ring)
+	-- canne sombre (Lave : blank presque noir) : lumière d'appoint à mi-hauteur, sinon on ne la distingue pas du fond
+	local c = rod.color
+	if 0.3 * c.R + 0.59 * c.G + 0.11 * c.B < 0.3 then
+		local fill = make("Attachment", { Name = "FillLight" }, ring)
+		fill.WorldPosition = (base * CFrame.new(0, 4, 0)).Position
+		make("PointLight", { Color = rod.glow:Lerp(Color3.new(1, 1, 1), 0.5), Range = 9, Brightness = 3, Shadows = false }, fill)
+	end
 	-- reflets ondulants sur le socle, comme la lumière vue à travers l'eau
 	local floor = newPart({ Name = "Caustics", Size = Vector3.new(5.8, 0.05, 5.8), Transparency = 1, CFrame = base * CFrame.new(0, 0.16, 0) })
 	floor.Parent = model

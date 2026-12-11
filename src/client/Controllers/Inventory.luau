@@ -56,7 +56,7 @@ local scroll = make("ScrollingFrame", { Name = "Grid", Position = UDim2.fromOffs
 	BorderSizePixel = 0, ScrollingDirection = Enum.ScrollingDirection.Y }, content)
 make("UIGridLayout", { CellSize = UDim2.fromOffset(220, 290), CellPadding = UDim2.fromOffset(28, 40), SortOrder = Enum.SortOrder.LayoutOrder,
 	HorizontalAlignment = Enum.HorizontalAlignment.Left }, scroll)
-make("UIPadding", { PaddingTop = UDim.new(0, 30), PaddingBottom = UDim.new(0, 20) }, scroll)
+make("UIPadding", { PaddingTop = UDim.new(0, 30), PaddingBottom = UDim.new(0, 20), PaddingLeft = UDim.new(0, 6) }, scroll) -- la carte choisie grossit : sans marge son bord gauche était rogné
 local emptyLabel = UIKit.text(content, "Pas encore de poisson : va pêcher !", 44, { title = true, Position = UDim2.fromOffset(0, 300), Size = UDim2.new(1, 0, 0, 60),
 	Visible = false })
 
@@ -106,23 +106,36 @@ local sellButton = UIKit.button(actionBar, { text = "VENDRE", textSize = 36, col
 	end, onDisabled = function()
 		UIKit.notify("Choisis d'abord un poisson.", "warning")
 	end })
-UIKit.button(actionBar, { text = "VENDRE LES COMMUNS", textSize = 30, color = "orange", size = UDim2.fromOffset(440, 88), anchor = Vector2.new(1, 0),
+local sellCommonsButton = UIKit.button(actionBar, { text = "VENDRE LES COMMUNS", textSize = 30, color = "orange", size = UDim2.fromOffset(440, 88), anchor = Vector2.new(1, 0),
 	position = UDim2.fromScale(1, 0), onClick = function(self)
 		local response = Net.request("SellCommons")
 		if UIKit.check(response) then
 			local h = self.holder
 			Hud.coinBurst(h.AbsolutePosition + h.AbsoluteSize / 2, response.coins)
-			UIKit.notify(string.format("%d poissons vendus : +%s", response.count, Format.thousands(response.coins)), "reward")
+			UIKit.notify(Format.sold(response.count, response.coins), "reward")
 		end
+	end, onDisabled = function()
+		UIKit.notify("Aucun poisson commun dans le sac.", "warning")
 	end })
 
 local function updateActions()
 	local data = State.data
+	-- « Vendre les communs » grisé s'il n'y a aucun commun dans le sac (hors aquarium)
+	local commons = false
+	for uid, f in if data then data.Inventory else {} do
+		local species = GameConfig.FishById[f.Species]
+		if species and species.rarity == "Common" and not table.find(data.Aquarium.Fish, uid) then
+			commons = true
+			break
+		end
+	end
+	sellCommonsButton:setEnabled(commons)
 	local fish = data and selected and data.Inventory[selected]
 	if not fish then
 		selected = nil
 		placeButton:setEnabled(false)
 		sellButton:setEnabled(false)
+		sellButton:setText("VENDRE")
 		placeButton:setText("PLACER DANS L'AQUARIUM")
 		return
 	end
@@ -131,6 +144,7 @@ local function updateActions()
 	placeButton:setColor(if placed then "purple" else "blue")
 	placeButton:setEnabled(true)
 	sellButton:setEnabled(not placed)
+	sellButton:setText(if placed then "VENDRE" else "VENDRE " .. Format.number(Odds.value(fish)))
 end
 
 local function select(uid: string?)

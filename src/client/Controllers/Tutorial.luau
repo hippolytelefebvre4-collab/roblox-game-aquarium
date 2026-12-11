@@ -64,7 +64,7 @@ end
 
 ---------------------------------------------------------------- Flèche dans le monde
 
--- Grosse flèche dorée qui rebondit 5 studs au-dessus de la cible (pas AlwaysOnTop : la capture d'écran de Studio ne le rend pas).
+-- Grosse flèche dorée qui rebondit 9 studs au-dessus de la cible (au-dessus des panneaux du portail et du ponton) (pas AlwaysOnTop : la capture d'écran de Studio ne le rend pas).
 local arrowPart = make("Part", { Name = "TutorialArrow", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1,
 	Size = Vector3.one })
 -- taille en studs + un minimum en pixels : reste lisible de loin
@@ -93,7 +93,7 @@ end
 RunService.RenderStepped:Connect(function()
 	if target then
 		local t = os.clock()
-		arrowPart.Position = target + Vector3.new(0, 5 + math.abs(math.sin(t * 3)) * 1.5, 0)
+		arrowPart.Position = target + Vector3.new(0, 9 + math.abs(math.sin(t * 3)) * 1.5, 0)
 		-- la flèche s'efface quand on arrive dessus
 		local root = hrp()
 		board.Enabled = not root or (root.Position - target).Magnitude > 12
@@ -162,7 +162,8 @@ end
 local function fishingGuide(text: string, until_: number)
 	Hud.setObjective(text, 0, 1)
 	return waitUntil(function()
-		pointAt(if zone() == "Lake" then Layout.dockEnd() else portalTop("Hub"))
+		-- au bout du ponton, au-dessus de son panneau
+		pointAt(if zone() == "Lake" then Layout.dockEnd() + Vector3.new(0, 7, 0) else portalTop("Hub"))
 		return step() >= until_ and not RarityReveal.busy()
 	end)
 end
@@ -210,15 +211,17 @@ local function run()
 	if step() == 5 and not skipped then
 		local plot = ownPlot()
 		if waitUntil(function()
+			-- les deux prises du tutoriel (moins si l'une a été vendue)
+			local goal = math.clamp(Util.count(State.data.Inventory), 1, 2)
 			if zone() == "Lake" then
 				Hud.setObjective("Retourne au village par le portail", 0, 1)
 				pointAt(portalTop("Lake"))
 			else
-				Hud.setObjective("Place tes poissons dans l'aquarium (Inventaire)", #State.data.Aquarium.Fish, 2)
+				Hud.setObjective("Place tes poissons dans l'aquarium (Inventaire)", #State.data.Aquarium.Fish, goal)
 				plot = plot or ownPlot()
 				pointAt(if plot then Layout.plotEntrance(plot).Position else nil)
 			end
-			return #State.data.Aquarium.Fish >= 1
+			return #State.data.Aquarium.Fish >= goal
 		end) then
 			pointAt(nil)
 			task.spawn(incomeCoins, plot)

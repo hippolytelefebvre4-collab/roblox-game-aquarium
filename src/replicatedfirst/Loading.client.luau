@@ -41,7 +41,7 @@ local function text(content: string, y: number, size: number)
 	return label
 end
 
-text("Pêche & Aquarium", 0.38, 64)
+text("Faire pousser un aquarium", 0.38, 64)
 text("Le lac de nuit", 0.48, 30)
 local tip = text("Pêche au bout du ponton, puis place tes poissons dans ton aquarium !", 0.75, 20)
 local fish = text("🎣", 0.6, 48)

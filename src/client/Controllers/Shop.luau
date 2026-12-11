@@ -83,7 +83,7 @@ local speedLabel = UIKit.text(speedBody, "", 28, { title = true, Size = UDim2.fr
 local oddsGrid = make("Frame", { Name = "Odds", Position = UDim2.fromOffset(0, 456), Size = UDim2.new(1, 0, 0, 132), BackgroundTransparency = 1 }, left)
 make("UIGridLayout", { CellSize = UDim2.fromOffset(245, 36), CellPadding = UDim2.fromOffset(10, 8), SortOrder = Enum.SortOrder.LayoutOrder }, oddsGrid)
 local oddsLabels = {}
-for i = 2, #GameConfig.Rarities do
+for i = 1, #GameConfig.Rarities do
 	local rarity = GameConfig.Rarities[i]
 	local cell = make("Frame", { BackgroundTransparency = 1, LayoutOrder = i }, oddsGrid)
 	UIKit.rarityTag(cell, rarity.id, 26, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5) })
@@ -144,8 +144,8 @@ for i, rod in Rods do
 	local view = make("Frame", { Name = "View", Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 196), BackgroundTransparency = 1, ClipsDescendants = true }, body)
 	pedestal(view, rod, 132)
 	UIKit.text(body, Format.upper(rod.short), 30, { title = true, Position = UDim2.fromOffset(4, 210), Size = UDim2.new(1, -8, 0, 36) })
-	-- pastille de chance inclinée
-	local luck = UIKit.panel(holder, { color = "orange", size = UDim2.fromOffset(92, 42), anchor = Vector2.new(0.5, 0.5), position = UDim2.new(1, -18, 0, 10),
+	-- pastille de chance inclinée, dans le coin de la carte (dépassant du cadre, la grille la coupait)
+	local luck = UIKit.panel(holder, { color = "orange", size = UDim2.fromOffset(92, 42), anchor = Vector2.new(0.5, 0.5), position = UDim2.new(1, -52, 0, 30),
 		radius = 16, stroke = 4, lip = 5, rotation = 10 })
 	UIKit.text(luck, "×" .. tostring(rod.luck):gsub("%.", ","), 26, { title = true, Size = UDim2.fromScale(1, 1) })
 	local button = UIKit.button(body, { text = "", textSize = 26, color = "green", size = UDim2.new(1, -28, 0, 58), position = UDim2.new(0, 14, 1, -76), onClick = function()
@@ -252,7 +252,8 @@ local aquaBuy = UIKit.button(aquaPage, { text = "AMÉLIORER", textSize = 44, col
 	end, onDisabled = function()
 		UIKit.notify("Pas assez de pièces !", "error")
 	end })
-local buyPrice = UIKit.pill(aquaBuy.body, { size = UDim2.fromOffset(180, 50), anchor = Vector2.new(1, 0.5), position = UDim2.new(1, 80, 0, 0), lip = 4, stroke = 4,
+-- pastille de prix à droite du bouton (elle chevauchait son coin)
+local buyPrice = UIKit.pill(aquaBuy.body, { size = UDim2.fromOffset(180, 50), anchor = Vector2.new(0, 0.5), position = UDim2.new(1, 24, 0.5, 0), lip = 4, stroke = 4,
 	rotation = 6 })
 UIKit.coin(buyPrice, 52, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(10, 25) })
 local buyPriceLabel = UIKit.text(buyPrice, "", 30, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0) })
@@ -295,6 +296,7 @@ local function levelBox(level: number, isNext: boolean?)
 	local lines = {
 		{ "Capacité", tostring(l.capacity), isNext },
 		{ "Revenu", "x" .. tostring(l.income):gsub("%.", ","), isNext },
+		{ "Bassin", string.format("%d × %d", l.tank.X, l.tank.Z), isNext },
 	}
 	if isNext then
 		local names = {}
@@ -302,10 +304,14 @@ local function levelBox(level: number, isNext: boolean?)
 			table.insert(names, GameConfig.DecorNames[d] or d)
 		end
 		table.insert(lines, { "Nouveau", "NOUVEAU : " .. Format.upper(table.concat(names, ", ")), true, wide = true })
-	else
-		table.insert(lines, { "Bassin", string.format("%d × %d", l.tank.X, l.tank.Z) })
 	end
 	return { title = if isNext then "APRÈS" else "AVANT", lines = lines, scene = tankScene(level) }
+end
+
+-- Niveau maximum : la case APRÈS l'annonce au lieu de rester vide.
+local function maxBox(level: number)
+	return { title = "MAX", lines = { { "", "NIVEAU MAXIMUM ATTEINT !", true, wide = true }, { "", "TON AQUARIUM EST AU PLUS GRAND", false, wide = true } },
+		scene = tankScene(level) }
 end
 
 local function refreshAquarium(opening: boolean?)
@@ -313,7 +319,7 @@ local function refreshAquarium(opening: boolean?)
 	local level = data.Aquarium.Level
 	local nextLevel = Levels[level + 1]
 	if opening then
-		aquaCompare:set(levelBox(level), if nextLevel then levelBox(level + 1, true) else nil)
+		aquaCompare:set(levelBox(level), if nextLevel then levelBox(level + 1, true) else maxBox(level))
 	end
 	local used, capacity = Odds.slots(data)
 	placesBar:set(used / capacity, string.format("%d / %d places", used, capacity))
@@ -327,7 +333,7 @@ end
 -- Après la cinématique d'agrandissement (AquariumFx) : AVANT glisse, APRÈS prend sa place, confettis.
 function Shop.onUpgraded(newLevel: number, compare)
 	compare:set(levelBox(newLevel - 1), levelBox(newLevel, true))
-	local nextAfter = if Levels[newLevel + 1] then levelBox(newLevel + 1, true) else nil
+	local nextAfter = if Levels[newLevel + 1] then levelBox(newLevel + 1, true) else maxBox(newLevel)
 	compare:play(levelBox(newLevel), nextAfter)
 	UIKit.notify("Aquarium agrandi au niveau " .. newLevel .. " !", "reward", { icon = "Aquarium" })
 end
@@ -354,7 +360,7 @@ UIKit.button(sellPage, { text = "VENDRE LES COMMUNS", textSize = 38, color = "or
 		if UIKit.check(response) then
 			local h = self.holder
 			Hud.coinBurst(h.AbsolutePosition + h.AbsoluteSize / 2, response.coins)
-			UIKit.notify(string.format("%d poissons vendus : +%s", response.count, Format.thousands(response.coins)), "reward")
+			UIKit.notify(Format.sold(response.count, response.coins), "reward")
 		end
 	end })
 UIKit.button(sellPage, { text = "OUVRIR L'INVENTAIRE", textSize = 38, color = "blue", size = UDim2.fromOffset(560, 92), anchor = Vector2.new(0, 1),

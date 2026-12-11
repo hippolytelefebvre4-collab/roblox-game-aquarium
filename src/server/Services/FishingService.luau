@@ -146,7 +146,8 @@ Net.handle("Reel", function(player, token, success)
 		species = fish.Species,
 		weight = fish.Weight,
 		value = value,
-		income = Odds.income(fish),
+		-- ce que le poisson rapporterait une fois placé (multiplicateur du niveau d'aquarium compris)
+		income = Odds.income(fish) * (GameConfig.Aquarium.Levels[data.Aquarium.Level] or GameConfig.Aquarium.Levels[1]).income,
 		oneIn = oneIn,
 	}
 end)

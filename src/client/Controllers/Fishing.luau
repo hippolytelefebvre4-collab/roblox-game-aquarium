@@ -137,7 +137,8 @@ local function armReset(time: number?)
 	local rest = math.rad(80)
 	stopArm = Tween.value(armAngle, rest, time or 0.3, function(v)
 		armAngle = v
-		if v == rest then
+		-- tolérance : a + (b - a) * 1 n'est pas toujours b au bit près, et le bras restait figé (canne à l'horizontale au village)
+		if math.abs(v - rest) < 1e-4 then
 			armActive = false -- l'animation par défaut reprend la main
 		end
 	end)
@@ -698,7 +699,7 @@ local function inventoryFull()
 		{ text = "Vendre les communs", color = "orange", onClick = function()
 			local response = Net.request("SellCommons")
 			if UIKit.check(response) then
-				UIKit.notify(string.format("%d poissons vendus : +%s", response.count, Format.thousands(response.coins)), "reward")
+				UIKit.notify(Format.sold(response.count, response.coins), "reward")
 			end
 		end },
 		{ text = "Ouvrir l'inventaire", color = "blue", onClick = function()
@@ -984,7 +985,8 @@ end)
 
 -- Clic avec la canne en main : lancer ; pendant la touche ou le mini-jeu : tirer.
 local function onActivate()
-	if state == "idle" then
+	-- pendant une cinématique (caméra scriptée), un clic ne lance rien et n'affiche rien
+	if state == "idle" and workspace.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable then
 		task.spawn(cast)
 	elseif state == "bite" or state == "game" then
 		pressed:Fire()
@@ -1075,11 +1077,40 @@ function Fishing.castFromButton()
 	task.spawn(cast)
 end
 
+-- Panneaux des coins de pêche : masqués quand on y pêche (ils passaient devant la canne) ;
+-- « Canne de Lave requise » disparaît quand on a la canne de Lave ou mieux.
+local spotLabels: { BillboardGui } = {}
+local lavaText: TextLabel? = nil
+task.spawn(function()
+	local map = workspace:WaitForChild("Map")
+	local zone = map:WaitForChild("Dock"):WaitForChild("FishingZone")
+	local sign = map:WaitForChild("Lake"):WaitForChild("LavaPool"):WaitForChild("Sign")
+	spotLabels = { zone:WaitForChild("Label"), sign:WaitForChild("Label") }
+	lavaText = spotLabels[2]:FindFirstChildOfClass("TextLabel")
+end)
+local lavaOrder = GameConfig.RodsById[Map.LavaPool.Rod].order
+local function hasLavaRod(): boolean
+	local data = State.data
+	for id in if data then data.Rods else {} do
+		local rod = GameConfig.RodsById[id]
+		if rod and rod.order >= lavaOrder then
+			return true
+		end
+	end
+	return false
+end
+
 -- Visible au repos, près du ponton, sans fenêtre ouverte ni révélation.
 local castShown = false
 RunService.Heartbeat:Connect(function()
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local near = hrp ~= nil and (Layout.onDock(hrp.Position) or Layout.onLava(hrp.Position))
+	for _, label in spotLabels do
+		label.Enabled = not near
+	end
+	if lavaText then
+		lavaText.Text = if hasLavaRod() then "Bassin de lave" else "Bassin de lave\nCanne de Lave requise"
+	end
 	local show = near and state == "idle" and not UIKit.isOpen() and not RarityReveal.busy()
 	if show ~= castShown then
 		castShown = show

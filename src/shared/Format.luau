@@ -74,6 +74,11 @@ function Format.kg(w: number): string
 	return (string.format("%.2f", w):gsub("%.", ",")) .. " kg"
 end
 
+-- Vente : « 1 poisson vendu : +37 », « 3 poissons vendus : +120 »
+function Format.sold(count: number, coins: number): string
+	local s = if count > 1 then "s" else ""
+	return string.format("%d poisson%s vendu%s : +%s", count, s, s, Format.thousands(coins))
+end
 
 -- Majuscules avec les accents (string.upper ne touche qu'à l'ASCII : « Néon » donnait « NéON »).
 local ACCENTS = { ['é'] = 'É', ['è'] = 'È', ['ê'] = 'Ê', ['ë'] = 'Ë', ['à'] = 'À', ['â'] = 'Â', ['ç'] = 'Ç', ['î'] = 'Î', ['ï'] = 'Ï', ['ô'] = 'Ô', ['ù'] = 'Ù', ['û'] = 'Û' }

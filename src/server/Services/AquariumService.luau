@@ -43,7 +43,7 @@ local function buildTank(i: number, level: number): Model
 	-- eau, sable, cadre (montants aux coins et rebord)
 	local water = P.part({ Name = "Water", Size = size - Vector3.new(0.4, 0.8, 0.4), Color = Color3.fromRGB(30, 140, 230), Material = Enum.Material.SmoothPlastic,
 		Transparency = 0.6, CFrame = cf * CFrame.new(0, -0.4, 0), CanCollide = false, CanQuery = false, CastShadow = false, Parent = tank })
-	local sand = P.part({ Name = "Sand", Size = Vector3.new(size.X - 0.4, 0.8, size.Z - 0.4), Color = Color3.fromRGB(200, 185, 140), Material = Enum.Material.Sand,
+	local sand = P.part({ Name = "Sand", Size = Vector3.new(size.X - 0.4, 0.8, size.Z - 0.4), Color = Color3.fromRGB(175, 160, 120), Material = Enum.Material.Sand,
 		CFrame = cf * CFrame.new(0, -half.Y + 0.4, 0), CanQuery = false, Parent = tank })
 	for _, x in { -half.X, half.X } do
 		for _, z in { -half.Z, half.Z } do
@@ -54,7 +54,7 @@ local function buildTank(i: number, level: number): Model
 		P.part({ Name = "Frame", Size = Vector3.new(rim[3], 0.4, rim[4]), Color = FRAME, Material = Enum.Material.Metal, CFrame = cf * CFrame.new(rim[1], half.Y, rim[2]), Parent = tank })
 	end
 	-- lumière bleutée qui sort du bassin + bande lumineuse sous le rebord
-	P.light(water, WATER_LIGHT, 18 + level * 2, 2.2)
+	P.light(water, WATER_LIGHT, 18 + level * 2, 1.2) -- plus fort, le sable clair virait au blanc sous la lumière
 	local strip = P.part({ Name = "LightStrip", Size = Vector3.new(size.X - 0.6, 0.15, 0.3), Color = WATER_LIGHT, Material = Enum.Material.Neon,
 		CFrame = cf * CFrame.new(0, half.Y - 0.35, -half.Z + 0.35), CanCollide = false, Parent = tank })
 	P.light(strip, WATER_LIGHT, 10, 1, "SurfaceLight").Face = Enum.NormalId.Bottom
@@ -114,7 +114,7 @@ local function buildTank(i: number, level: number): Model
 		ground = ripples:FindFirstChildWhichIsA("MeshPart", true)
 		ground.Size = Vector3.new(size.X - 0.4, 0.3, size.Z - 0.4)
 		ground.CFrame = floor * CFrame.new(0, 0.1, 0)
-		ground.Color = Color3.fromRGB(180, 160, 115)
+		ground.Color = Color3.fromRGB(165, 145, 105)
 		ground.Material = Enum.Material.Sand
 		ground.CanCollide = false
 		ground.CanQuery = false
@@ -230,6 +230,7 @@ local function buildPlot(i: number, parent: Instance, statesRoot: Instance)
 	local signPost = P.part({ Name = "SignPost", Size = Vector3.new(0.6, 6, 0.6), Color = Color3.fromRGB(60, 45, 35), Material = Enum.Material.Wood,
 		CFrame = cf * CFrame.new(-8, 3.4, -S / 2 + 3), Parent = model })
 	local sign = P.label(signPost, "Parcelle libre", 4.5, 120)
+	CollectionService:AddTag(sign.Parent, "HudAvoid") -- masqué quand il passe derrière les tuiles du HUD (Hud.luau)
 	model.Parent = parent
 
 	local state = Instance.new("Folder")

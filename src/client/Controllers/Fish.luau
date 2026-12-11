@@ -73,9 +73,13 @@ local function swimPosition(info, t: number): Vector3
 	local margin = info.length * 0.6 + 0.6
 	local hx, hy, hz = tank.X / 2 - margin, tank.Y / 2 - margin, tank.Z / 2 - margin
 	local s = info.seed
-	local x = math.clamp(math.noise(s, t * 0.08, 0) * 2, -1, 1)
-	local y = math.clamp(math.noise(s, t * 0.06, 50) * 2, -1, 1)
-	local z = math.clamp(math.noise(s, t * 0.07, 100) * 2, -1, 1)
+	-- chaque poisson a son coin du bassin (suite à faible discrépance) autour duquel il erre : sans ça ils se regroupaient ;
+	-- le bruit est lu hors des nœuds entiers (s + 0,37), où il s'annule
+	local homeX, homeZ = (s * 0.6180339) % 1 * 2 - 1, (s * 0.7548777) % 1 * 2 - 1
+	local n = s + 0.37
+	local x = math.clamp(homeX * 0.6 + math.noise(n, t * 0.08, 0) * 1.6, -1, 1)
+	local y = math.clamp(math.noise(n, t * 0.06, 50) * 2, -1, 1)
+	local z = math.clamp(homeZ * 0.6 + math.noise(n, t * 0.07, 100) * 1.6, -1, 1)
 	local aside = Fish.aside[info.plotIndex] or 0
 	if aside > 0 then
 		local side = if s % 2 == 0 then 1 else -1 -- moitié à gauche, moitié à droite

@@ -34,11 +34,37 @@ local column = make("Frame", { Name = "Tiles", AnchorPoint = Vector2.new(0, 0.5)
 
 local tiles = {}
 local handlers = {}
+-- Pastilles « ! » : une raison déjà vue (tuile ouverte) ne rallume plus la pastille ; une nouvelle, si.
+local seen = { fish = {}, rods = {}, level = 0 }
+local refresh: () -> () = function() end
+local function markSeen(id: string)
+	local data = State.data
+	if not data then
+		return
+	end
+	if id == "Inventory" then
+		for uid in data.Inventory do
+			seen.fish[uid] = true
+		end
+	end
+	if id == "Shop" or id == "Rods" then
+		for _, r in GameConfig.Rods do
+			if r.price <= data.Coins then
+				seen.rods[r.id] = true
+			end
+		end
+	end
+	if id == "Shop" or id == "Aquarium" then
+		seen.level = data.Aquarium.Level
+	end
+	refresh()
+end
 
 for i, def in TILES do
 	local col, row = (i - 1) % 2, (i - 1) // 2
 	local btn = UIKit.button(column, { color = def.color, size = UDim2.fromOffset(TILE, TILE), position = UDim2.fromOffset(col * (TILE + GAP_X), row * (TILE + GAP_Y)),
 		radius = 28, stroke = 5, lip = 7, name = def.id, onClick = function()
+			markSeen(def.id)
 			if handlers[def.id] then
 				handlers[def.id]()
 			end
@@ -70,6 +96,24 @@ end
 function Hud.badge(id: string)
 	return tiles[id] and tiles[id].badge
 end
+
+-- Étiquettes du monde marquées « HudAvoid » (panneaux « Parcelle libre ») : masquées quand elles passent derrière les tuiles.
+task.spawn(function()
+	local CollectionService = game:GetService("CollectionService")
+	while true do
+		task.wait(0.2)
+		local camera = workspace.CurrentCamera
+		local min, max = column.AbsolutePosition, column.AbsolutePosition + column.AbsoluteSize
+		for _, gui in CollectionService:GetTagged("HudAvoid") do
+			local adornee = gui.Parent
+			if gui:IsA("BillboardGui") and adornee and adornee:IsA("BasePart") then
+				local p, onScreen = camera:WorldToViewportPoint(adornee.Position + gui.StudsOffsetWorldSpace)
+				local hidden = onScreen and p.X > min.X - 60 and p.X < max.X + 160 and p.Y > min.Y - 40 and p.Y < max.Y + 40
+				gui.Enabled = not hidden
+			end
+		end
+	end
+end)
 
 ---------------------------------------------------------------- Barres du bas
 
@@ -229,10 +273,15 @@ local function update()
 		return
 	end
 	-- argent : défilement + « +X » flottant au-dessus de la barre + pulsation du cercle
-	if lastCoins and data.Coins > lastCoins then
+	-- le revenu de chaque seconde ne fait qu'une petite pièce (pas de « +X » toutes les secondes) ; rien quand le HUD est caché
+	if lastCoins and data.Coins > lastCoins and shown then
 		local gain = data.Coins - lastCoins
-		VFX.floatText(coinItem, "+" .. Format.number(gain), UIKit.Gold, UDim2.fromOffset(150, -36), if gain >= 100 then 50 else 40)
-		Tween.punch(coinCircle, 1.2, 0.3)
+		if gain <= math.ceil(Odds.aquariumIncome(data)) + 1 then
+			Hud.incomeTick()
+		else
+			VFX.floatText(coinItem, "+" .. Format.number(gain), UIKit.Gold, UDim2.fromOffset(150, -36), if gain >= 100 then 50 else 40)
+			Tween.punch(coinCircle, 1.2, 0.3)
+		end
 	elseif lastCoins and data.Coins < lastCoins then
 		Tween.punch(coinLabel, 0.9, 0.25)
 	end
@@ -248,13 +297,13 @@ local function update()
 	-- pastilles « ! »
 	local rodAffordable = false
 	for _, r in GameConfig.Rods do
-		if not data.Rods[r.id] and r.price <= data.Coins then
+		if not data.Rods[r.id] and r.price <= data.Coins and not seen.rods[r.id] then
 			rodAffordable = true
 		end
 	end
 	local levels = GameConfig.Aquarium.Levels
 	local nextLevel = levels[data.Aquarium.Level + 1]
-	local upgradable = nextLevel ~= nil and nextLevel.price <= data.Coins
+	local upgradable = nextLevel ~= nil and nextLevel.price <= data.Coins and seen.level < data.Aquarium.Level
 	local loose = 0
 	for _ in data.Inventory do
 		loose += 1
@@ -264,7 +313,7 @@ local function update()
 	-- poissons en attente et place libre dans l'aquarium : on invite à les placer
 	local canPlace = false
 	for uid, fish in data.Inventory do
-		if GameConfig.FishById[fish.Species] and not table.find(data.Aquarium.Fish, uid) and used + GameConfig.slotsOf(fish.Species) <= capacity then
+		if GameConfig.FishById[fish.Species] and not table.find(data.Aquarium.Fish, uid) and not seen.fish[uid] and used + GameConfig.slotsOf(fish.Species) <= capacity then
 			canPlace = true
 			break
 		end
@@ -276,6 +325,7 @@ local function update()
 	tiles.Inventory.badge:SetAttribute("Urgent", full)
 	Hud.inventoryFull = full
 end
+refresh = update
 State.watch(update)
 
 ---------------------------------------------------------------- Pendant ton absence

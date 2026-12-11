@@ -74,7 +74,7 @@ GameConfig.Fish = {
 	{ id = "MagmaSalamander", name = "Salamandre de Magma", rarity = "Epic", value = 5500, income = 210, weight = { 2, 8 }, size = 3, color = c(230, 60, 20), pool = "Lava", description = "Elle nage dans la lave comme dans un bain tiède." },
 	{ id = "LavaDragon", name = "Dragon de Lave", rarity = "Legendary", value = 50000, income = 1500, weight = { 40, 160 }, size = 4.6, color = c(200, 40, 10), pool = "Lava", description = "Il dort sous la croûte du bassin depuis mille ans." },
 	-- Mythique
-	{ id = "PearlLeviathan", name = "Léviathan de Nacre", rarity = "Mythic", value = 400000, income = 10000, weight = { 300, 1200 }, size = 6, color = c(240, 230, 255), description = "Ses écailles sont faites de nacre pure." },
+	{ id = "PearlLeviathan", name = "Léviathan de Nacre", rarity = "Mythic", value = 200000, income = 5000, weight = { 300, 1200 }, size = 6, color = c(240, 230, 255), description = "Ses écailles sont faites de nacre pure." },
 }
 GameConfig.FishById = {}
 for _, species in GameConfig.Fish do
@@ -254,7 +254,7 @@ GameConfig.Effects = {
 	Rare = { shots = { burst = 0.6, back = 0.6 }, light = c(80, 160, 255), dark = 0.3, spray = 1.4, waves = 1, fovKick = 85, shake = 0.25, volume = 0.75,
 		skip = true },
 	Epic = { shots = { effort = 0.8, burst = 0.5, present = 1, back = 0.6 }, light = c(180, 90, 255), dark = 0.45, spray = 1.8, waves = 2, fovKick = 90,
-		shake = 0.35, volume = 0.85, skip = true },
+		shake = 0.35, volume = 0.85, skip = true, title = "ÉPIQUE !" },
 	Legendary = { shots = { tension = 1.2, effort = 0.8, burst = 0.4, present = 1.5, back = 0.6 }, light = c(255, 205, 60), dark = 0.65, spray = 2.4, waves = 3,
 		fovKick = 95, shake = 0.8, volume = 0.95, skip = true, title = "LÉGENDAIRE !" },
 	Mythic = { shots = { tension = 1.8, effort = 0.9, burst = 0.5, present = 2.2, back = 0.6 }, light = c(255, 255, 255), iridescent = true, dark = 0.9,

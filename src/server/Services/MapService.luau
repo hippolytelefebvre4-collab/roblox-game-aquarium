@@ -340,7 +340,28 @@ local function buildHub(map: Instance)
 		local center = postPos + dir * 3.4 + Vector3.new(0, 6.2 - k * 1.6, 0)
 		local board = P.part({ Name = "SignBoard", Size = Vector3.new(6.5, 1.3, 0.3), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood,
 			CFrame = CFrame.lookAt(center, center + dir:Cross(Vector3.yAxis)), Parent = hub })
-		P.label(board, entry[1], 0, 70, nil, UDim2.new(4, 30, 0.9, 8))
+		-- texte peint sur la planche (un BillboardGui collé à l'apparition remplissait le bas de l'écran)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.LightInfluence = 0
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 50
+			gui.Parent = board
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.new(1, -20, 1, -10)
+			text.Position = UDim2.fromOffset(10, 5)
+			text.BackgroundTransparency = 1
+			text.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+			text.TextScaled = true
+			text.TextColor3 = Color3.new(1, 1, 1)
+			text.Text = entry[1]
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 3
+			stroke.Color = Color3.fromRGB(10, 15, 30)
+			stroke.Parent = text
+			text.Parent = gui
+		end
 	end
 	-- nature : ceinture de sapins et rochers derrière l'anneau
 	local rng = Random.new(42)

@@ -369,7 +369,7 @@ local function fishCard(result, autoKeep: number?, x: number, y: number): (strin
 		end
 	end)
 	if choice == "keep" then
-		UIKit.notify(species.name .. " rangé dans le sac !", "success", { icon = "Bag" })
+		UIKit.notify("Dans le sac : " .. species.name .. " !", "success", { icon = "Bag" })
 	end
 	return choice, center
 end
@@ -451,8 +451,9 @@ function RarityReveal.play(result, ctx)
 			local d = shots.effort
 			sfx("whoosh", 0.95, 0.8 * fx.volume)
 			sfx("boom", 1.8, 0.4 * fx.volume)
-			local focus = hrp.Position + UP * 1.5
-			local eye = hrp.Position + toWater * 4 + side * 3 - UP * 1.6
+			-- trois-quarts face, à hauteur de poitrine : le rivage derrière le joueur (la contre-plongée ne montrait que le ciel noir)
+			local focus = hrp.Position + UP * 1.2
+			local eye = hrp.Position + toWater * 7 + side * 3.5 + UP * 1.6
 			shoot(function(t)
 				return CFrame.lookAt(eye + Vector3.new(math.noise(t * 12, 0), math.noise(0, t * 12), 0) * 0.08, focus)
 			end)
@@ -463,7 +464,7 @@ function RarityReveal.play(result, ctx)
 			local under = anchored({ CFrame = CFrame.new(Vector3.new(hrp.Position.X, lightY, hrp.Position.Z) + toWater * 4) })
 			local light = make("PointLight", { Color = lightOf(fx, rarity, 0), Range = 18, Brightness = 0, Shadows = false }, under)
 			-- plus le monde est assombri (fx.dark), plus la lueur est forte ; pas trop, sinon le flotteur décoratif de la canne brille dans les mains
-			Tween.play(light, 0.3, { Brightness = 4 + 6 * fx.dark })
+			Tween.play(light, 0.3, { Brightness = 3 + 3 * fx.dark })
 			table.insert(scene.items, under)
 			table.insert(scene.lights, { light, { Brightness = 0 } })
 			if grow then
@@ -475,7 +476,8 @@ function RarityReveal.play(result, ctx)
 		-- Plan 3 : Jaillissement
 		if shots.burst and not skip then
 			local d = shots.burst
-			local eye = water - toWater * 7 + side * 2.5 + UP * 0.6
+			-- au bassin de lave, plus haut : au ras de la lave Neon l'image n'était qu'un aplat jaune
+			local eye = water - toWater * 7 + side * 2.5 + UP * (if Layout.inLava(water) then 3.5 else 0.6)
 			shoot(function(t)
 				return CFrame.lookAt(eye + UP * t * 1.2, water + UP * (2.5 + t * 3))
 			end)

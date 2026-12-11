@@ -230,8 +230,10 @@ function BUILD.Neon(model, rod)
 end
 
 function BUILD.Lava(model, rod)
-	local look = { grip = c(20, 16, 14), metal = c(40, 34, 30), blank = c(24, 18, 16), blankMaterial = Enum.Material.Basalt, reel = c(30, 24, 20),
-		spool = rod.color, guide = rod.color2 }
+	-- basalte brun-rouge (pas noir : la canne n'était qu'une silhouette) ; fissures et cœur en orange et jaune de lave
+	local look = { grip = c(45, 30, 26), metal = c(80, 62, 54), blank = c(88, 46, 34), blankMaterial = Enum.Material.Basalt, reel = c(60, 40, 32),
+		spool = rod.color2, guide = rod.color2 }
+	local hot = c(255, 210, 70)
 	base(model, look)
 	-- fissures lumineuses en zigzag sur le blank
 	for i = 0, 11 do
@@ -239,13 +241,13 @@ function BUILD.Lava(model, rod)
 		local side = if i % 2 == 0 then 1 else -1
 		local crack = newPart(model, "Crack", "block", Vector3.new(0.05, 0.55, 0.05),
 			CFrame.new(side * (blankWidth(y) / 2 + 0.005), y, 0) * CFrame.Angles(0, 0, math.rad(side * 25)),
-			if i % 3 == 0 then rod.color2 else rod.color)
+			if i % 3 == 0 then hot else rod.color2)
 		glow(crack, crack.Color, 3, 0.8)
 		tag(crack, "RodPulse")
 		crack:SetAttribute("Phase", i * 0.7)
 	end
-	local core = newPart(model, "Core", "ball", Vector3.one * 0.5, CFrame.new(0, 0.75, 0.5), rod.color)
-	glow(core, rod.color, 9, 2.5)
+	local core = newPart(model, "Core", "ball", Vector3.one * 0.5, CFrame.new(0, 0.75, 0.5), rod.color2)
+	glow(core, rod.color2, 5, 1) -- contre la main : plus fort, il teignait tout le personnage en orange
 	tag(core, "RodPulse")
 	-- braises qui tombent
 	local att = Instance.new("Attachment")
@@ -254,7 +256,7 @@ function BUILD.Lava(model, rod)
 	local embers = Instance.new("ParticleEmitter")
 	embers.Name = "Embers"
 	embers.Texture = GameConfig.texture("Sparkle")
-	embers.Color = ColorSequence.new(rod.color2, rod.color)
+	embers.Color = ColorSequence.new(hot, rod.color2)
 	embers.LightEmission = 1
 	embers.Size = NumberSequence.new(0.18, 0)
 	embers.Lifetime = NumberRange.new(0.8, 1.6)
@@ -309,7 +311,7 @@ function BUILD.Celestial(model, rod)
 		tag(p, "RodPulse")
 	end
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness = rod.color2, 10, 2
+	light.Color, light.Range, light.Brightness = rod.color2, 8, 1.2
 	light.Parent = model:FindFirstChild("TipStar")
 	-- petites étoiles en orbite (animées par le client)
 	for i = 1, 4 do
@@ -351,7 +353,8 @@ function RodModel.build(rodId: string, at: CFrame?): Model
 		sparks.Parent = aura
 		local light = Instance.new("PointLight")
 		light.Name = "AuraLight"
-		light.Color, light.Range, light.Brightness, light.Shadows = rod.glow, 8 + tier * 3, 1.2 + tier * 0.3, false
+		-- lueur douce : plus forte, elle teintait tout le personnage (Céleste : rose/orange vif)
+		light.Color, light.Range, light.Brightness, light.Shadows = rod.glow, 6 + tier * 1.5, 0.5 + tier * 0.15, false
 		light.Parent = aura
 	end
 	model.PrimaryPart = model:FindFirstChild("Handle")

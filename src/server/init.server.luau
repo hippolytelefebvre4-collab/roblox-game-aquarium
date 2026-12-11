@@ -21,6 +21,22 @@ local Util = require(Shared.Util)
 
 if RunService:IsStudio() then
 	require(script.SelfCheck)()
+	-- Studio : workspace:SetAttribute("DevGiveFish", n) range n poissons (une espèce chacun, dans l'ordre) dans le sac de chaque joueur.
+	workspace:GetAttributeChangedSignal("DevGiveFish"):Connect(function()
+		local n = workspace:GetAttribute("DevGiveFish")
+		if type(n) ~= "number" then
+			return
+		end
+		workspace:SetAttribute("DevGiveFish", nil)
+		for player in DataService.players() do
+			local data = DataService.get(player)
+			for i = 1, n do
+				local species = GameConfig.Fish[(i - 1) % #GameConfig.Fish + 1]
+				data.Inventory[DataService.newUid()] = { Species = species.id, Weight = species.weight and species.weight[1] or 1 }
+			end
+			DataService.changed(player)
+		end
+	end)
 end
 
 MapService.build()

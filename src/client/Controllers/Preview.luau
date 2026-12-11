@@ -122,6 +122,13 @@ function Preview.pedestal(parent: GuiObject, rod, ringWidth: number)
 		end
 	end)
 	local vp = Preview.rod(parent, rod.id, true, { Size = UDim2.new(1, 0, 1, -ringWidth * 0.1) })
+	-- canne sombre (Lave) : éclairée fort dans sa propre couleur, sinon simple silhouette noire sur le fond
+	local c = rod.color
+	if 0.3 * c.R + 0.59 * c.G + 0.11 * c.B < 0.3 then
+		vp.Ambient = Color3.fromRGB(230, 230, 240)
+		vp.LightColor = glow:Lerp(Color3.new(1, 1, 1), 0.4)
+		vp.LightDirection = Vector3.new(0.3, -0.6, -1)
+	end
 	return {
 		vp = vp,
 		setLit = function(value: number)
