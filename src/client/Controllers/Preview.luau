@@ -23,8 +23,8 @@ local function viewport(parent: Instance, props)
 	return vp, camera
 end
 
--- Poisson de profil. spin : tourne lentement et ondule.
--- spin : true = balancement, "turn" = tour complet (révélations Rare et plus).
+-- Poisson de profil.
+-- spin : true = nage sur place (cartes), "turn" = tour complet (grande vue de la révélation).
 function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "turn")?, props)
 	local species = GameConfig.FishById[speciesId]
 	local vp, camera = viewport(parent, props)
@@ -44,9 +44,22 @@ function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "tur
 			FishModel.pose(rig, CFrame.Angles(0, angle + t * 1.4, math.sin(t * 1.5) * 0.1), t, 0.8)
 		end)
 	elseif spin then
-		-- balancement de ±35° plutôt qu'un tour complet : de face, un poisson n'est plus qu'une tache
-		Tween.every(vp, function(t)
-			FishModel.pose(rig, CFrame.Angles(0, angle + math.sin(t * 0.9) * 0.6, math.sin(t * 1.5) * 0.1), t, 0.8)
+		-- nage sur place : flotte de haut en bas, le corps ondule de gauche à droite, queue et nageoires battent
+		-- (FishModel.pose). Phase au hasard : les cartes d'une grille ne bougent pas toutes ensemble.
+		-- Tween.every ne tourne que menu ouvert ; dans une liste qui défile, seules les cartes à l'écran bougent.
+		local phase = math.random() * 20
+		local bob = fit * 0.05
+		local scroll = parent:FindFirstAncestorWhichIsA("ScrollingFrame")
+		Tween.every(vp, function(clock)
+			if scroll then
+				local top, y = scroll.AbsolutePosition.Y, vp.AbsolutePosition.Y
+				if y + vp.AbsoluteSize.Y < top or y > top + scroll.AbsoluteSize.Y then
+					return
+				end
+			end
+			local t = clock + phase
+			local sway = math.sin(t * 1.6)
+			FishModel.pose(rig, CFrame.new(0, math.sin(t * 1.1) * bob, 0) * CFrame.Angles(0, angle + sway * 0.35, math.sin(t * 1.6 + 1.2) * 0.08), t, 1.2)
 		end)
 	end
 	return vp, rig

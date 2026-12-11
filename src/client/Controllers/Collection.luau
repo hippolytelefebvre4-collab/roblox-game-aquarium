@@ -1,6 +1,6 @@
 -- Carnet de collection : les 18 espèces, de la plus commune à la plus rare.
--- Espèce déjà pêchée (profil.Species) : carte normale, poisson 3D qui se balance.
--- Pas encore pêchée : silhouette noire et « ??? » (on voit la rareté et le prix, pour donner envie).
+-- Espèce déjà pêchée (profil.Species) : carte normale, poisson 3D qui nage sur place.
+-- Pas encore pêchée : silhouette noire qui nage aussi, et « ??? » (on voit la rareté et le prix, pour donner envie).
 -- S'ouvre depuis l'inventaire (bouton COLLECTION).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,7 +39,7 @@ local function card(species, known: boolean, order: number)
 	local c = UIKit.fishCard(scroll, { species = face, weight = species.weight[2], value = species.value, slots = GameConfig.slotsOf(species),
 		view = function(view)
 			-- silhouette : le rendu du ViewportFrame est multiplié par du noir
-			Preview.fish(view, species.id, known, if known then nil else { ImageColor3 = Color3.new(0, 0, 0) })
+			Preview.fish(view, species.id, true, if known then nil else { ImageColor3 = Color3.new(0, 0, 0) })
 		end })
 	c.holder.Name = species.id
 	c.holder.LayoutOrder = order

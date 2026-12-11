@@ -162,7 +162,7 @@ local function makeCard(uid: string, fish, placed: boolean, order: number)
 	local species = GameConfig.FishById[fish.Species]
 	local card = UIKit.fishCard(scroll, { species = species, weight = fish.Weight, value = Odds.value(fish), slots = GameConfig.slotsOf(species),
 		view = function(frame)
-			Preview.fish(frame, fish.Species, false)
+			Preview.fish(frame, fish.Species, true)
 		end, onClick = function()
 			select(if selected == uid then nil else uid)
 		end })

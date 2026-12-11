@@ -320,7 +320,7 @@ local function fishCard(result, autoKeep: number?, x: number, y: number): (strin
 	table.insert(items, holder)
 	UIKit.fishCard(holder, { species = species, weight = result.weight, value = result.value, slots = GameConfig.slotsOf(species),
 		view = function(frame)
-			Preview.fish(frame, result.species, if rarity.order >= 3 then "turn" else true)
+			Preview.fish(frame, result.species, true)
 		end })
 	Tween.pop(holder, 0, 1.15)
 	UIKit.sound("reveal", 1, 0.7)
