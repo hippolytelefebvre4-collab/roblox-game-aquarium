@@ -1,6 +1,7 @@
 -- Portails côté client : animation (vortex qui tourne, runes et lumière qui pulsent) et traversée.
 -- Traversée : le joueur entre dans le vortex -> FOV 70 → 100 + souffle, flash, fondu au noir, le serveur téléporte
--- (remote Portal : distance et délai vérifiés), puis fondu de retour, FOV normal, éclaboussure et son à l'arrivée.
+-- (remote Portal : distance, canne exigée et délai vérifiés), puis fondu de retour, FOV normal, éclaboussure et son à l'arrivée.
+-- Portail du volcan : verrouillé (grille, cadenas) pour qui n'a pas la Canne de Lave ; le toucher affiche un message.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,7 @@ local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
+local State = require(script.Parent.State)
 local VFX = require(script.Parent.VFX)
 
 local Portal = {}
@@ -77,14 +79,60 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+---------------------------------------------------------------- Verrou du volcan
+
+-- Portail à canne exigée (HubVolcano) : sans la canne, grille, cadenas et paroi restent (construits par le serveur) ;
+-- avec, le client les masque et rend la paroi traversable pour lui seul. La téléportation reste vérifiée par le serveur.
+local function hasRodFor(id: string): boolean
+	local rod = Layout.Portals[id].rod
+	return rod == nil or (State.data ~= nil and GameConfig.hasRodAtLeast(State.data.Rods, rod))
+end
+
+local function applyLock(id: string)
+	local model = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Portals") and workspace.Map.Portals:FindFirstChild(id)
+	local lock = model and model:FindFirstChild("Lock")
+	if not lock then
+		return
+	end
+	local open = hasRodFor(id)
+	for _, d in lock:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.LocalTransparencyModifier = if open then 1 else 0
+			if d.Name == "Barrier" then
+				d.CanCollide = not open
+			end
+		elseif d:IsA("BillboardGui") then
+			d.Enabled = not open
+		end
+	end
+end
+
+task.spawn(function()
+	local portals = workspace:WaitForChild("Map"):WaitForChild("Portals")
+	for id, info in Layout.Portals do
+		if info.rod then
+			portals:WaitForChild(id):WaitForChild("Lock")
+			State.watch(function()
+				applyLock(id)
+			end)
+		end
+	end
+end)
+
 ---------------------------------------------------------------- Traversée
 
 local busy = false
 local lastTry = 0
 
--- Le personnage est-il dans le volume du vortex du portail de cette zone ?
-local function inPortal(zone: string, position: Vector3): boolean
-	local localPos = Layout.portalCenter(zone):PointToObjectSpace(position)
+local ARRIVALS = {
+	Lake = { name = "Lac de nuit", icon = "Rod", color = Color3.fromRGB(120, 220, 255) },
+	Hub = { name = "Village", icon = "Aquarium", color = Color3.fromRGB(120, 220, 255) },
+	Volcano = { name = "Volcan", icon = "Rod", color = Color3.fromRGB(255, 130, 40) },
+}
+
+-- Le personnage est-il dans le volume du vortex de ce portail ?
+local function inPortal(id: string, position: Vector3): boolean
+	local localPos = Layout.portalCenter(id):PointToObjectSpace(position)
 	local R = Map.PortalRadius
 	return math.abs(localPos.X) < R and math.abs(localPos.Y) < R + 1 and math.abs(localPos.Z) < 1.8
 end
@@ -94,7 +142,7 @@ local function blackout(): Frame
 		ZIndex = 60 }, UIKit.top)
 end
 
-function Portal.traverse(zone: string)
+function Portal.traverse(id: string)
 	if busy then
 		return
 	end
@@ -103,34 +151,36 @@ function Portal.traverse(zone: string)
 	local camera = workspace.CurrentCamera
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart")
-	local center = Layout.portalCenter(zone).Position
+	local center = Layout.portalCenter(id).Position
+	local tint = if Layout.Portals[id].dest == "Volcano" then Color3.fromRGB(255, 150, 60) else Color3.fromRGB(140, 230, 255)
 	-- aspiration : FOV qui s'ouvre, souffle, lumière vive
 	UIKit.sound("portal")
 	VFX.sound3D("portal", center, 1)
-	VFX.lightPulse(center, Color3.fromRGB(180, 240, 255), 40, 0.6)
+	VFX.lightPulse(center, tint:Lerp(Color3.new(1, 1, 1), 0.3), 40, 0.6)
 	Tween.play(camera, 0.45, { FieldOfView = 100 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	if hrp then
-		VFX.burst(hrp.Position, { color = Color3.fromRGB(140, 230, 255), count = 30, speed = 16, size = 0.6, lifetime = 0.6 })
+		VFX.burst(hrp.Position, { color = tint, count = 30, speed = 16, size = 0.6, lifetime = 0.6 })
 	end
 	task.wait(0.35)
 	VFX.flash(Color3.new(1, 1, 1), 0.25, 0)
 	local fade = blackout()
 	Tween.play(fade, 0.2, { BackgroundTransparency = 0 })
 	task.wait(0.2)
-	local response = Net.request("Portal", zone)
+	local response = Net.request("Portal", id)
 	camera.FieldOfView = BASE_FOV
 	if response.ok then
 		task.wait(0.15) -- laisse la caméra rejoindre le personnage
-		local arrival = Layout.arrival(response.zone)
+		local arrival = Layout.arrival(response.portal)
+		local look = ARRIVALS[response.zone]
 		Tween.play(fade, 0.45, { BackgroundTransparency = 1 })
 		local splashAt = arrival.Position - Vector3.new(0, 2.6, 0)
-		VFX.splash(splashAt, Color3.fromRGB(120, 220, 255), 1.6)
-		VFX.burst(splashAt + Vector3.new(0, 1, 0), { color = Color3.fromRGB(160, 240, 255), count = 40, speed = 18, size = 0.7, lifetime = 0.8, spread = 60, gravity = 20 })
-		VFX.lightPulse(splashAt + Vector3.new(0, 3, 0), Color3.fromRGB(140, 220, 255), 30, 0.8)
+		VFX.splash(splashAt, look.color, 1.6)
+		VFX.burst(splashAt + Vector3.new(0, 1, 0), { color = look.color, count = 40, speed = 18, size = 0.7, lifetime = 0.8, spread = 60, gravity = 20 })
+		VFX.lightPulse(splashAt + Vector3.new(0, 3, 0), look.color, 30, 0.8)
 		VFX.sound3D("arrive", splashAt, 1)
 		camera.FieldOfView = 85
 		Tween.play(camera, 0.5, { FieldOfView = BASE_FOV }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		UIKit.notify(if response.zone == "Lake" then "Lac de nuit" else "Village", "info", { icon = if response.zone == "Lake" then "Rod" else "Aquarium", time = 2 })
+		UIKit.notify(look.name, "info", { icon = look.icon, time = 2 })
 		Portal.arrived:Fire(response.zone)
 	else
 		Tween.play(fade, 0.3, { BackgroundTransparency = 1 })
@@ -143,6 +193,12 @@ function Portal.traverse(zone: string)
 	busy = false
 end
 
+-- Portail verrouillé touché : message clair (pas de fondu ni de téléportation), au plus une fois par délai de portail.
+local function refuse(id: string)
+	lastTry = os.clock()
+	UIKit.notify("🔒 " .. GameConfig.RodsById[Layout.Portals[id].rod].name .. " requise pour entrer dans le volcan !", "error", { time = 3 })
+end
+
 RunService.Heartbeat:Connect(function()
 	if busy or os.clock() - lastTry < Map.PortalCooldown then
 		return
@@ -152,8 +208,15 @@ RunService.Heartbeat:Connect(function()
 		return
 	end
 	local zone = Layout.zoneAt(hrp.Position)
-	if inPortal(zone, hrp.Position) then
-		task.spawn(Portal.traverse, zone)
+	for id, info in Layout.Portals do
+		if info.zone == zone and inPortal(id, hrp.Position) then
+			if hasRodFor(id) then
+				task.spawn(Portal.traverse, id)
+			else
+				refuse(id)
+			end
+			return
+		end
 	end
 end)
 

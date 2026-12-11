@@ -32,7 +32,7 @@ function Layout.dockEnd(): Vector3
 end
 
 -- Le joueur est-il sur le ponton, assez loin du rivage pour pêcher ? (8 joueurs s'y répartissent sur les deux bords)
--- Sur le rebord du bassin de lave, au bord de la lave comme au bout du ponton (les plans de la révélation filment depuis la lave).
+-- Au bord du lac de magma du volcan (ou sur son pont), comme au bout du ponton (les plans de la révélation filment depuis la lave).
 function Layout.onLava(position: Vector3): boolean
 	local pool = Map.LavaPool
 	local flat = Vector3.new(position.X - pool.Center.X, 0, position.Z - pool.Center.Z).Magnitude
@@ -70,26 +70,43 @@ function Layout.plotEntrance(i: number): CFrame
 	return Layout.plot(i) * CFrame.new(0, 3, -16) * CFrame.Angles(0, math.pi, 0)
 end
 
--- Portail d'une zone ("Hub" ou "Lake") : centre de la base au sol, -Z local = côté d'où l'on arrive.
-function Layout.portal(zone: string): CFrame
-	if zone == "Hub" then
+-- Portails (id = nom du modèle sous Map.Portals) : "Hub" (village -> lac), "Lake" (lac -> village),
+-- "HubVolcano" (village -> volcan, Canne de Lave requise) et "Volcano" (volcan -> village).
+-- Link : portail d'arrivée (on ressort devant lui) ; Zone : zone où il se trouve.
+Layout.Portals = {
+	Hub = { link = "Lake", zone = "Hub", dest = "Lake" },
+	Lake = { link = "Hub", zone = "Lake", dest = "Hub" },
+	HubVolcano = { link = "Volcano", zone = "Hub", dest = "Volcano", rod = Map.LavaPool.Rod },
+	Volcano = { link = "HubVolcano", zone = "Volcano", dest = "Hub" },
+}
+
+-- Portail : centre de la base au sol, -Z local = côté d'où l'on arrive (tourné vers ce qu'il dessert).
+function Layout.portal(id: string): CFrame
+	if id == "Hub" then
 		return CFrame.lookAt(Map.HubPortal, flat(Map.HubCenter, Map.HubPortal.Y))
+	elseif id == "HubVolcano" then
+		return CFrame.lookAt(Map.HubVolcanoPortal, flat(Map.HubCenter, Map.HubVolcanoPortal.Y))
+	elseif id == "Volcano" then
+		return CFrame.lookAt(Map.VolcanoPortal, flat(Map.VolcanoCenter, Map.VolcanoPortal.Y))
 	end
 	return CFrame.lookAt(Map.LakePortal, flat(Map.DockStart, Map.LakePortal.Y))
 end
 
 -- Centre de l'anneau du portail (là où tourne le vortex).
-function Layout.portalCenter(zone: string): CFrame
-	return Layout.portal(zone) * CFrame.new(0, Map.PortalRadius + 2, 0)
+function Layout.portalCenter(id: string): CFrame
+	return Layout.portal(id) * CFrame.new(0, Map.PortalRadius + 2, 0)
 end
 
--- Point d'arrivée dans une zone : devant son portail, dos à lui.
-function Layout.arrival(zone: string): CFrame
-	return Layout.portal(zone) * CFrame.new(0, 3, -12)
+-- Point d'arrivée devant un portail, dos à lui.
+function Layout.arrival(id: string): CFrame
+	return Layout.portal(id) * CFrame.new(0, 3, -12)
 end
 
--- Zone où se trouve une position.
+-- Zone où se trouve une position : "Hub", "Lake" ou "Volcano".
 function Layout.zoneAt(position: Vector3): string
+	if (flat(position, 0) - flat(Map.VolcanoCenter, 0)).Magnitude < Map.VolcanoRadius + 60 then
+		return "Volcano"
+	end
 	return if (flat(position, 0) - flat(Map.HubCenter, 0)).Magnitude < Map.HubRadius + 60 then "Hub" else "Lake"
 end
 

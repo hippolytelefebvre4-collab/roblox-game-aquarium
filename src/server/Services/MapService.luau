@@ -1,10 +1,12 @@
--- Construit la carte : deux zones de nuit dans la même place, reliées par deux portails.
+-- Construit la carte : trois zones de nuit dans la même place, reliées par des portails.
 --   - Village (hub compact) : place ronde et point d'apparition au centre ; sur l'anneau autour de la place,
 --     le portail (nord), la boutique de cannes (nord-ouest) et les 8 aquariums (construits par AquariumService).
 --   - Lac de nuit (loin à l'est) : eau Terrain qui reflète, ponton à rambardes et lanternes, sapins, cabanes,
 --     roseaux, montagnes, lune et son reflet ; portail de retour sur la rive.
--- Les noms (Map.Dock.FishingZone, Map.Shop.PedestalN, Map.Portals.Hub / Lake) sont lus par les services et le client.
+--   - Volcan (loin à l'ouest) : caverne de basalte, cratère, lac de magma (Canne de Lave), portail de retour.
+-- Les noms (Map.Dock.FishingZone, Map.Shop.PedestalN, Map.Portals.<id de Layout.Portals>, Map.Volcano.FishingSign) sont lus par le client.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -57,11 +59,16 @@ local function buildTerrain()
 	terrain:FillCylinder(CFrame.new(lake.X, top - 18, lake.Z), 4, Map.LakeRadius, Enum.Material.Mud)
 	local depth = Map.WaterY - (top - 16)
 	terrain:FillCylinder(CFrame.new(lake.X, top - 16 + depth / 2, lake.Z), depth, Map.LakeRadius, Enum.Material.Water)
-	-- bassin de lave : rebord de basalte, creux (la lave elle-même est une pièce Neon, voir buildLavaPool)
+	-- volcan : massif de basalte creusé d'une grande voûte (boule d'air dont le haut perce le sommet : le cratère, ouvert
+	-- sur le ciel), sol refait jusqu'à 0, creux du lac de magma (le magma lui-même est une pièce Neon, voir buildVolcano)
+	local v = Map.VolcanoCenter
+	terrain:FillCylinder(CFrame.new(v.X, 40, v.Z), 130, Map.VolcanoRadius + 30, Enum.Material.Basalt)
+	terrain:FillBall(Vector3.new(v.X, 16, v.Z), Map.VolcanoRadius + 1, Enum.Material.Air)
+	terrain:FillCylinder(CFrame.new(v.X, top - 12, v.Z), 24, Map.VolcanoRadius + 30, Enum.Material.Basalt)
 	local pool = Map.LavaPool
-	terrain:FillCylinder(CFrame.new(pool.Center.X, top - 2, pool.Center.Z), 4, pool.Radius + 7, Enum.Material.Basalt)
 	terrain:FillCylinder(CFrame.new(pool.Center.X, top - 2, pool.Center.Z), 12, pool.Radius, Enum.Material.Air)
 	terrain:FillCylinder(CFrame.new(pool.Center.X, top - 10, pool.Center.Z), 4, pool.Radius, Enum.Material.Basalt)
+	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(48, 38, 38))
 	-- montagnes en silhouette au nord du lac
 	local rng = Random.new(5)
 	for i = 0, 6 do
@@ -153,30 +160,76 @@ end
 
 ---------------------------------------------------------------- Portails
 
+local BASALT = Color3.fromRGB(52, 42, 42)
+local DARK_BASALT = Color3.fromRGB(28, 22, 24)
+local MAGMA = Color3.fromRGB(255, 95, 20)
+
+-- Verrou du portail du volcan, vu par tous : grille de barreaux, voile sombre, cadenas, panneau « Canne de Lave requise »
+-- et une paroi invisible. Le client d'un joueur qui a la canne le masque et rend la paroi traversable (Controllers/Portal) ;
+-- la téléportation reste vérifiée par le serveur.
+local function buildLock(model: Model, center: CFrame, rodName: string)
+	local lock = Instance.new("Model")
+	lock.Name = "Lock"
+	local R = Map.PortalRadius
+	local iron = Color3.fromRGB(45, 42, 48)
+	P.part({ Name = "Veil", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, R * 2, R * 2), CFrame = center * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, math.rad(90), 0),
+		Color = Color3.fromRGB(40, 12, 8), Transparency = 0.35, CanCollide = false, CanQuery = false, CastShadow = false, Parent = lock })
+	for x = -R + 1.2, R - 1.2, 1.7 do
+		local h = 2 * math.sqrt(R * R - x * x) - 0.6
+		P.part({ Name = "Bar", Size = Vector3.new(0.45, h, 0.45), CFrame = center * CFrame.new(x, 0, -0.7), Color = iron, Material = Enum.Material.Metal,
+			CanCollide = false, Parent = lock })
+	end
+	for _, y in { -R * 0.45, R * 0.45 } do
+		local w = 2 * math.sqrt(R * R - y * y) - 0.6
+		P.part({ Name = "Bar", Size = Vector3.new(w, 0.45, 0.45), CFrame = center * CFrame.new(0, y, -0.9), Color = iron, Material = Enum.Material.Metal,
+			CanCollide = false, Parent = lock })
+	end
+	-- cadenas : corps doré et anse
+	local body = P.part({ Name = "Padlock", Size = Vector3.new(2.4, 2, 0.9), CFrame = center * CFrame.new(0, -0.6, -1.4), Color = Color3.fromRGB(255, 196, 60),
+		Material = Enum.Material.Metal, Reflectance = 0.2, CanCollide = false, Parent = lock })
+	for _, x in { -0.75, 0.75 } do
+		P.part({ Name = "Shackle", Size = Vector3.new(0.35, 1.4, 0.35), CFrame = center * CFrame.new(x, 0.9, -1.4), Color = Color3.fromRGB(200, 200, 210),
+			Material = Enum.Material.Metal, CanCollide = false, Parent = lock })
+	end
+	P.part({ Name = "Shackle", Size = Vector3.new(1.85, 0.35, 0.35), CFrame = center * CFrame.new(0, 1.6, -1.4), Color = Color3.fromRGB(200, 200, 210),
+		Material = Enum.Material.Metal, CanCollide = false, Parent = lock })
+	P.part({ Name = "Keyhole", Size = Vector3.new(0.4, 0.7, 0.1), CFrame = center * CFrame.new(0, -0.7, -1.88), Color = Color3.fromRGB(30, 20, 10), CanCollide = false,
+		Parent = lock })
+	P.label(body, "🔒 " .. rodName .. " requise", R + 7.5, 200, Color3.fromRGB(255, 160, 60), UDim2.new(22, 40, 1.6, 12)) -- au-dessus du nom du portail
+	-- paroi invisible : sans la canne on bute contre le portail (le client affiche alors le message)
+	P.part({ Name = "Barrier", Size = Vector3.new(R * 2, R * 2 + 2, 1), CFrame = center, Transparency = 1, CanQuery = false, Parent = lock })
+	lock.Parent = model
+end
+
 -- Anneau de pierres levées, vortex (tourné par le client), particules aspirées vers le centre, lumière qui pulse,
 -- son d'ambiance. Trigger = volume que le client surveille ; le serveur vérifie la distance au moment de traverser.
-local function buildPortal(zone: string, parent: Instance)
+-- Portails du volcan : basalte, runes et vortex de magma, braises ; celui du village a un verrou (Canne de Lave).
+local function buildPortal(id: string, parent: Instance)
+	local info = Layout.Portals[id]
 	local model = Instance.new("Model")
-	model.Name = zone
-	local base = Layout.portal(zone)
-	local center = Layout.portalCenter(zone)
+	model.Name = id
+	local base = Layout.portal(id)
+	local center = Layout.portalCenter(id)
 	local R = Map.PortalRadius
-	local dest = if zone == "Hub" then "Lake" else "Hub"
-	local tint = if zone == "Hub" then Color3.fromRGB(60, 220, 255) else Color3.fromRGB(255, 170, 80)
-	local tint2 = if zone == "Hub" then Color3.fromRGB(170, 90, 255) else Color3.fromRGB(80, 220, 255)
-	model:SetAttribute("Zone", zone)
+	local dest = info.dest
+	local volcanic = dest == "Volcano" or id == "Volcano"
+	local stone, darkStone = if volcanic then BASALT else STONE, if volcanic then DARK_BASALT else DARK_STONE
+	local stoneMaterial = if volcanic then Enum.Material.Basalt else Enum.Material.Slate
+	local tint = if volcanic then Color3.fromRGB(255, 120, 30) elseif id == "Hub" then Color3.fromRGB(60, 220, 255) else Color3.fromRGB(255, 170, 80)
+	local tint2 = if volcanic then Color3.fromRGB(255, 50, 10) elseif id == "Hub" then Color3.fromRGB(170, 90, 255) else Color3.fromRGB(80, 220, 255)
+	model:SetAttribute("Zone", info.zone)
 	model:SetAttribute("Dest", dest)
 	-- socle à deux marches
-	P.cylinder("Step", base, 0.6, R * 3.4, DARK_STONE, model, { Material = Enum.Material.Slate })
-	P.cylinder("Step", base * CFrame.new(0, 0.6, 0), 0.6, R * 2.8, STONE, model, { Material = Enum.Material.Slate })
+	P.cylinder("Step", base, 0.6, R * 3.4, darkStone, model, { Material = stoneMaterial })
+	P.cylinder("Step", base * CFrame.new(0, 0.6, 0), 0.6, R * 2.8, stone, model, { Material = stoneMaterial })
 	-- anneau de pierres, runes lumineuses une pierre sur trois
-	local rng = Random.new(#zone * 7)
+	local rng = Random.new(#id * 7)
 	local n = 18
 	for k = 0, n - 1 do
 		local cf = center * CFrame.Angles(0, 0, k / n * math.pi * 2) * CFrame.new(0, R + 1.3, 0)
 		P.part({ Name = "Stone", Size = Vector3.new(2 * math.pi * (R + 1.3) / n + 0.5, 2.6 + rng:NextNumber(-0.2, 0.5), 3 + rng:NextNumber(-0.3, 0.3)),
 			CFrame = cf * CFrame.Angles(rng:NextNumber(-0.05, 0.05), 0, rng:NextNumber(-0.06, 0.06)),
-			Color = STONE:Lerp(DARK_STONE, rng:NextNumber()), Material = Enum.Material.Slate, Parent = model })
+			Color = stone:Lerp(darkStone, rng:NextNumber()), Material = stoneMaterial, Parent = model })
 		if k % 3 == 0 then
 			for _, z in { -1.6, 1.6 } do
 				local rune = P.part({ Name = "Rune", Size = Vector3.new(0.9, 0.9, 0.1), CFrame = cf * CFrame.new(0, 0, z) * CFrame.Angles(0, 0, math.rad(45)),
@@ -188,7 +241,7 @@ local function buildPortal(zone: string, parent: Instance)
 	-- pierres dressées de part et d'autre
 	for _, x in { -1, 1 } do
 		P.part({ Name = "Menhir", Size = Vector3.new(2.2, 7 + rng:NextNumber(0, 2), 2), CFrame = base * CFrame.new(x * (R + 5.5), 4, 1) * CFrame.Angles(0, 0, x * -0.08),
-			Color = DARK_STONE, Material = Enum.Material.Slate, Parent = model })
+			Color = darkStone, Material = stoneMaterial, Parent = model })
 		-- grappe de cristaux lumineux au pied de la pierre
 		local crystals = P.placeMesh("Crystals", base * CFrame.new(x * (R + 3.4), 0, -1.5) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), 1.5, {}, model)
 		if crystals then
@@ -279,7 +332,27 @@ local function buildPortal(zone: string, parent: Instance)
 	-- volume de traversée (lu par le client)
 	P.part({ Name = "Trigger", Size = Vector3.new(R * 2, R * 2 + 2, 3), CFrame = center, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false,
 		Parent = model })
-	P.label(vortex, if dest == "Lake" then "🎣 LAC DE NUIT" else "🏠 VILLAGE", R + 4, 260, Color3.fromRGB(255, 230, 140), UDim2.new(14, 40, 2.6, 16))
+	local names = { Lake = "🎣 LAC DE NUIT", Hub = "🏠 VILLAGE", Volcano = "🌋 VOLCAN" }
+	P.label(vortex, names[dest], R + 4, 260, Color3.fromRGB(255, 230, 140), UDim2.new(14, 40, 2.6, 16))
+	if volcanic then
+		-- braises qui s'échappent du magma tourbillonnant
+		local embers = Instance.new("ParticleEmitter")
+		embers.Name = "Embers"
+		embers.Shape = Enum.ParticleEmitterShape.Disc
+		embers.Texture = GameConfig.texture("Glow")
+		embers.Color = ColorSequence.new(Color3.fromRGB(255, 210, 90), Color3.fromRGB(255, 60, 10))
+		embers.LightEmission = 1
+		embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+		embers.Lifetime = NumberRange.new(1.5, 3)
+		embers.Speed = NumberRange.new(2, 5)
+		embers.Acceleration = Vector3.new(0, 4, 0)
+		embers.SpreadAngle = Vector2.new(40, 40)
+		embers.Rate = 20
+		embers.Parent = vortex
+	end
+	if info.rod then
+		buildLock(model, center, GameConfig.RodsById[info.rod].name)
+	end
 	model.Parent = parent
 	return model
 end
@@ -323,6 +396,7 @@ local function buildHub(map: Instance)
 			Color = Color3.fromRGB(120, 105, 85), Material = Enum.Material.Pavement, Parent = hub })
 	end
 	lane(Map.HubPortal, 14, Map.PortalRadius * 1.4)
+	lane(Map.HubVolcanoPortal, 10, Map.PortalRadius * 1.4)
 	lane(Map.ShopCenter, 12, Map.ShopRadius)
 	for i = 1, #Map.PlotAngles do
 		lane(Layout.plot(i).Position, 10, Map.PlotSize / 2)
@@ -335,9 +409,9 @@ local function buildHub(map: Instance)
 	-- panneau indicateur près de l'apparition
 	local postPos = Vector3.new(c.X + 9, G, c.Z + 6)
 	P.cylinder("SignPost", CFrame.new(postPos), 7, 0.6, WOOD, hub, { Material = Enum.Material.Wood })
-	for k, entry in { { "🌀 Lac de nuit", Map.HubPortal }, { "🎣 Cannes", Map.ShopCenter } } do
+	for k, entry in { { "🌀 Lac de nuit", Map.HubPortal }, { "🌋 Volcan", Map.HubVolcanoPortal }, { "🎣 Cannes", Map.ShopCenter } } do
 		local dir = flatDir(postPos, entry[2])
-		local center = postPos + dir * 3.4 + Vector3.new(0, 6.2 - k * 1.6, 0)
+		local center = postPos + dir * 3.4 + Vector3.new(0, 6.6 - k * 1.45, 0)
 		local board = P.part({ Name = "SignBoard", Size = Vector3.new(6.5, 1.3, 0.3), Color = Color3.fromRGB(150, 110, 70), Material = Enum.Material.Wood,
 			CFrame = CFrame.lookAt(center, center + dir:Cross(Vector3.yAxis)), Parent = hub })
 		-- texte peint sur la planche (un BillboardGui collé à l'apparition remplissait le bas de l'écran)
@@ -365,10 +439,15 @@ local function buildHub(map: Instance)
 	end
 	-- nature : ceinture de sapins et rochers derrière l'anneau
 	local rng = Random.new(42)
-	pineBelt(c, Map.RingRadius + 34, Map.HubRadius + 30, 170, hub, rng)
+	-- le portail du volcan est derrière l'anneau : ni sapin ni rocher devant lui
+	local volcanoGate = math.atan2(Map.HubVolcanoPortal.Z - c.Z, Map.HubVolcanoPortal.X - c.X)
+	pineBelt(c, Map.RingRadius + 34, Map.HubRadius + 30, 170, hub, rng, { { volcanoGate, 0.17 } })
 	for _ = 1, 24 do
 		local a = rng:NextNumber(0, math.pi * 2)
 		local r = rng:NextNumber(Map.RingRadius + 28, Map.HubRadius)
+		if angleGap(a, volcanoGate) < 0.17 then
+			continue
+		end
 		P.rock(CFrame.new(c.X + math.cos(a) * r, G - 0.5, c.Z + math.sin(a) * r), rng:NextNumber(2, 6), hub, rng)
 	end
 	local r = Map.HubRadius + 30
@@ -548,42 +627,264 @@ local function buildMoon(parent: Instance)
 	end
 end
 
--- Bassin de lave : surface Neon au niveau de l'eau du lac (Map.WaterY, le flotteur s'y pose comme sur le lac),
--- braises, lumière, rochers sombres et panneau. La pêche y est réservée à la Canne de Lave et mieux (FishingService).
-local function buildLavaPool(parent: Instance)
-	local pool = Map.LavaPool
-	local folder = P.folder("LavaPool", parent)
-	local c = Vector3.new(pool.Center.X, Map.WaterY, pool.Center.Z)
-	local lava = P.cylinder("Lava", CFrame.new(c - Vector3.new(0, 3, 0)), 3, pool.Radius * 2 + 1, Color3.fromRGB(255, 90, 20), folder)
-	lava.Material = Enum.Material.Neon
-	lava.CanCollide = true -- on ne tombe pas dedans
-	P.light(lava, Color3.fromRGB(255, 120, 40), 40, 3)
-	local at = Instance.new("Attachment")
-	at.Position = Vector3.zero
-	at.Parent = lava
-	local embers = Instance.new("ParticleEmitter")
-	embers.Name = "Embers"
-	embers.Shape = Enum.ParticleEmitterShape.Cylinder
-	embers.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	embers.Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 60, 10))
-	embers.LightEmission = 1
-	embers.Size = NumberSequence.new(0.35, 0)
-	embers.Lifetime = NumberRange.new(2, 4)
-	embers.Rate = 18
-	embers.Speed = NumberRange.new(2, 5)
-	embers.SpreadAngle = Vector2.new(20, 20)
-	embers.Parent = at
-	local rng = Random.new(7)
-	for i = 1, 12 do
-		local a = i / 12 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
-		local r = pool.Radius + rng:NextNumber(8, 11) -- hors du rebord où l'on pêche (Layout.onLava)
-		P.rock(CFrame.new(c.X + math.cos(a) * r, G - 0.5, c.Z + math.sin(a) * r), rng:NextNumber(3, 6), folder, rng, Color3.fromRGB(40, 30, 30))
+---------------------------------------------------------------- Volcan
+
+local CHARRED = Color3.fromRGB(32, 26, 24)
+local OBSIDIAN = Color3.fromRGB(20, 14, 30)
+local OBSIDIAN_GLOW = Color3.fromRGB(150, 70, 255)
+
+-- Lave qui coule : Neon + texture de fissures qui défile (tag Caustics, animé par le client dans Ambience).
+local function lavaFlow(part: BasePart, face: Enum.NormalId, speed: number)
+	part.Material = Enum.Material.Neon
+	part.Color = MAGMA
+	local id = GameConfig.texture("LavaCracks")
+	if id == "" then
+		return
 	end
-	-- panneau côté lac
-	local toward = flatDir(c, Map.LakeCenter)
-	local post = P.part({ Name = "Sign", Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(c + toward * (pool.Radius + 4) + Vector3.new(0, G + 2.5, 0)),
-		Color = Color3.fromRGB(70, 50, 40), Material = Enum.Material.Wood, Parent = folder })
-	P.label(post, "Bassin de lave\nCanne de Lave requise", 4, 120, Color3.fromRGB(255, 160, 60))
+	local tex = Instance.new("Texture")
+	tex.Texture = id
+	tex.Face = face
+	tex.StudsPerTileU, tex.StudsPerTileV = 20, 20
+	tex.Color3 = Color3.fromRGB(255, 210, 90)
+	tex.Transparency = 0.25
+	tex:SetAttribute("Speed", speed)
+	CollectionService:AddTag(tex, "Caustics")
+	tex.Parent = part
+end
+
+-- Émetteur de particules dans une boîte invisible.
+local function particleBox(name: string, cf: CFrame, size: Vector3, props, parent: Instance): BasePart
+	local box = P.part({ Name = name, Size = size, CFrame = cf, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = parent })
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Shape = Enum.ParticleEmitterShape.Box
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	for k, v in props do
+		emitter[k] = v
+	end
+	emitter.Parent = box
+	return box
+end
+
+-- Arbre mort calciné : tronc penché et trois branches nues.
+local function deadTree(cf: CFrame, h: number, parent: Instance, rng: Random)
+	local model = Instance.new("Model")
+	model.Name = "DeadTree"
+	local trunk = cf * CFrame.Angles(rng:NextNumber(-0.1, 0.1), rng:NextNumber(0, 6), rng:NextNumber(-0.1, 0.1))
+	P.cylinder("Trunk", trunk, h, h * 0.09, CHARRED, model, { Material = Enum.Material.Wood })
+	for i = 1, 3 do
+		P.cylinder("Branch", trunk * CFrame.new(0, h * (0.4 + i * 0.15), 0) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(40, 65))),
+			h * rng:NextNumber(0.22, 0.38), h * 0.045, CHARRED, model, { Material = Enum.Material.Wood })
+	end
+	-- braises encore rouges au pied
+	P.part({ Name = "Ember", Shape = Enum.PartType.Ball, Size = Vector3.one * h * 0.08, CFrame = trunk * CFrame.new(h * 0.05, 0.1, 0), Color = MAGMA,
+		Material = Enum.Material.Neon, CanCollide = false, Parent = model })
+	model.Parent = parent
+end
+
+-- Rocher fendu : la lave brille dans les fissures (lames Neon qui traversent le rocher, seuls les bords dépassent).
+local function crackedRock(cf: CFrame, size: number, parent: Instance, rng: Random)
+	P.rock(cf, size, parent, rng, Color3.fromRGB(40, 32, 32))
+	for _ = 1, 2 do
+		P.part({ Name = "Crack", Size = Vector3.new(0.18, size * 0.55, size * 0.95), Color = MAGMA, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false,
+			CFrame = cf * CFrame.new(0, size * 0.25, 0) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6.28), rng:NextNumber(-0.2, 0.2)), Parent = parent })
+	end
+end
+
+-- Pilier d'obsidienne (noir brillant, arête violette) entouré de quelques cristaux.
+local function obsidian(cf: CFrame, h: number, parent: Instance, rng: Random)
+	local w = h * rng:NextNumber(0.16, 0.24)
+	local pillar = cf * CFrame.Angles(rng:NextNumber(-0.12, 0.12), rng:NextNumber(0, 6.28), rng:NextNumber(-0.12, 0.12))
+	P.part({ Name = "Obsidian", Size = Vector3.new(w, h, w), CFrame = pillar * CFrame.new(0, h / 2 - 1, 0), Color = OBSIDIAN, Material = Enum.Material.Glass,
+		Reflectance = 0.3, Parent = parent })
+	P.part({ Name = "Edge", Size = Vector3.new(0.3, h * 0.85, 0.3), CFrame = pillar * CFrame.new(w / 2, h / 2 - 1, w / 2), Color = OBSIDIAN_GLOW,
+		Material = Enum.Material.Neon, CanCollide = false, Parent = parent })
+	for _ = 1, 4 do
+		local s = rng:NextNumber(1.5, 3.5)
+		local crystal = cf * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0) * CFrame.new(w * 0.9, 0, 0) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-35, -10)))
+		P.part({ Name = "Crystal", Size = Vector3.new(s * 0.45, s * 2, s * 0.45), CFrame = crystal * CFrame.new(0, s * 0.6, 0), Color = OBSIDIAN,
+			Material = Enum.Material.Glass, Reflectance = 0.35, CanCollide = false, Parent = parent })
+		P.part({ Name = "CrystalTip", Size = Vector3.new(s * 0.25, s * 0.4, s * 0.25), CFrame = crystal * CFrame.new(0, s * 1.7, 0), Color = OBSIDIAN_GLOW,
+			Material = Enum.Material.Neon, CanCollide = false, Parent = parent })
+	end
+end
+
+-- Geyser décoratif : bouche de basalte, fumerolle continue ; le client fait jaillir la gerbe de temps en temps (tag Geyser).
+local function geyser(position: Vector3, parent: Instance)
+	P.cylinder("GeyserRim", CFrame.new(position), 1, 6, DARK_BASALT, parent, { Material = Enum.Material.Basalt })
+	local mouth = P.cylinder("Geyser", CFrame.new(position + Vector3.new(0, 0.6, 0)), 0.5, 3.6, MAGMA, parent, { Material = Enum.Material.Neon, CanCollide = false })
+	local att = Instance.new("Attachment")
+	att.CFrame = CFrame.Angles(0, 0, math.rad(-90)) -- le cylindre est couché sur X : l'attachement regarde vers le haut
+	att.Parent = mouth
+	local spout = Instance.new("ParticleEmitter")
+	spout.Name = "Spout"
+	spout.Texture = GameConfig.texture("Fire")
+	spout.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 70, 10))
+	spout.LightEmission = 1
+	spout.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 3.5) })
+	spout.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+	spout.Lifetime = NumberRange.new(1, 1.6)
+	spout.Speed = NumberRange.new(28, 42)
+	spout.Acceleration = Vector3.new(0, -30, 0)
+	spout.SpreadAngle = Vector2.new(8, 8)
+	spout.Rate = 0 -- jaillissements : Emit côté client
+	spout.Parent = att
+	local steam = Instance.new("ParticleEmitter")
+	steam.Name = "Steam"
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Color = ColorSequence.new(Color3.fromRGB(120, 100, 95))
+	steam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+	steam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	steam.Lifetime = NumberRange.new(3, 5)
+	steam.Speed = NumberRange.new(3, 6)
+	steam.SpreadAngle = Vector2.new(12, 12)
+	steam.Rate = 3
+	steam.Parent = att
+	P.light(mouth, MAGMA, 16, 1.5)
+	CollectionService:AddTag(mouth, "Geyser")
+end
+
+-- Intérieur du volcan : lac de magma au centre (on y pêche, Canne de Lave ou mieux), pont de roche avec parapets,
+-- rambarde invisible tout autour du lac, cascades et rivières de lave, arbres calcinés, rochers fendus, piliers
+-- et cristaux d'obsidienne, geysers, braises, fumée et cendres. Éclairage et sons : client (Controllers/Volcano).
+local function buildVolcano(map: Instance)
+	local folder = P.folder("Volcano", map)
+	local v = Map.VolcanoCenter
+	local R = Map.LavaPool.Radius
+	local rng = Random.new(11)
+	local function at(angle: number, r: number, y: number?): Vector3
+		return Vector3.new(v.X + math.cos(angle) * r, y or G, v.Z + math.sin(angle) * r)
+	end
+	local portalAngle = math.atan2(Map.VolcanoPortal.Z - v.Z, Map.VolcanoPortal.X - v.X)
+
+	-- lac de magma : surface au niveau de l'eau du lac (Map.WaterY), le flotteur s'y pose comme sur le lac
+	local magma = P.cylinder("Magma", CFrame.new(v.X, Map.WaterY - 3, v.Z), 3, R * 2 + 2, MAGMA, folder)
+	lavaFlow(magma, Enum.NormalId.Right, 0.6) -- cylindre dressé : son dessus est la face Right
+	P.light(magma, Color3.fromRGB(255, 120, 40), 60, 3)
+	-- rambarde invisible au bord (on pêche par-dessus), ouverte seulement aux deux bouts du pont
+	local n = 40
+	for k = 0, n - 1 do
+		local a = (k + 0.5) / n * math.pi * 2
+		if angleGap(a, 0) > 0.12 and angleGap(a, math.pi) > 0.12 then
+			local p = at(a, R + 0.6, G + 2.5)
+			P.part({ Name = "Guard", Size = Vector3.new(2 * math.pi * (R + 0.6) / n + 0.4, 7, 0.6), CFrame = CFrame.lookAt(p, Vector3.new(v.X, p.Y, v.Z)),
+				Transparency = 1, CanQuery = false, Parent = folder })
+		end
+	end
+	-- pont de roche d'est en ouest, parapets de blocs irréguliers, piles plongées dans le magma
+	local length = R * 2 + 10
+	P.part({ Name = "Bridge", Size = Vector3.new(length, 1.2, 8), CFrame = CFrame.new(v.X, G, v.Z), Color = BASALT, Material = Enum.Material.Basalt, Parent = folder })
+	for _, side in { -1, 1 } do
+		for x = -length / 2 + 2, length / 2 - 2, 4 do
+			local h = rng:NextNumber(1.4, 2.1)
+			P.part({ Name = "Parapet", Size = Vector3.new(4.2, h, 0.9), CFrame = CFrame.new(v.X + x, G + 0.6 + h / 2, v.Z + side * 4.4) * CFrame.Angles(0, rng:NextNumber(-0.05, 0.05), 0),
+				Color = DARK_BASALT, Material = Enum.Material.Basalt, Parent = folder })
+		end
+	end
+	for _, x in { -R * 0.55, 0, R * 0.55 } do
+		P.part({ Name = "Pile", Size = Vector3.new(3, 6, 7), CFrame = CFrame.new(v.X + x, G - 3.5, v.Z), Color = DARK_BASALT, Material = Enum.Material.Basalt, Parent = folder })
+	end
+	-- bulles de magma qui éclatent à la surface
+	particleBox("MagmaBubbles", CFrame.new(v.X, Map.WaterY + 0.3, v.Z), Vector3.new(R * 1.6, 0.2, R * 1.6), {
+		Texture = GameConfig.texture("Bubble"), Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 80, 10)), LightEmission = 1,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(0.8, 1.6), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(0.5, 1.5), Rate = 10, EmissionDirection = Enum.NormalId.Top,
+	}, folder)
+	-- fumée lente au-dessus du lac
+	particleBox("Smoke", CFrame.new(v.X, Map.WaterY + 2, v.Z), Vector3.new(R * 2, 1, R * 2), {
+		Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(90, 70, 65)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 18) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.75), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(8, 12), Speed = NumberRange.new(2, 4), Rate = 4, EmissionDirection = Enum.NormalId.Top, RotSpeed = NumberRange.new(-10, 10),
+	}, folder)
+	-- ciel rougeoyant vu par le cratère : voile Neon orangé tendu au-dessus de l'ouverture
+	P.cylinder("SkyGlow", CFrame.new(v.X, 112, v.Z), 0.5, 140, Color3.fromRGB(255, 80, 30), folder,
+		{ Material = Enum.Material.Neon, Transparency = 0.55, CanCollide = false, CanQuery = false, CastShadow = false })
+	-- braises qui flottent dans toute la caverne, cendres qui tombent du cratère
+	particleBox("Embers", CFrame.new(v.X, G + 14, v.Z), Vector3.new(170, 24, 170), {
+		Texture = GameConfig.texture("Glow"), Color = ColorSequence.new(Color3.fromRGB(255, 210, 90), Color3.fromRGB(255, 70, 10)), LightEmission = 1, LightInfluence = 0,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(6, 10), Speed = NumberRange.new(0.5, 2), SpreadAngle = Vector2.new(40, 40), Acceleration = Vector3.new(0, 0.6, 0),
+		Rate = 40, EmissionDirection = Enum.NormalId.Top,
+	}, folder)
+	particleBox("Ash", CFrame.new(v.X, 96, v.Z), Vector3.new(80, 2, 80), {
+		Texture = GameConfig.texture("Glow"), Color = ColorSequence.new(Color3.fromRGB(150, 140, 135)), LightInfluence = 1,
+		Size = NumberSequence.new(0.25), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.3), NumberSequenceKeypoint.new(1, 0.6) }),
+		Lifetime = NumberRange.new(22, 28), Speed = NumberRange.new(3, 4.5), SpreadAngle = Vector2.new(15, 15), Rate = 15, EmissionDirection = Enum.NormalId.Bottom,
+		RotSpeed = NumberRange.new(-90, 90),
+	}, folder)
+
+	-- cascades de lave qui coulent des parois et rivières jusqu'au lac
+	local flows = { -math.pi / 2, -0.5, -2.65, 2.35 }
+	for _, a in flows do
+		local wall = at(a, 93, G + 19)
+		local fall = P.part({ Name = "Lavafall", Size = Vector3.new(7, 40, 1.5), CFrame = CFrame.lookAt(wall, Vector3.new(v.X, wall.Y, v.Z)), CanCollide = false,
+			CastShadow = false, Parent = folder })
+		lavaFlow(fall, Enum.NormalId.Front, 1.6)
+		P.light(fall, MAGMA, 40, 2)
+		local foot = at(a, 92, G - 0.6)
+		P.cylinder("LavaSplash", CFrame.new(foot), 0.8, 12, MAGMA, folder, { Material = Enum.Material.Neon, CanCollide = false })
+		local from, to = at(a, 91, G - 0.15), at(a, R + 1, G - 0.15)
+		local river = P.part({ Name = "LavaRiver", Size = Vector3.new(5, 0.4, (to - from).Magnitude), CFrame = CFrame.lookAt((from + to) / 2, to), Parent = folder })
+		lavaFlow(river, Enum.NormalId.Top, 1)
+		particleBox("FallSpray", CFrame.new(foot + Vector3.new(0, 1, 0)), Vector3.new(6, 1, 6), {
+			Texture = GameConfig.texture("Glow"), Color = ColorSequence.new(Color3.fromRGB(255, 200, 80)), LightEmission = 1,
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) }), Lifetime = NumberRange.new(0.6, 1.2),
+			Speed = NumberRange.new(6, 12), SpreadAngle = Vector2.new(50, 50), Acceleration = Vector3.new(0, -25, 0), Rate = 25, EmissionDirection = Enum.NormalId.Top,
+		}, folder)
+	end
+	-- emplacement libre pour un décor : loin des rivières, du pont, de l'allée du portail et du bord du lac
+	local function freeSpot(r1: number, r2: number): Vector3?
+		for _ = 1, 20 do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local ok = angleGap(a, portalAngle) > 0.3 and angleGap(a, 0) > 0.12 and angleGap(a, math.pi) > 0.12
+			for _, f in flows do
+				ok = ok and angleGap(a, f) > 0.12
+			end
+			if ok then
+				return at(a, rng:NextNumber(r1, r2))
+			end
+		end
+		return nil
+	end
+	for _ = 1, 12 do
+		local p = freeSpot(R + 10, 88)
+		if p then
+			deadTree(CFrame.new(p), rng:NextNumber(9, 16), folder, rng)
+		end
+	end
+	for _ = 1, 5 do -- troncs calcinés couchés
+		local p = freeSpot(R + 10, 85)
+		if p then
+			local len = rng:NextNumber(6, 10)
+			P.part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 1.4, 1.4), Color = CHARRED, Material = Enum.Material.Wood,
+				CFrame = CFrame.new(p + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Parent = folder })
+		end
+	end
+	for _ = 1, 12 do
+		local p = freeSpot(R + 7, 90)
+		if p then
+			crackedRock(CFrame.new(p - Vector3.new(0, 0.5, 0)), rng:NextNumber(3, 7), folder, rng)
+		end
+	end
+	for _ = 1, 8 do
+		local p = freeSpot(60, 92)
+		if p then
+			obsidian(CFrame.new(p), rng:NextNumber(14, 30), folder, rng)
+		end
+	end
+	for _ = 1, 4 do
+		local p = freeSpot(R + 14, 75)
+		if p then
+			geyser(p - Vector3.new(0, 0.4, 0), folder)
+		end
+	end
+	-- allée du portail de retour jusqu'au bord du lac, panneau du coin de pêche
+	local gate, shore = Map.VolcanoPortal, at(portalAngle, R + 2)
+	P.part({ Name = "Path", Size = Vector3.new(9, 0.3, (shore - gate).Magnitude), CFrame = CFrame.lookAt((gate + shore) / 2, shore) * CFrame.new(0, -0.27, 0),
+		Color = Color3.fromRGB(70, 58, 55), Material = Enum.Material.Pavement, Parent = folder })
+	local sign = P.part({ Name = "FishingSign", Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(at(portalAngle + 0.25, R + 4, G + 2.5)), Color = CHARRED,
+		Material = Enum.Material.Wood, Parent = folder })
+	P.label(sign, "🌋 Lac de magma", 4, 140, Color3.fromRGB(255, 170, 70))
 end
 
 local function buildLake(map: Instance)
@@ -593,8 +894,7 @@ local function buildLake(map: Instance)
 	local lake = Map.LakeCenter
 	local dockAngle = math.atan2(Map.DockStart.Z - lake.Z, Map.DockStart.X - lake.X)
 	-- sapins autour du lac (pas devant le ponton ni sur le chemin du portail)
-	local pool = Map.LavaPool.Center
-	pineBelt(lake, Map.LakeRadius + 12, Map.LakeRadius + 70, 190, lakeFolder, rng, { { dockAngle, 0.5 }, { math.atan2(pool.Z - lake.Z, pool.X - lake.X), 0.25 } })
+	pineBelt(lake, Map.LakeRadius + 12, Map.LakeRadius + 70, 190, lakeFolder, rng, { { dockAngle, 0.5 } })
 	-- cabanes et leur petit ponton sur la rive d'en face
 	local center = Vector3.new(lake.X, G, lake.Z)
 	for _, a in { dockAngle + math.pi - 0.55, dockAngle + math.pi + 0.5 } do
@@ -640,7 +940,6 @@ local function buildLake(map: Instance)
 	P.part({ Name = "Path", Size = Vector3.new(8, 0.3, (b - a).Magnitude + 2), CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -0.27, 0),
 		Color = Color3.fromRGB(120, 105, 85), Material = Enum.Material.Pavement, Parent = lakeFolder })
 	buildMoon(lakeFolder)
-	buildLavaPool(lakeFolder)
 	walls(Map.LakeZone.min, Map.LakeZone.max, lakeFolder)
 end
 
@@ -652,9 +951,12 @@ function MapService.build()
 	buildHub(map)
 	buildShop(map)
 	buildLake(map)
+	buildVolcano(map)
 	local portals = P.folder("Portals", map)
 	buildPortal("Hub", portals)
 	buildPortal("Lake", portals)
+	buildPortal("HubVolcano", portals)
+	buildPortal("Volcano", portals)
 	map.Parent = workspace
 end
 

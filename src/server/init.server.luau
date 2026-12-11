@@ -37,6 +37,21 @@ if RunService:IsStudio() then
 			DataService.changed(player)
 		end
 	end)
+	-- Studio : workspace:SetAttribute("DevGiveRod", "Lava") donne et met en main cette canne à chaque joueur (test du volcan).
+	workspace:GetAttributeChangedSignal("DevGiveRod"):Connect(function()
+		local id = workspace:GetAttribute("DevGiveRod")
+		if type(id) ~= "string" or not GameConfig.RodsById[id] then
+			return
+		end
+		workspace:SetAttribute("DevGiveRod", nil)
+		for player in DataService.players() do
+			local data = DataService.get(player)
+			data.Rods[id] = true
+			data.Rod = id
+			DataService.changed(player)
+			RodService.giveRod(player)
+		end
+	end)
 end
 
 MapService.build()
@@ -44,27 +59,31 @@ AquariumService.build()
 IncomeService.start()
 
 -- Portails : le client lance l'effet de traversée et demande la téléportation ; le serveur vérifie que le joueur
--- est bien devant le portail de sa zone et respecte le délai entre deux traversées.
+-- est bien devant ce portail, qu'il a la canne exigée (volcan : Canne de Lave ou mieux) et le délai entre deux traversées.
 local lastPortal = {}
-Net.handle("Portal", function(player, zone)
-	if zone ~= "Hub" and zone ~= "Lake" then
+Net.handle("Portal", function(player, id)
+	local portal = type(id) == "string" and Layout.Portals[id]
+	if not portal then
 		return { ok = false, reason = "Portail inconnu." }
 	end
 	local character = player.Character
 	if not character or not character:FindFirstChild("HumanoidRootPart") then
 		return { ok = false, reason = "Personnage introuvable." }
 	end
-	if not Util.near(player, Layout.portalCenter(zone).Position, GameConfig.Map.PortalReach) then
+	if not Util.near(player, Layout.portalCenter(id).Position, GameConfig.Map.PortalReach) then
 		return { ok = false, reason = "Approche-toi du portail." }
+	end
+	local data = DataService.get(player)
+	if portal.rod and not (data and GameConfig.hasRodAtLeast(data.Rods, portal.rod)) then
+		return { ok = false, locked = true, reason = "Il te faut la " .. GameConfig.RodsById[portal.rod].name .. " pour entrer dans le volcan !" }
 	end
 	local now = os.clock()
 	if lastPortal[player] and now - lastPortal[player] < GameConfig.Map.PortalCooldown then
 		return { ok = false, reason = "Le portail se recharge…" }
 	end
 	lastPortal[player] = now
-	local dest = if zone == "Hub" then "Lake" else "Hub"
-	character:PivotTo(Layout.arrival(dest))
-	return { ok = true, zone = dest }
+	character:PivotTo(Layout.arrival(portal.link))
+	return { ok = true, zone = portal.dest, portal = portal.link }
 end)
 Players.PlayerRemoving:Connect(function(player)
 	lastPortal[player] = nil

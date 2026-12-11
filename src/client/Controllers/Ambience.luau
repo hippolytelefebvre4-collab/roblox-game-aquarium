@@ -162,7 +162,7 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 
--- Fond sonore continu : musique douce + nature (grillons partout, clapotis au lac), en fondu selon la zone du joueur.
+-- Fond sonore continu : musique douce + nature (grillons hors du volcan, clapotis au lac), en fondu selon la zone du joueur.
 -- Ambience.swell (0-1, posé par RarityReveal) : pendant une prise Rare et plus, la musique monte et la nature se retire.
 local Ambience = { swell = 0 }
 local Layout = require(Shared.Layout)
@@ -183,7 +183,8 @@ local music, crickets, water = loop(Audio.Music), loop(Audio.Crickets), loop(Aud
 local swell = 0
 RunService.Heartbeat:Connect(function(dt)
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local lake = hrp ~= nil and Layout.zoneAt(hrp.Position) == "Lake"
+	local zone = if hrp then Layout.zoneAt(hrp.Position) else "Hub"
+	local lake = zone == "Lake"
 	swell += (Ambience.swell - swell) * math.min(dt * 3, 1)
 	local k = math.min(dt * 1.5, 1) -- fondu d'environ 1 s au passage du portail
 	local nature = 1 - swell * 0.7
@@ -193,7 +194,8 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	fade(music, Audio.MusicVolume * (1 + swell))
-	fade(crickets, Audio.CricketsVolume[if lake then 2 else 1] * nature)
+	-- pas de grillons dans le volcan (ses propres sons : Controllers/Volcano)
+	fade(crickets, if zone == "Volcano" then 0 else Audio.CricketsVolume[if lake then 2 else 1] * nature)
 	fade(water, (if lake then Audio.WaterVolume else 0) * nature)
 end)
 

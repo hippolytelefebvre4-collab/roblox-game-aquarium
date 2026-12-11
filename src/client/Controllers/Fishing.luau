@@ -1077,28 +1077,14 @@ function Fishing.castFromButton()
 	task.spawn(cast)
 end
 
--- Panneaux des coins de pêche : masqués quand on y pêche (ils passaient devant la canne) ;
--- « Canne de Lave requise » disparaît quand on a la canne de Lave ou mieux.
+-- Panneaux des coins de pêche (ponton, lac de magma du volcan) : masqués quand on y pêche (ils passaient devant la canne).
 local spotLabels: { BillboardGui } = {}
-local lavaText: TextLabel? = nil
 task.spawn(function()
 	local map = workspace:WaitForChild("Map")
 	local zone = map:WaitForChild("Dock"):WaitForChild("FishingZone")
-	local sign = map:WaitForChild("Lake"):WaitForChild("LavaPool"):WaitForChild("Sign")
+	local sign = map:WaitForChild("Volcano"):WaitForChild("FishingSign")
 	spotLabels = { zone:WaitForChild("Label"), sign:WaitForChild("Label") }
-	lavaText = spotLabels[2]:FindFirstChildOfClass("TextLabel")
 end)
-local lavaOrder = GameConfig.RodsById[Map.LavaPool.Rod].order
-local function hasLavaRod(): boolean
-	local data = State.data
-	for id in if data then data.Rods else {} do
-		local rod = GameConfig.RodsById[id]
-		if rod and rod.order >= lavaOrder then
-			return true
-		end
-	end
-	return false
-end
 
 -- Visible au repos, près du ponton, sans fenêtre ouverte ni révélation.
 local castShown = false
@@ -1107,9 +1093,6 @@ RunService.Heartbeat:Connect(function()
 	local near = hrp ~= nil and (Layout.onDock(hrp.Position) or Layout.onLava(hrp.Position))
 	for _, label in spotLabels do
 		label.Enabled = not near
-	end
-	if lavaText then
-		lavaText.Text = if hasLavaRod() then "Bassin de lave" else "Bassin de lave\nCanne de Lave requise"
 	end
 	local show = near and state == "idle" and not UIKit.isOpen() and not RarityReveal.busy()
 	if show ~= castShown then

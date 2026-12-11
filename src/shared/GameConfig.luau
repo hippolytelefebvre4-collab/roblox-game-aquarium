@@ -102,6 +102,18 @@ for order, rod in GameConfig.Rods do
 	GameConfig.RodsById[rod.id] = rod
 end
 
+-- Les cannes possédées (profil.Rods, ensemble d'ids) comptent-elles celle-ci ou une meilleure ? (portail du volcan)
+function GameConfig.hasRodAtLeast(rods, rodId: string): boolean
+	local min = GameConfig.RodsById[rodId].order
+	for id in rods or {} do
+		local rod = GameConfig.RodsById[id]
+		if rod and rod.order >= min then
+			return true
+		end
+	end
+	return false
+end
+
 ---------------------------------------------------------------- Pêche
 
 GameConfig.Fishing = {
@@ -197,10 +209,11 @@ GameConfig.Economy = {
 
 ---------------------------------------------------------------- Carte
 
--- Deux zones dans la même place, reliées par des portails (téléportation par le serveur) :
+-- Trois zones dans la même place, reliées par des portails (téléportation par le serveur) :
 --   - Village (hub compact) : place ronde, point d'apparition, portail au nord, boutique de cannes au nord-ouest,
 --     8 aquariums en anneau autour de la place. Tout est visible depuis l'apparition, à moins de 10 s de marche.
 --   - Lac de nuit, loin à l'est : ponton, lanternes, sapins, brume, lune, portail de retour sur la rive.
+--   - Volcan, loin à l'ouest : caverne et lac de magma, portail de retour ; on y entre avec la Canne de Lave.
 local HUB_RING = 74 -- rayon de l'anneau (portail, boutique, aquariums)
 local function onRing(degrees: number, radius: number?): Vector3
 	local a = math.rad(degrees)
@@ -228,9 +241,16 @@ GameConfig.Map = {
 	DockWidth = 10,
 	DockSpots = 4, -- lanternes de chaque côté
 	LakePortal = Vector3.new(800, 2, 62), -- portail de retour, derrière le ponton
-	-- Bassin de lave, à l'est du lac (hors de la ceinture de sapins) : on y pêche depuis un rebord rocheux, avec la Canne de Lave ou mieux
-	LavaPool = { Center = Vector3.new(922, 2, -26), Radius = 14, Rod = "Lava" },
 	LakeZone = { min = Vector3.new(640, 0, -230), max = Vector3.new(960, 0, 130) }, -- terrain et bordure du lac
+	-- Volcan, loin à l'ouest : caverne de basalte (rayon au sol VolcanoRadius), cratère ouvert sur le ciel, lac de magma au centre.
+	-- On y entre par le portail HubVolcano (derrière l'anneau du village, entre le portail du lac et la 1re parcelle),
+	-- réservé à la Canne de Lave ou mieux (vérifié par le serveur). Les poissons de lave (pool = "Lava") ne se pêchent que là.
+	HubVolcanoPortal = onRing(14, HUB_RING + 36),
+	VolcanoCenter = Vector3.new(-800, 2, 0),
+	VolcanoRadius = 99,
+	VolcanoPortal = Vector3.new(-800, 2, 74), -- portail de retour, au sud du lac
+	-- lac de magma (clé historique LavaPool : Layout.onLava / inLava, FishingService et les effets de lave la lisent)
+	LavaPool = { Center = Vector3.new(-800, 2, 0), Radius = 30, Rod = "Lava" },
 	-- Portails
 	PortalRadius = 7, -- rayon intérieur de l'anneau
 	PortalCooldown = 3, -- secondes minimum entre deux traversées (anti-spam, vérifié par le serveur)

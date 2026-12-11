@@ -66,7 +66,7 @@ return function()
 	-- Village compact : tout à moins de 10 s de marche (16 studs/s) de l'apparition, sans chevauchement sur l'anneau
 	local Layout = require(game:GetService("ReplicatedStorage").Shared.Layout)
 	local Map = GameConfig.Map
-	local spots = { { Map.HubPortal, Map.PortalRadius * 1.7 }, { Map.ShopCenter, Map.ShopRadius + 4 } }
+	local spots = { { Map.HubPortal, Map.PortalRadius * 1.7 }, { Map.HubVolcanoPortal, Map.PortalRadius * 1.7 }, { Map.ShopCenter, Map.ShopRadius + 4 } }
 	for i = 1, #Map.PlotAngles do
 		table.insert(spots, { Layout.plot(i).Position, Map.PlotSize / 2 })
 	end
@@ -77,6 +77,19 @@ return function()
 			assert(((a[1] - b[1]) * Vector3.new(1, 0, 1)).Magnitude >= a[2] + b[2], `village : éléments {i} et {j} se chevauchent`)
 		end
 	end
+
+	-- Portails : chacun est dans sa zone, mène à un portail qui ramène vers lui ; volcan : on pêche au bord du magma,
+	-- pas devant le portail de retour, et le flotteur tombe dans le magma
+	for id, info in Layout.Portals do
+		assert(Layout.zoneAt(Layout.portal(id).Position) == info.zone, `portail {id} hors de sa zone`)
+		assert(Layout.Portals[info.link].link == id, `portail {id} : le retour ne ramène pas ici`)
+		assert(Layout.zoneAt(Layout.arrival(info.link).Position) == info.dest, `portail {id} : arrivée hors de {info.dest}`)
+	end
+	local pool = Map.LavaPool
+	local rim = pool.Center + Vector3.new(0, 1, pool.Radius + 2)
+	assert(Layout.onLava(rim) and Layout.zoneAt(rim) == "Volcano", "volcan : le bord du lac de magma n'est pas un coin de pêche")
+	assert(not Layout.onLava(Layout.arrival("Volcano").Position), "volcan : l'arrivée du portail est dans le coin de pêche")
+	assert(Layout.inLava(Vector3.new(pool.Center.X, Map.WaterY, pool.Center.Z + pool.Radius * 0.6)), "volcan : le flotteur doit tomber dans le magma")
 
 	-- Prise d'un poisson : durées voulues (± 0,2 s), chaque rareté plus longue que la précédente,
 	-- plans de plus en plus courts vers le jaillissement, séquence passable dès Rare

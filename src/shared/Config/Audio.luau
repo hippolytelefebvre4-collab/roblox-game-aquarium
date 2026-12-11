@@ -17,6 +17,13 @@ return {
 	CricketsVolume = { 0.15, 0.3 }, -- village, lac
 	Water = 9120570701, -- clapotis sous le ponton, boucle
 	WaterVolume = 0.35, -- au lac seulement
+	-- Volcan (Controllers/Volcano), en boucle et en fondu dans la zone : grondement (Pro Sound Effects « Energy Presence »),
+	-- bulles de magma (bulles sous l'eau, plus graves), crépitements (DistroKid « Fire Crackle Ambient »).
+	Volcano = {
+		{ id = 9112777364, pitch = 0.6, volume = 0.5 },
+		{ id = 9120310416, pitch = 0.45, volume = 0.35 },
+		{ id = 131047015635480, pitch = 1, volume = 0.3 },
+	},
 	Sounds = {
 		click = { id = CLICK, volume = 0.5 },
 		hover = { id = CLICK, pitch = 1.6, volume = 0.15 },
