@@ -32,6 +32,9 @@ return {
 		bigSplash = { id = SPLASH, pitch = 0.7, volume = 1 },
 		bite = { id = PLOP, volume = 1 }, -- le poisson mord : plop + bulles
 		bubbles = { id = BUBBLES, volume = 0.8 },
+		-- dans la lave (VFX.lavaSound) : mêmes sons, plus graves, pour un « bloup » épais
+		lavaSplash = { id = PLOP, pitch = 0.45, volume = 1 },
+		lavaBig = { id = BUBBLES, pitch = 0.5, volume = 1 },
 		perfect = { id = REWARD, pitch = 1.4, volume = 0.6 },
 		fail = { id = SWOOSH, pitch = 0.5, volume = 0.6 },
 		reveal = { id = REWARD, pitch = 1, volume = 0.7 },

@@ -32,11 +32,18 @@ function Layout.dockEnd(): Vector3
 end
 
 -- Le joueur est-il sur le ponton, assez loin du rivage pour pêcher ? (8 joueurs s'y répartissent sur les deux bords)
--- Sur le rebord du bassin de lave (anneau autour du bassin, au niveau du sol).
+-- Sur le rebord du bassin de lave, au bord de la lave comme au bout du ponton (les plans de la révélation filment depuis la lave).
 function Layout.onLava(position: Vector3): boolean
 	local pool = Map.LavaPool
 	local flat = Vector3.new(position.X - pool.Center.X, 0, position.Z - pool.Center.Z).Magnitude
-	return flat <= pool.Radius + 9 and math.abs(position.Y - pool.Center.Y) <= 8
+	return flat <= pool.Radius + 5 and math.abs(position.Y - pool.Center.Y) <= 8
+end
+
+-- Point à la surface (ou juste au-dessus) de la lave : sert aux effets (gerbe et son de lave au lieu d'eau).
+function Layout.inLava(position: Vector3): boolean
+	local pool = Map.LavaPool
+	local flat = Vector3.new(position.X - pool.Center.X, 0, position.Z - pool.Center.Z).Magnitude
+	return flat <= pool.Radius + 1 and math.abs(position.Y - Map.WaterY) <= 4
 end
 
 function Layout.onDock(position: Vector3): boolean

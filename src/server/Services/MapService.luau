@@ -555,7 +555,7 @@ local function buildLavaPool(parent: Instance)
 	local rng = Random.new(7)
 	for i = 1, 12 do
 		local a = i / 12 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
-		local r = pool.Radius + rng:NextNumber(5, 9)
+		local r = pool.Radius + rng:NextNumber(8, 11) -- hors du rebord où l'on pêche (Layout.onLava)
 		P.rock(CFrame.new(c.X + math.cos(a) * r, G - 0.5, c.Z + math.sin(a) * r), rng:NextNumber(3, 6), folder, rng, Color3.fromRGB(40, 30, 30))
 	end
 	-- panneau côté lac

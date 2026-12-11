@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
+local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local Preview = require(script.Parent.Preview)
 local RodFx = require(script.Parent.RodFx)
@@ -77,7 +78,9 @@ local function wait_(seconds: number)
 end
 
 -- Son calé sur l'image ; gain : puissance de la rareté (GameConfig.Effects.volume).
+local revealAt: Vector3? -- point du flotteur de la révélation en cours (son de lave au bassin de lave)
 local function sfx(name: string, pitch: number, gain: number)
+	name = VFX.lavaSound(name, revealAt)
 	local def = Audio.Sounds[name]
 	UIKit.sound(name, pitch, (def and def.volume or 0.5) * gain)
 end
@@ -391,6 +394,7 @@ function RarityReveal.play(result, ctx)
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local target: Vector3? = ctx.target
+	revealAt = target
 	local leaped = false
 	local function leap()
 		if not leaped then
@@ -454,7 +458,9 @@ function RarityReveal.play(result, ctx)
 			end)
 			VFX.shake(fx.shake * 0.4, d)
 			-- la lueur sous l'eau éclaire le joueur par en dessous
-			local under = anchored({ CFrame = CFrame.new(Vector3.new(hrp.Position.X, water.Y + 0.3, hrp.Position.Z) + toWater * 4) })
+			-- au bassin de lave, le rebord est au-dessus de la lave : la lumière reste au-dessus du sol, sinon elle est enterrée
+			local lightY = if Layout.inLava(water) then GameConfig.Map.GroundY + 0.3 else water.Y + 0.3
+			local under = anchored({ CFrame = CFrame.new(Vector3.new(hrp.Position.X, lightY, hrp.Position.Z) + toWater * 4) })
 			local light = make("PointLight", { Color = lightOf(fx, rarity, 0), Range = 18, Brightness = 0, Shadows = false }, under)
 			-- plus le monde est assombri (fx.dark), plus la lueur est forte ; pas trop, sinon le flotteur décoratif de la canne brille dans les mains
 			Tween.play(light, 0.3, { Brightness = 4 + 6 * fx.dark })

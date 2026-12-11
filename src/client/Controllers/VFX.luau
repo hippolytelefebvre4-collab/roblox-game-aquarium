@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
 local GameConfig = require(Shared.GameConfig)
+local Layout = require(Shared.Layout)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
 
@@ -34,6 +35,7 @@ local function anchor(position: Vector3, life: number): Part
 end
 
 function VFX.sound3D(name: string, position: Vector3, pitch: number?)
+	name = VFX.lavaSound(name, position)
 	local def = Audio.Sounds[name]
 	if not def then
 		return
@@ -88,8 +90,26 @@ function VFX.ripple(position: Vector3, color: Color3?, size: number?, time: numb
 end
 
 -- Éclaboussure : gouttelettes qui montent et retombent, écume blanche, 2 ondes qui s'agrandissent, son.
+-- Son d'eau remplacé par son équivalent de lave quand il tombe dans le bassin de lave.
+local LAVA_SOUNDS = { splash = "lavaSplash", bigSplash = "lavaBig" }
+function VFX.lavaSound(name: string, position: Vector3?): string
+	return if LAVA_SOUNDS[name] and position and Layout.inLava(position) then LAVA_SOUNDS[name] else name
+end
+
+local LAVA, LAVA_HOT, LAVA_CRUST = Color3.fromRGB(255, 90, 20), Color3.fromRGB(255, 220, 90), Color3.fromRGB(90, 20, 10)
 function VFX.splash(position: Vector3, color: Color3?, scale: number?)
 	local s = scale or 1
+	if Layout.inLava(position) then
+		-- lave : gouttes de magma lourdes et lumineuses, braises qui montent, onde orange (pas d'écume ni de bulles)
+		-- gouttes sombres (croûte) : sur la lave très claire, des gouttes lumineuses ne se voient pas
+		VFX.burst(position, { color = LAVA_CRUST, color2 = LAVA, count = math.floor(20 * s), speed = 11 * s, size = 0.6 * s,
+			lifetime = 0.9, spread = 30, gravity = 55, texture = "Splash", emission = 0, drag = 0 })
+		VFX.burst(position, { color = LAVA_HOT, color2 = color or LAVA, count = math.floor(14 * s), speed = 3 * s, size = 0.3 * s, lifetime = 1.6,
+			spread = 40, gravity = -6, emission = 1 })
+		VFX.ripple(position + Vector3.new(0, 0.05, 0), LAVA_HOT, 6 * s, 1.1)
+		task.delay(0.2, VFX.ripple, position + Vector3.new(0, 0.05, 0), LAVA, 9 * s, 1.2, 6)
+		return
+	end
 	VFX.burst(position, { color = WHITE, color2 = color or Color3.fromRGB(150, 210, 255), count = math.floor(26 * s), speed = 14 * s, size = 0.45 * s,
 		lifetime = 0.8, spread = 35, gravity = 40, texture = "Splash", emission = 0.6, drag = 0 })
 	VFX.burst(position, { color = WHITE, count = math.floor(10 * s), speed = 4 * s, size = 1.2 * s, lifetime = 0.5, spread = 80, texture = "Bubble", emission = 0.4 })
