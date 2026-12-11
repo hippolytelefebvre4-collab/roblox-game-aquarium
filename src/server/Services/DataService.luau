@@ -207,6 +207,24 @@ function DataService.addCoins(player: Player, amount: number)
 	DataService.changed(player)
 end
 
+-- Revenu passif (chaque seconde) : seules les pièces partent au client, pas tout le profil (il grossit avec l'inventaire).
+function DataService.addIncome(player: Player, amount: number)
+	local data = DataService.get(player)
+	if not data or amount <= 0 or amount ~= amount then
+		return
+	end
+	data.Coins += amount
+	data.TotalEarned += amount
+	if syncQueued[player] then
+		return -- un envoi complet part déjà dans 0,1 s
+	end
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		stats["Pièces"].Value = math.min(data.Coins, 2 ^ 53)
+	end
+	Net.fire("Coins", player, data.Coins, data.TotalEarned)
+end
+
 -- Faux (et rien ne change) si le joueur n'a pas assez de pièces.
 function DataService.spendCoins(player: Player, amount: number): boolean
 	local data = DataService.get(player)

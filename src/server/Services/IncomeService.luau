@@ -25,7 +25,7 @@ function IncomeService.start()
 					local total = (remainder[player] or 0) + rate
 					local whole = math.floor(total)
 					remainder[player] = total - whole
-					DataService.addCoins(player, whole)
+					DataService.addIncome(player, whole)
 				end
 			end
 		end

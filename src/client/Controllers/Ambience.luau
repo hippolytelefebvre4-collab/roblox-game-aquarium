@@ -12,7 +12,10 @@ local Audio = require(Shared.Config.Audio)
 local GameConfig = require(Shared.GameConfig)
 
 local player = Players.LocalPlayer
+local Ambience = { swell = 0, zone = nil :: string? } -- zone : où est le joueur (Hub, Lake, Volcano)
 local Map = GameConfig.Map
+local Layout = require(Shared.Layout)
+local setZone -- plus bas (coupure des effets hors zone)
 
 -- Lanternes : la lumière vacille doucement (chaque lanterne a sa phase).
 local lanterns = {}
@@ -38,6 +41,9 @@ RunService.Heartbeat:Connect(function(dt)
 	accumulator = 0
 	local t = os.clock()
 	for light, info in lanterns do
+		if not light.Enabled then
+			continue -- lanterne d'une autre zone (coupée plus bas)
+		end
 		local n = math.noise(t * 2.5, info.phase)
 		light.Brightness = info.base * (0.85 + n * 0.35)
 	end
@@ -113,13 +119,13 @@ local fireflies = {
 	RotSpeed = NumberRange.new(-30, 30),
 }
 local lake = Map.LakeCenter
-field("Fireflies", Vector3.new(lake.X, Map.GroundY + 4, lake.Z + 20), Vector3.new(Map.LakeRadius * 2.4, 7, Map.LakeRadius * 2.6), fireflies)
+local lakeFlies = field("Fireflies", Vector3.new(lake.X, Map.GroundY + 4, lake.Z + 20), Vector3.new(Map.LakeRadius * 2.4, 7, Map.LakeRadius * 2.6), fireflies)
 local hubFlies = table.clone(fireflies)
 hubFlies.Rate = 8
-field("FirefliesHub", Map.HubCenter + Vector3.new(0, 4, 0), Vector3.new(Map.RingRadius * 2.6, 7, Map.RingRadius * 2.6), hubFlies)
+local hubFliesBox = field("FirefliesHub", Map.HubCenter + Vector3.new(0, 4, 0), Vector3.new(Map.RingRadius * 2.6, 7, Map.RingRadius * 2.6), hubFlies)
 
 -- Brume bleutée qui rampe au ras de l'eau (grandes taches douces, très transparentes).
-field("Mist", Vector3.new(lake.X, Map.WaterY + 1.5, lake.Z), Vector3.new(Map.LakeRadius * 2, 1, Map.LakeRadius * 2), {
+local mist = field("Mist", Vector3.new(lake.X, Map.WaterY + 1.5, lake.Z), Vector3.new(Map.LakeRadius * 2, 1, Map.LakeRadius * 2), {
 	Texture = GameConfig.texture("Glow"),
 	Color = ColorSequence.new(Color3.fromRGB(120, 150, 220)),
 	LightEmission = 0.3, LightInfluence = 0.2,
@@ -140,6 +146,9 @@ task.spawn(function()
 	end
 end)
 RunService.Heartbeat:Connect(function()
+	if Ambience.zone ~= "Lake" then
+		return
+	end
 	local t = os.clock()
 	for _, g in glints do
 		g.part.Transparency = 0.25 + 0.6 * (0.5 + 0.5 * math.sin(t * 2.2 + g.phase))
@@ -164,8 +173,6 @@ end)
 
 -- Fond sonore continu : musique douce + nature (grillons hors du volcan, clapotis au lac), en fondu selon la zone du joueur.
 -- Ambience.swell (0-1, posé par RarityReveal) : pendant une prise Rare et plus, la musique monte et la nature se retire.
-local Ambience = { swell = 0 }
-local Layout = require(Shared.Layout)
 
 local function loop(id: number): Sound?
 	if id == 0 then
@@ -179,11 +186,53 @@ local function loop(id: number): Sound?
 	sound:Play()
 	return sound
 end
+-- Effets des autres zones coupés (particules, lumières, faisceaux) : les zones sont à 800 studs les unes des autres,
+-- on ne les voit jamais, mais le moteur les simulait quand même (gros coût sur mobile). Emit() marche toujours.
+local CULLED = { ParticleEmitter = true, PointLight = true, SpotLight = true, SurfaceLight = true, Beam = true }
+local culled = {} -- [effet] = { zone, enabled (état d'origine) }
+local function register(inst: Instance)
+	if not CULLED[inst.ClassName] then
+		return
+	end
+	local parent = inst.Parent
+	local position = if parent and parent:IsA("Attachment") then parent.WorldPosition elseif parent and parent:IsA("BasePart") then parent.Position else nil
+	if not position then
+		return
+	end
+	local entry = { zone = Layout.zoneAt(position), enabled = (inst :: any).Enabled }
+	culled[inst] = entry
+	if Ambience.zone and entry.zone ~= Ambience.zone then
+		(inst :: any).Enabled = false
+	end
+end
+function setZone(zone: string)
+	Ambience.zone = zone
+	for inst, entry in culled do
+		(inst :: any).Enabled = entry.enabled and entry.zone == zone
+	end
+end
+for _, box in { lakeFlies, hubFliesBox, mist } do
+	register(box:FindFirstChildOfClass("ParticleEmitter"))
+end
+task.spawn(function()
+	local map = workspace:WaitForChild("Map")
+	for _, inst in map:GetDescendants() do
+		register(inst)
+	end
+	map.DescendantAdded:Connect(register)
+	map.DescendantRemoving:Connect(function(inst)
+		culled[inst] = nil
+	end)
+end)
+
 local music, crickets, water = loop(Audio.Music), loop(Audio.Crickets), loop(Audio.Water)
 local swell = 0
 RunService.Heartbeat:Connect(function(dt)
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local zone = if hrp then Layout.zoneAt(hrp.Position) else "Hub"
+	if zone ~= Ambience.zone then
+		setZone(zone)
+	end
 	local lake = zone == "Lake"
 	swell += (Ambience.swell - swell) * math.min(dt * 3, 1)
 	local k = math.min(dt * 1.5, 1) -- fondu d'environ 1 s au passage du portail

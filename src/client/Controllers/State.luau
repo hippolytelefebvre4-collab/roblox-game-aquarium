@@ -16,6 +16,15 @@ Net.on("Sync", function(data, meta)
 	State.changed:Fire()
 end)
 
+-- Revenu passif : seulement les pièces (le profil complet n'est renvoyé que quand autre chose change)
+Net.on("Coins", function(coins, totalEarned)
+	if State.data then
+		State.data.Coins = coins
+		State.data.TotalEarned = totalEarned
+		State.changed:Fire()
+	end
+end)
+
 -- Heure serveur (en secondes) pour les comptes à rebours.
 function State.now(): number
 	return os.time() + State.offset
