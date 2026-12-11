@@ -214,10 +214,22 @@ local objText = UIKit.text(objBody, "", 44, { title = true, Position = UDim2.fro
 make("UITextSizeConstraint", { MaxTextSize = 44 }, objText)
 local objPillBody = UIKit.pill(objBody, { size = UDim2.fromOffset(150, 56), position = UDim2.new(1, -172, 0, 22), radius = 28, stroke = 4, lip = 0 })
 objPillBody.UIGradient.Color = ColorSequence.new(UIKit.Ink, UIKit.Ink)
-local objFill = make("Frame", { Name = "Fill", Size = UDim2.new(0, 56, 1, 0), BackgroundColor3 = UIKit.White }, objPillBody)
-UIKit.corner(objFill, 28)
+-- Remplissage : la même pilule que le cadre, en retrait de 5 px. Jamais plus étroite que haute, sinon les coins
+-- arrondis l'écrasent en trait ; au-delà, sa largeur suit l'avancement.
+local FILL_INSET = 5
+local FILL_W, FILL_H = 150 - FILL_INSET * 2, 56 - FILL_INSET * 2
+local objFill = make("Frame", { Name = "Fill", Position = UDim2.fromOffset(FILL_INSET, FILL_INSET), Size = UDim2.fromOffset(FILL_H, FILL_H),
+	BackgroundColor3 = UIKit.White, Visible = false, ZIndex = 2 }, objPillBody)
+UIKit.corner(objFill, FILL_H / 2)
 UIKit.gradient(objFill, "green")
-local objCount = UIKit.text(objPillBody, "", 34, { Size = UDim2.fromScale(1, 1) })
+-- reflet brillant qui traverse le remplissage quand il avance (même forme que lui : aucun débord)
+local objGlint = make("Frame", { Name = "Glint", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.White, ZIndex = 2 }, objFill)
+UIKit.corner(objGlint, FILL_H / 2)
+local objGlintGradient = make("UIGradient", { Rotation = 20, Offset = Vector2.new(-1.2, 0), Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.5, 0.2),
+	NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1) }) }, objGlint)
+local objCount = UIKit.text(objPillBody, "", 34, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+local objFraction = 0
 
 -- Affiche (ou masque avec nil) l'objectif : texte, avancement, total.
 local lastObjective = nil
@@ -239,8 +251,14 @@ function Hud.setObjective(text: string?, done: number?, total: number?)
 	objText.Text = Format.upper(text)
 	done, total = done or 0, total or 1
 	objCount.Text = Format.number(done) .. " / " .. Format.number(total) -- pièces : « 120 k / 250 k »
-	Tween.play(objFill, 0.4, { Size = UDim2.new(math.clamp(done / total, 0, 1), 0, 1, 0) }, Tween.Back, Tween.Out)
+	local fraction = math.clamp(done / total, 0, 1)
+	Tween.play(objFill, 0.4, { Size = UDim2.fromOffset(math.max(fraction * FILL_W, FILL_H), FILL_H) }, Tween.Quad, Tween.Out)
 	objFill.Visible = done > 0
+	if fraction > objFraction and not isNew then
+		objGlintGradient.Offset = Vector2.new(-1.2, 0)
+		Tween.play(objGlintGradient, 0.7, { Offset = Vector2.new(1.2, 0) }, Tween.Quad, Tween.InOut, 0.15)
+	end
+	objFraction = fraction
 	if isNew then
 		objective.Visible = true
 		objective.Position = UDim2.new(0.5, 0, 0, -160)
