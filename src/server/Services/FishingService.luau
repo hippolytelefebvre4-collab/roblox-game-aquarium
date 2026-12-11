@@ -1,7 +1,8 @@
 -- Pêche. Déroulé :
 --   1. Cast()             : le joueur est au bout du ponton et son sac n'est pas plein ; le serveur tire le poisson (selon la canne équipée)
 --                           et l'heure de la touche. Le client ne reçoit que le délai et la difficulté, jamais le poisson.
---   2. Reel(jeton, réussi): le serveur vérifie le jeton, la distance au ponton et la durée du mini-jeu
+--   2. Strike(jeton)     : le joueur ferre ; le serveur date le ferrage, qui doit tomber dans la fenêtre de la touche.
+--   3. Reel(jeton, réussi): le serveur vérifie le jeton, le ferrage, la distance au ponton et la durée du mini-jeu
 --                           (ni trop rapide pour un humain, ni trop lente), puis ajoute le poisson à l'inventaire.
 --                           Un échec fait fuir le poisson.
 
@@ -91,6 +92,23 @@ Net.handle("Cast", function(player)
 	}
 end)
 
+-- Ferrage : le client le signale dès que le joueur tire. Le serveur le date lui-même et refuse un ferrage avant la touche
+-- ou après la fenêtre de réaction (un script qui « réussit » sans jamais ferrer ne prend plus rien).
+-- shortcut: un script qui imite les temps humains passe encore ; un mini-jeu joué côté client ne se sécurise pas en entier.
+Net.handle("Strike", function(player, token)
+	local session = sessions[player]
+	if not session or type(token) ~= "string" or session.token ~= token or session.struckAt then
+		return { ok = false }
+	end
+	local now = os.clock()
+	if now < session.biteAt or now > session.biteAt + session.game.react + Fishing.Slack then
+		session.struckAt = -1 -- trop tôt ou trop tard : la prise sera refusée
+		return { ok = false }
+	end
+	session.struckAt = now
+	return { ok = true }
+end)
+
 Net.handle("Reel", function(player, token, success)
 	local session = sessions[player]
 	if not session or type(token) ~= "string" or session.token ~= token then
@@ -107,6 +125,11 @@ Net.handle("Reel", function(player, token, success)
 		return { ok = false, reason = "Trop rapide !" } -- mini-jeu impossible à finir si vite (ou avant la touche)
 	end
 	if elapsed > game_.react + game_.shots * Fishing.MaxShotTime + Fishing.Slack or spotOf(player) ~= session.spot then
+		return { ok = true, caught = false }
+	end
+	-- ferrage reçu dans la fenêtre, puis mini-jeu d'une durée humaine (le ferrage part en même temps que le mini-jeu démarre)
+	local struckAt = session.struckAt
+	if not struckAt or struckAt < 0 or os.clock() - struckAt < game_.shots * Fishing.MinShotTime * 0.8 then
 		return { ok = true, caught = false }
 	end
 	local fish = { Species = session.species.id, Weight = session.weight }

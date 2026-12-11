@@ -895,6 +895,8 @@ local function cast()
 		escape("Trop tard… le poisson est parti !")
 		return
 	end
+	-- le serveur date le ferrage (sans attendre sa réponse : le mini-jeu démarre tout de suite)
+	task.spawn(Net.request, "Strike", session.token)
 	-- mini-jeu
 	state = "game"
 	if not playAnim("FishFight", 0.2) then
