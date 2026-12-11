@@ -65,40 +65,60 @@ function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "tur
 	return vp, rig
 end
 
--- Canne debout, qui tourne (360° en 6 s) si spin est vrai.
+-- Canne en diagonale (35°), centrée, cadrée sur sa vraie taille (boîte englobante + marge) : entière quelle que soit
+-- sa longueur et la forme du cadre. spin : tourne lentement sur elle-même (un tour en 6 s).
+local ROD_TILT = CFrame.Angles(0, 0, math.rad(-35))
 function Preview.rod(parent: Instance, rodId: string, spin: boolean?, props)
 	local vp, camera = viewport(parent, props)
 	local model = RodModel.build(rodId)
 	model.Parent = vp
-	local center = Vector3.new(0, RodModel.Length / 2, 0)
+	local pivot0 = model:GetPivot()
+	local box, size = model:GetBoundingBox()
+	local toCenter = CFrame.new(-box.Position)
+	local radius = size.Magnitude / 2 -- sphère englobante : rien ne sort du cadre, même en tournant
 	camera.FieldOfView = 34
-	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0.8, 15), center)
+	local function frame()
+		local s = vp.AbsoluteSize
+		local half = math.rad(camera.FieldOfView / 2)
+		local halfX = math.atan(math.tan(half) * (if s.Y > 0 then s.X / s.Y else 1))
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.5, radius * 1.08 / math.sin(math.min(half, halfX))), Vector3.zero)
+	end
+	frame()
+	vp:GetPropertyChangedSignal("AbsoluteSize"):Connect(frame)
+	local function pose(angle: number, bob: number)
+		model:PivotTo(CFrame.new(0, bob, 0) * ROD_TILT * CFrame.Angles(0, angle, 0) * toCenter * pivot0)
+	end
 	if spin then
 		Tween.every(vp, function(t)
-			-- attribut Spin : tours en plus (l'écran d'achat le fait retomber à 0 pendant la montée)
+			-- attribut Spin : tours en plus (l'écran d'achat le fait retomber à 0 pendant l'entrée)
 			local extra = (vp:GetAttribute("Spin") or 0) * math.pi * 2
-			model:PivotTo(CFrame.new(0, math.sin(t * math.pi) * 0.15, 0) * CFrame.Angles(0, t * math.pi * 2 / 6 + extra, math.rad(-8)))
+			pose(t * math.pi * 2 / 6 + extra, math.sin(t * math.pi) * 0.15)
 		end)
 	else
-		model:PivotTo(CFrame.Angles(0, math.rad(30), math.rad(-8)))
+		pose(math.rad(30), 0)
 	end
 	return vp, model
 end
 
 -- Socle de présentation 2D (references/figma/01-systeme-composants.png, « Cannes — présentation sur socle ») :
--- anneau lumineux, faisceau qui s'efface vers le haut, ~14 particules blanches qui brillent de la couleur de la canne,
--- et la canne en 3D qui tourne au-dessus. Les ViewportFrame ne rendent pas les particules : tout le reste est en 2D.
+-- anneau lumineux, colonne de lumière douce (s'efface vers le haut et sur les bords), ~14 particules au thème de la canne
+-- (feuilles pour le saule, braises pour la lave, étincelles sinon), et la canne en 3D qui tourne au-dessus.
+-- Les ViewportFrame ne rendent pas les particules : tout le reste est en 2D.
 -- Renvoie { vp, setLit(0..1) } : setLit règle l'allumage de l'anneau, du faisceau et des particules (intro d'achat).
+local MOTES = {
+	Willow = { kind = "leaf", color = Color3.fromRGB(150, 230, 90) },
+	Lava = { kind = "ember", color = Color3.fromRGB(255, 120, 30) },
+}
 function Preview.pedestal(parent: GuiObject, rod, ringWidth: number)
 	local make = UIKit.make
 	local glow = rod.glow
 	local baseY = ringWidth * 0.12
 	local lit = 1
-	local beam = make("Frame", { Name = "Beam", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -baseY), Size = UDim2.new(0, ringWidth * 0.82, 1, -10),
-		BackgroundColor3 = glow, BorderSizePixel = 0 }, parent)
-	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.55, 0.78),
-		NumberSequenceKeypoint.new(1, 0.35) }) }, beam)
-	UIKit.corner(beam, 40)
+	-- colonne : halo étiré (bords doux) centré sur l'anneau ; le dégradé efface le haut et tout ce qui passe sous l'anneau
+	local beam = make("ImageLabel", { Name = "Beam", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = glow,
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -baseY), Size = UDim2.new(0, ringWidth * 1.1, 2, -baseY * 2) }, parent)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.7),
+		NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(0.52, 1), NumberSequenceKeypoint.new(1, 1) }) }, beam)
 	local halo = make("ImageLabel", { Name = "Halo", BackgroundTransparency = 1, Image = GameConfig.texture("Glow"), ImageColor3 = glow, AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 1, -baseY), Size = UDim2.fromOffset(ringWidth * 1.5, ringWidth * 0.6) }, parent)
 	local disc = make("Frame", { Name = "Disc", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -baseY), Size = UDim2.fromOffset(ringWidth, ringWidth * 0.26),
@@ -109,14 +129,16 @@ function Preview.pedestal(parent: GuiObject, rod, ringWidth: number)
 	UIKit.corner(inner, 999)
 	local innerStroke = make("UIStroke", { Color = glow:Lerp(UIKit.White, 0.5), Thickness = 2 }, inner)
 	local motes = {}
+	local theme = MOTES[rod.id]
 	for i = 1, 14 do
-		local size = if i % 4 == 0 then 9 else 5
-		local mote = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size * ringWidth / 150, size * ringWidth / 150), BackgroundColor3 = UIKit.White,
-			BorderSizePixel = 0 }, parent)
-		UIKit.corner(mote, 99)
-		make("UIStroke", { Color = glow, Thickness = 2 }, mote)
+		local size = (if i % 4 == 0 then 9 else 5) * ringWidth / 150
+		local mote = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, BackgroundColor3 = if theme then theme.color else UIKit.White,
+			Size = if theme and theme.kind == "leaf" then UDim2.fromOffset(size * 1.1, size * 2.2) else UDim2.fromOffset(size, size) }, parent)
+		UIKit.corner(mote, if theme and theme.kind == "ember" then 2 else 99)
+		make("UIStroke", { Color = if theme then theme.color:Lerp(Color3.new(), 0.35) else glow, Thickness = 2 }, mote)
 		motes[i] = { frame = mote, x = math.random(), speed = 0.18 + math.random() * 0.3, phase = math.random() }
 	end
+	local spinMotes = theme ~= nil -- feuilles qui se balancent, braises qui tournoient
 	Tween.every(disc, function(t)
 		local pulse = 0.5 + 0.5 * math.sin(t * 3.5)
 		local function fade(base: number)
@@ -125,13 +147,16 @@ function Preview.pedestal(parent: GuiObject, rod, ringWidth: number)
 		ringStroke.Transparency = fade(0.1 * pulse)
 		innerStroke.Transparency = fade(0.4)
 		halo.ImageTransparency = fade(0.15 + 0.25 * pulse)
-		beam.BackgroundTransparency = fade(0.05 + 0.15 * pulse)
+		beam.ImageTransparency = fade(0.1 + 0.2 * pulse)
 		local height = parent.AbsoluteSize.Y / UIKit.scale
 		for _, m in motes do
 			local k = (t * m.speed + m.phase) % 1
 			m.frame.Position = UDim2.new(0.5, (m.x - 0.5) * ringWidth * 0.9 + math.sin(t * 2 + m.phase * 6) * 6, 1, -baseY - k * height * 0.85)
 			m.frame.BackgroundTransparency = fade(k * k)
 			m.frame.UIStroke.Transparency = fade(0.3 + 0.7 * k)
+			if spinMotes then
+				m.frame.Rotation = math.sin(t * 2.5 + m.phase * 6) * 50 + m.phase * 90
+			end
 		end
 	end)
 	local vp = Preview.rod(parent, rod.id, true, { Size = UDim2.new(1, 0, 1, -ringWidth * 0.1) })

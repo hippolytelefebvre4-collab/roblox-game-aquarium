@@ -246,9 +246,9 @@ end)
 
 ---------------------------------------------------------------- Écran d'achat
 
--- Écran d'achat (references/ref2-cannes s01, s08, s14-s15, s21, s27-s28) : fond noir, la canne seule et en grand
--- sur son socle (anneau, faisceau, particules dans sa couleur). Entrée : fondu au noir 0,3 s, la canne monte en tournant,
--- puis l'anneau, le faisceau et les particules s'allument. « NOUVELLE CANNE ! », nom en dégradé, pastilles de stats,
+-- Écran d'achat (references/ref2-cannes s01, s08, s14-s15, s21, s27-s28) : fond noir, la canne seule, en diagonale et en grand
+-- sur son socle (anneau, colonne de lumière, rayons, particules à son thème). Entrée : fondu au noir, flash, la canne tombe du haut,
+-- se pose avec un rebond, puis l'anneau, la colonne et les particules s'allument. « NOUVELLE CANNE ! », nom, badges de stats un par un,
 -- bouton ÉQUIPER (met la canne en main). equipOnly : simple changement de canne (titre « ÉQUIPÉE ! »).
 local busy = false
 local Preview = require(script.Parent.Preview)
@@ -279,27 +279,37 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 		water.Position = UDim2.fromOffset(-(t * 20 % 256), -(t * 12 % 256))
 	end)
 	Tween.play(water, 0.8, { ImageTransparency = 0.8 })
-	local rays = VFX.rays(screen, rod.glow, 2200, false)
-	rays.Position = UDim2.fromScale(0.5, 0.5)
+	-- Mise en page en zones séparées (sur 1080) : titre 37-157, nom 171-261, canne et socle 280-830, badges 850-920,
+	-- bouton 954-1054. La canne est cadrée sur sa taille dans sa zone : rien ne la recouvre.
+	local STAGE_Y = 0.514
+	-- rayons qui tournent lentement derrière la canne, halo rond qui pulse
+	local rays = VFX.rays(screen, rod.glow, 1400, false)
+	rays.Position = UDim2.fromScale(0.5, STAGE_Y)
 	for _, d in rays:GetDescendants() do
 		if d:IsA("ImageLabel") then
-			d.ImageTransparency = 0.8
+			d.ImageTransparency = 0.55
 		end
 	end
+	aura.Position = UDim2.fromScale(0.5, STAGE_Y)
+	Tween.every(aura, function(t)
+		local s = 900 + 80 * math.sin(t * 2.2)
+		aura.Size = UDim2.fromOffset(s, s)
+	end)
 
-	-- la canne monte en tournant, socle éteint
-	local stage = make("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 640),
+	-- flash, puis la canne tombe du haut et se pose au-dessus du socle éteint avec un petit rebond
+	local stage = make("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, STAGE_Y), Size = UDim2.fromOffset(700, 550),
 		BackgroundTransparency = 1 }, screen)
 	local show = Preview.pedestal(stage, rod, 460)
 	show.setLit(0)
-	show.vp.Position = UDim2.fromOffset(0, 420)
-	Tween.play(show.vp, 0.8, { Position = UDim2.new() }, Tween.Back, Tween.Out)
+	VFX.flash(rod.glow:Lerp(Color3.new(1, 1, 1), 0.6), 0.25, 0.2)
+	show.vp.Position = UDim2.fromOffset(0, -700)
+	Tween.play(show.vp, 0.7, { Position = UDim2.new() }, Tween.Back, Tween.Out)
 	-- deux tours rapides qui ralentissent jusqu'à la rotation lente du socle
 	Tween.value(-2, 0, 0.9, function(v)
 		show.vp:SetAttribute("Spin", v)
 	end, Tween.Quad, Tween.Out)
-	UIKit.sound("cast", 0.7)
-	task.wait(0.75)
+	UIKit.sound("whoosh", 1.3)
+	task.wait(0.7)
 
 	-- allumage : anneau, faisceau, particules, flash bref
 	Tween.value(0, 1, 0.45, show.setLit, Tween.Quad, Tween.Out)
@@ -319,12 +329,17 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 	local name = UIKit.text(screen, Format.upper(rod.name), 78, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2),
 		Size = UDim2.fromOffset(1400, 90), gradient = { rod.glow:Lerp(UIKit.White, 0.55), rod.glow } })
 	Tween.pop(name, 0.12, 1.2)
-	local stats = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromOffset(560, 70), BackgroundTransparency = 1 }, screen)
-	local luck = UIKit.panel(stats, { color = "orange", size = UDim2.fromOffset(270, 66), radius = 24, stroke = 5, lip = 7, rotation = -2 })
+	local stats = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.85), Size = UDim2.fromOffset(560, 70), BackgroundTransparency = 1 }, screen)
+	local luck, luckHolder = UIKit.panel(stats, { color = "orange", size = UDim2.fromOffset(270, 66), radius = 24, stroke = 5, lip = 7, rotation = -2 })
 	UIKit.text(luck, "CHANCE ×" .. tostring(rod.luck):gsub("%.", ","), 32, { title = true, Size = UDim2.fromScale(1, 1) })
-	local speed = UIKit.panel(stats, { color = "blue", size = UDim2.fromOffset(270, 66), position = UDim2.fromOffset(290, 0), radius = 24, stroke = 5, lip = 7, rotation = 2 })
+	local speed, speedHolder = UIKit.panel(stats, { color = "blue", size = UDim2.fromOffset(270, 66), position = UDim2.fromOffset(290, 0), radius = 24, stroke = 5, lip = 7,
+		rotation = 2 })
 	UIKit.text(speed, string.format("TOUCHE -%d %%", math.floor((1 - rod.speed) * 100 + 0.5)), 32, { title = true, Size = UDim2.fromScale(1, 1) })
-	Tween.pop(stats, 0.25)
+	-- les badges arrivent l'un après l'autre, chacun avec son pop
+	for i, badge in { luckHolder, speedHolder } do
+		Tween.pop(badge, 0.25 + (i - 1) * 0.25, 1.25)
+		task.delay(0.25 + (i - 1) * 0.25, UIKit.sound, "tick", 1 + i * 0.15)
+	end
 	if not equipOnly then
 		UIKit.confetti(screen, 80)
 		UIKit.sound("reward")
