@@ -4,7 +4,8 @@
 --     Plan 1 Tension       : plan large depuis le ponton, le monde s'assombrit, lueur et bulles sous l'eau de plus en plus fortes.
 --     Plan 2 Effort        : contre-plongée de 3/4 sur le joueur qui tire, secousse, la lueur l'éclaire par en dessous.
 --     Plan 3 Jaillissement : au ras de l'eau, le poisson jaillit (gerbe, ondes, flash, surface qui s'illumine), FOV élargi d'un coup.
---     Plan 4 Présentation  : le poisson seul sur fond sombre, anneau de lumière, faisceau, bulles lumineuses, la carte.
+--     Plan 4 Présentation  : le poisson devant le jeu flouté et un voile de la couleur de la rareté, rappel de son habitat
+--                           (braises ou bulles), anneau de lumière, faisceau, la carte. Mythique : arc-en-ciel partout, flash, secousse.
 --     Retour              : caméra normale derrière le joueur, effets en fondu, le poisson part vers le sac.
 -- Une seule lumière, de la couleur de la rareté, raconte l'action (le reste est assombri par ColorCorrection et l'exposition).
 -- Dès Rare, un clic ou une touche passe la séquence. À la fin : caméra, FOV, Lighting et post-effets remis comme avant.
@@ -85,10 +86,10 @@ local function sfx(name: string, pitch: number, gain: number)
 	UIKit.sound(name, pitch, (def and def.volume or 0.5) * gain)
 end
 
--- Couleur de la lumière de la rareté ; Mythique : blanc irisé (nacre qui change doucement de reflet).
+-- Couleur de la lumière de la rareté ; Mythique : prismatique (fait le tour de l'arc-en-ciel ; en blanc nacré, elle paraissait terne).
 local function lightOf(fx, rarity, t: number): Color3
 	if fx.iridescent then
-		return Color3.fromHSV((t * 0.25) % 1, 0.18, 1)
+		return Color3.fromHSV((t * 0.25) % 1, 0.65, 1)
 	end
 	return fx.light or rarity.color
 end
@@ -194,12 +195,14 @@ end
 ---------------------------------------------------------------- Écran
 
 -- Bulles lumineuses qui montent (cadres ronds), centrées en (cx, cy) sur la largeur w et la hauteur h (pixels).
-local function risingBubbles(parent: GuiObject, count: number, cx: number, cy: number, w: number, h: number, color: (number) -> Color3)
+-- filled : pastilles pleines de la couleur (braises) au lieu de bulles blanches cerclées.
+local function risingBubbles(parent: GuiObject, count: number, cx: number, cy: number, w: number, h: number, color: (number) -> Color3, filled: boolean?)
 	local list = {}
 	for i = 1, count do
 		local size = math.random(6, 16)
-		local m = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, parent)
-		UIKit.corner(m, 99)
+		local m = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), BackgroundColor3 = if filled then color(0) else WHITE,
+			BorderSizePixel = 0, Rotation = if filled then 45 else 0 }, parent)
+		UIKit.corner(m, if filled then 3 else 99)
 		list[i] = { frame = m, stroke = make("UIStroke", { Thickness = 2 }, m), x = math.random() - 0.5, speed = 0.15 + math.random() * 0.25,
 			phase = math.random() }
 	end
@@ -215,11 +218,33 @@ local function risingBubbles(parent: GuiObject, count: number, cx: number, cy: n
 	end)
 end
 
--- Plan 4 : le poisson seul sur fond très sombre, anneau de lumière dessous, faisceau en fondu au-dessus, bulles, titre.
+-- Habitat rappelé derrière le poisson : lueur en bas de l'écran et particules qui montent (braises ou bulles).
+local HABITATS = {
+	Lava = { glow = Color3.fromRGB(255, 100, 20), particle = Color3.fromRGB(255, 150, 40), filled = true },
+	Water = { glow = Color3.fromRGB(40, 140, 255), particle = Color3.fromRGB(140, 220, 255), filled = false },
+}
+
+-- Plan 4 : le poisson devant le jeu flouté (le flou est posé par RarityReveal.play), voile de la couleur de la rareté,
+-- rappel de l'habitat, anneau de lumière dessous, faisceau en fondu au-dessus, bulles, titre. Mythique : tout en arc-en-ciel.
 local function presentation(result, rarity, fx, time: number): Frame
 	local FX, FY = 0.38, 0.46 -- position du poisson (la carte est à droite)
-	local screen = make("Frame", { Name = "Present", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UIKit.hex(0x03060F), BorderSizePixel = 0 }, stage)
-	local rays = if fx.rays then VFX.rays(screen, WHITE, 2400) else nil
+	local species = GameConfig.FishById[result.species]
+	-- voile semi-transparent : plus sombre en haut et en bas, le jeu se devine au milieu ; la carte reste lisible dessus
+	local screen = make("Frame", { Name = "Present", Size = UDim2.fromScale(1, 1), BackgroundColor3 = lightOf(fx, rarity, 0):Lerp(Color3.new(), 0.7),
+		BackgroundTransparency = 0.25, BorderSizePixel = 0 }, stage)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.45),
+		NumberSequenceKeypoint.new(1, 0) }) }, screen)
+	local habitat = HABITATS[if species.pool == "Lava" then "Lava" else "Water"]
+	local floorGlow = make("Frame", { Name = "Habitat", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.5),
+		BackgroundColor3 = habitat.glow, BorderSizePixel = 0 }, screen)
+	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.45) }) }, floorGlow)
+	Tween.every(floorGlow, function(t)
+		floorGlow.BackgroundTransparency = 0.15 * (0.5 + 0.5 * math.sin(t * 2.5))
+	end)
+	risingBubbles(screen, 26, 0.5, 1.05, 1900, 1150, function()
+		return habitat.particle
+	end, habitat.filled)
+	local rays = if fx.rays then VFX.rays(screen, WHITE, 2400, fx.iridescent) else nil
 	if rays then
 		rays.Position = UDim2.fromScale(FX, FY)
 	end
@@ -255,32 +280,47 @@ local function presentation(result, rarity, fx, time: number): Frame
 	risingBubbles(screen, 10 + rarity.order * 3, FX, 0.72, 520, 700, function(t)
 		return lightOf(fx, rarity, t)
 	end)
+	if fx.iridescent then
+		-- socle prismatique : l'anneau prend l'arc-en-ciel de la bordure de carte
+		ringStroke.Color = WHITE
+		UIKit.rainbow(ringStroke, 120)
+	end
 	Tween.every(screen, function(t)
 		local c = lightOf(fx, rarity, t)
 		vp.Ambient = c:Lerp(Color3.new(), 0.45)
-		ringStroke.Color = c
+		if fx.iridescent then
+			-- reflets irisés : une lumière colorée tourne autour du poisson (le Léviathan de Nacre, blanc, ne se fond plus dans le fond)
+			vp.LightColor = Color3.fromHSV((t * 0.4) % 1, 0.5, 1)
+			vp.Ambient = WHITE:Lerp(c, 0.3):Lerp(Color3.new(), 0.25)
+			vp.LightDirection = Vector3.new(math.cos(t * 1.5), -0.5, math.sin(t * 1.5))
+			screen.BackgroundColor3 = c:Lerp(Color3.new(), 0.7)
+		else
+			ringStroke.Color = c
+		end
 		ringStroke.Transparency = 0.1 * (0.5 + 0.5 * math.sin(t * 4))
 		pool.ImageColor3 = c
 		beam.BackgroundColor3 = c:Lerp(WHITE, 0.5)
 	end)
+	if fx.iridescent then
+		-- plus que le Légendaire : flash, secousse, étincelles de toutes les couleurs autour du poisson, son dédié
+		VFX.flash(WHITE, 0.4, 0.15)
+		VFX.shake(0.45, 0.5)
+		sfx("mythic", 1, fx.volume)
+		local spot = make("Frame", { Position = UDim2.fromScale(FX, FY), BackgroundTransparency = 1 }, screen)
+		for _, color in GameConfig.Rainbow do
+			VFX.sparkles2D(spot, color, 4, 300, time)
+		end
+	end
 	if fx.title then
 		local light = lightOf(fx, rarity, 0)
 		local title = UIKit.text(screen, fx.title, 130, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.09),
-			Size = UDim2.fromOffset(1500, 150), gradient = if fx.iridescent then { WHITE, UIKit.hex(0xCDB8FF) } else { light:Lerp(WHITE, 0.55), light } })
+			Size = UDim2.fromOffset(1500, 150), gradient = if fx.iridescent then "rainbow" else { light:Lerp(WHITE, 0.55), light } })
 		Tween.pop(title, time * 0.15, 1.4)
 		task.delay(time * 0.15, function()
 			if title.Parent then
 				sfx("boom", 0.9, fx.volume)
 			end
 		end)
-		if fx.iridescent then
-			local gradient = title:FindFirstChild("UIGradient", true)
-			if gradient then
-				Tween.every(title, function(t)
-					gradient.Rotation = (t * 90) % 360
-				end)
-			end
-		end
 	end
 	return screen
 end
@@ -513,6 +553,12 @@ function RarityReveal.play(result, ctx)
 			local d = shots.present
 			sfx("reveal", 0.8 + rarity.order * 0.05, fx.volume)
 			sfx("reward", 1, 0.7 * fx.volume)
+			-- le jeu reste visible derrière, flouté (plus de fond noir) : l'image remonte un peu, le flou s'éteint au retour
+			local blur = make("BlurEffect", { Name = "RevealBlur", Size = 0 }, Lighting)
+			table.insert(scene.items, blur)
+			table.insert(scene.lights, { blur, { Size = 0 } })
+			Tween.play(blur, 0.25, { Size = 20 })
+			Tween.play(Lighting, 0.3, { ExposureCompensation = scene.exposure - fx.dark * 0.4 })
 			local screen = presentation(result, rarity, fx, d)
 			table.insert(scene.items, screen)
 			wait_(d - 0.28) -- la carte finit son pop à la fin du plan

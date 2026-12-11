@@ -230,10 +230,13 @@ function VFX.rays(parent: GuiObject, color: Color3, size: number, rainbow: boole
 			local image = make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = tex, ImageColor3 = if rainbow then WHITE else color,
 				ImageTransparency = 0.2 * i, ZIndex = 1 }, layer)
 			if rainbow then
-				-- toutes les couleurs à la fois : le dégradé tourne avec la couche
+				-- toutes les couleurs à la fois, arc-en-ciel répété 3 fois : seul le milieu de l'image est à l'écran,
+				-- un seul passage n'y montrait que du jaune et du vert
 				local keys = {}
-				for k, c in GameConfig.Rainbow do
-					keys[k] = ColorSequenceKeypoint.new((k - 1) / (#GameConfig.Rainbow - 1), c)
+				local colors = GameConfig.Rainbow
+				local n = #colors * 3
+				for k = 1, n do
+					keys[k] = ColorSequenceKeypoint.new((k - 1) / (n - 1), colors[(k - 1) % #colors + 1])
 				end
 				make("UIGradient", { Color = ColorSequence.new(keys), Rotation = 45 * i }, image)
 			end
@@ -250,9 +253,19 @@ function VFX.rays(parent: GuiObject, color: Color3, size: number, rainbow: boole
 		end
 		layers[i] = layer
 	end
+	local gradients = {}
+	for _, d in holder:GetDescendants() do
+		if d:IsA("UIGradient") and d.Parent:IsA("ImageLabel") then
+			table.insert(gradients, d)
+		end
+	end
 	Tween.every(holder, function(t, dt)
 		layers[1].Rotation += 30 * dt
 		layers[2].Rotation -= 30 * dt
+		-- arc-en-ciel : le dégradé tourne plus vite que les rayons, chaque rayon change lentement de couleur
+		for _, g in gradients do
+			g.Rotation += 50 * dt
+		end
 		if rainbow then
 			local col = Color3.fromHSV(t * 0.3 % 1, 0.7, 1)
 			for _, d in holder:GetDescendants() do
