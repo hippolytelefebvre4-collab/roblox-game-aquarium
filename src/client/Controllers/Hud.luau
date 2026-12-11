@@ -148,7 +148,7 @@ end)
 -- Aquarium : NIV. N, « x / y places » et jauge à rayures
 local aquaItem, aquaPill, aquaCircle = statBar(2, "aqua", "Aquarium")
 local levelLabel = UIKit.text(aquaPill, "NIV. 1", 32, { Position = UDim2.fromOffset(58, 2), Size = UDim2.fromOffset(120, 40), TextXAlignment = Enum.TextXAlignment.Left })
-local placesLabel = UIKit.text(aquaPill, "0 / 10 places", 20, { Position = UDim2.fromOffset(170, 8), Size = UDim2.fromOffset(130, 30),
+local placesLabel = UIKit.text(aquaPill, "0 / 10", 28, { Position = UDim2.fromOffset(176, 4), Size = UDim2.fromOffset(120, 36),
 	TextXAlignment = Enum.TextXAlignment.Left, color = Color3.fromRGB(205, 220, 255) })
 local placesBar = UIKit.bar(aquaPill, { size = UDim2.fromOffset(226, 14), position = UDim2.fromOffset(62, 44), color = "aqua", radius = 7, stroke = 2,
 	textSize = 1, track = Color3.fromRGB(14, 26, 70) })
@@ -309,7 +309,7 @@ local function update()
 	incomeCounter:set(Odds.aquariumIncome(data))
 	local used, capacity = Odds.slots(data)
 	levelLabel.Text = "NIV. " .. data.Aquarium.Level
-	placesLabel.Text = string.format("%d / %d places", used, capacity)
+	placesLabel.Text = string.format("%d / %d", used, capacity) -- sans « places » : plus gros, lisible sur téléphone
 	placesBar:set(used / capacity)
 
 	-- pastilles « ! »

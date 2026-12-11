@@ -73,6 +73,17 @@ local left = make("Frame", { Name = "Detail", Position = UDim2.fromOffset(22, 20
 local stage = make("Frame", { Name = "Stage", Size = UDim2.new(1, 0, 0, 300), BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 0.35, ClipsDescendants = true }, left)
 UIKit.corner(stage, 28)
 local stageView = make("Frame", { Name = "View", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, stage)
+-- Canne de Lave et mieux : elles ouvrent le volcan (portail du village) et ses poissons de lave
+local LAVA = GameConfig.RodsById[GameConfig.Map.LavaPool.Rod]
+local lavaSpecies = 0
+for _, species in GameConfig.Fish do
+	if species.pool == "Lava" then
+		lavaSpecies += 1
+	end
+end
+local volcanoBadge, volcanoHolder = UIKit.panel(left, { color = "orange", size = UDim2.fromOffset(330, 48), anchor = Vector2.new(0, 0), position = UDim2.fromOffset(-10, -8),
+	radius = 18, stroke = 4, lip = 5, rotation = -4 })
+UIKit.text(volcanoBadge, string.format("🌋 OUVRE LE VOLCAN · %d ESPÈCES", lavaSpecies), 24, { title = true, Size = UDim2.fromScale(1, 1) })
 local nameLabel = UIKit.text(left, "", 54, { title = true, Position = UDim2.fromOffset(0, 312), Size = UDim2.new(1, 0, 0, 62), TextScaled = true })
 make("UITextSizeConstraint", { MaxTextSize = 54 }, nameLabel)
 local statRow = make("Frame", { Name = "Stats", Position = UDim2.fromOffset(0, 384), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1 }, left)
@@ -81,14 +92,15 @@ local luckLabel = UIKit.text(luckBody, "", 28, { title = true, Size = UDim2.from
 local speedBody = UIKit.panel(statRow, { color = "blue", size = UDim2.fromOffset(240, 56), position = UDim2.fromOffset(260, 0), radius = 22, stroke = 4, lip = 6 })
 local speedLabel = UIKit.text(speedBody, "", 28, { title = true, Size = UDim2.fromScale(1, 1) })
 local oddsGrid = make("Frame", { Name = "Odds", Position = UDim2.fromOffset(0, 456), Size = UDim2.new(1, 0, 0, 132), BackgroundTransparency = 1 }, left)
-make("UIGridLayout", { CellSize = UDim2.fromOffset(245, 36), CellPadding = UDim2.fromOffset(10, 8), SortOrder = Enum.SortOrder.LayoutOrder }, oddsGrid)
+make("UIGridLayout", { CellSize = UDim2.fromOffset(245, 40), CellPadding = UDim2.fromOffset(10, 6), SortOrder = Enum.SortOrder.LayoutOrder }, oddsGrid)
 local oddsLabels = {}
 for i = 1, #GameConfig.Rarities do
 	local rarity = GameConfig.Rarities[i]
 	local cell = make("Frame", { BackgroundTransparency = 1, LayoutOrder = i }, oddsGrid)
 	UIKit.rarityTag(cell, rarity.id, 26, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5) })
-	oddsLabels[rarity.id] = UIKit.text(cell, "", 22, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(100, 30),
-		TextXAlignment = Enum.TextXAlignment.Right })
+	oddsLabels[rarity.id] = UIKit.text(cell, "", 26, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(92, 32),
+		TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true })
+	make("UITextSizeConstraint", { MaxTextSize = 26 }, oddsLabels[rarity.id])
 end
 local mainButton
 
@@ -203,6 +215,7 @@ function selectRod(rod)
 	for id, label in oddsLabels do
 		label.Text = Format.oneIn(Odds.oneIn(chances[id]))
 	end
+	volcanoHolder.Visible = rod.order >= LAVA.order
 	local data = State.data
 	if data then
 		styleRodButton(mainButton, rod, data)
@@ -293,10 +306,15 @@ end
 
 local function levelBox(level: number, isNext: boolean?)
 	local l = Levels[level]
+	-- revenu des poissons placés actuellement, recalculé avec le multiplicateur de ce niveau (ce que le joueur gagne vraiment)
+	local data = State.data
+	local current = Levels[data.Aquarium.Level] or Levels[1]
+	local base = Odds.aquariumIncome(data) / current.income
+	local prev = Levels[level - 1]
 	local lines = {
-		{ "Capacité", tostring(l.capacity), isNext },
-		{ "Revenu", "x" .. tostring(l.income):gsub("%.", ","), isNext },
-		{ "Bassin", string.format("%d × %d", l.tank.X, l.tank.Z), isNext },
+		{ "Places", tostring(l.capacity) .. (if isNext and prev then string.format(" (+%d)", l.capacity - prev.capacity) else ""), isNext },
+		{ "Revenu", "×" .. tostring(l.income):gsub("%.", ","), isNext },
+		{ "Tes poissons", "+" .. Format.rate(base * l.income) .. " /s", isNext },
 	}
 	if isNext then
 		local names = {}
@@ -350,9 +368,10 @@ for i, rarity in GameConfig.Rarities do
 	UIKit.rarityTag(row, rarity.id, 40, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 18, 0.5, 0) })
 	local count = UIKit.text(row, "", 32, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 330, 0.5, 0), Size = UDim2.fromOffset(300, 40),
 		TextXAlignment = Enum.TextXAlignment.Left })
-	local value = UIKit.text(row, "", 34, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.5, 0), Size = UDim2.fromOffset(360, 40),
+	local value = UIKit.text(row, "", 34, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.5, 0), Size = UDim2.fromOffset(300, 40),
 		TextXAlignment = Enum.TextXAlignment.Right, color = UIKit.Gold })
-	sellLabels[rarity.id] = { count = count, value = value }
+	local coin = UIKit.coin(row, 40, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.5, 0) })
+	sellLabels[rarity.id] = { count = count, value = value, coin = coin }
 end
 UIKit.button(sellPage, { text = "VENDRE LES COMMUNS", textSize = 38, color = "orange", size = UDim2.fromOffset(560, 92), anchor = Vector2.new(1, 1),
 	position = UDim2.new(0.5, -14, 1, -28), shine = true, onClick = function(self)
@@ -389,6 +408,9 @@ local function refreshSell()
 		local n = counts[id] or 0
 		labels.count.Text = string.format("%d poisson%s", n, if n > 1 then "s" else "")
 		labels.value.Text = if n > 0 then Format.thousands(values[id]) else "-"
+		-- pièce à droite, le montant juste à sa gauche
+		labels.coin.Visible = n > 0
+		labels.value.Position = UDim2.new(1, if n > 0 then -72 else -24, 0.5, 0)
 	end
 end
 

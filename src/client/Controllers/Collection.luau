@@ -1,4 +1,4 @@
--- Carnet de collection : les 18 espèces, de la plus commune à la plus rare.
+-- Carnet de collection : toutes les espèces, de la plus commune à la plus rare.
 -- Espèce déjà pêchée (profil.Species) : carte normale, poisson 3D qui nage sur place.
 -- Pas encore pêchée : silhouette noire qui nage aussi, et « ??? » (on voit la rareté et le prix, pour donner envie).
 -- S'ouvre depuis l'inventaire (bouton COLLECTION).
@@ -36,7 +36,7 @@ local function card(species, known: boolean, order: number)
 		old:Destroy()
 	end
 	local face = if known then species else { id = species.id, name = "???", rarity = species.rarity, color = Color3.new(0, 0, 0) }
-	local c = UIKit.fishCard(scroll, { species = face, weight = species.weight[2], value = species.value, slots = GameConfig.slotsOf(species),
+	local c = UIKit.fishCard(scroll, { species = face, weight = species.weight[2], value = species.value, slots = GameConfig.slotsOf(species), income = species.income,
 		view = function(view)
 			-- silhouette : le rendu du ViewportFrame est multiplié par du noir
 			Preview.fish(view, species.id, true, if known then nil else { ImageColor3 = Color3.new(0, 0, 0) })

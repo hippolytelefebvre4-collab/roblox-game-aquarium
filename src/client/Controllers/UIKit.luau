@@ -448,6 +448,37 @@ function UIKit.button(parent: Instance, opts)
 	return self
 end
 
+-- Confirmation en deux temps sur le même bouton (vente d'un poisson précieux) : le 1er clic le passe en rouge avec
+-- text pendant 3 s et renvoie faux ; un 2e clic sur la même cible (key) renvoie vrai. Ailleurs : vrai tout de suite.
+function UIKit.confirm(btn, key: string, text: string): boolean
+	local function restore()
+		local saved = btn.armed
+		btn.armed = nil
+		if saved then
+			btn:setColor(saved.color)
+			btn:setText(saved.text)
+			btn:showIcon(saved.icon)
+		end
+	end
+	if btn.armed and btn.armed.key == key then
+		restore()
+		return true
+	end
+	restore()
+	btn.armed = { key = key, color = btn.color, text = if btn.label then btn.label.Text else "", icon = btn.icon ~= nil and btn.icon.Visible }
+	btn:setColor("red")
+	btn:setText(text)
+	btn:showIcon(false)
+	Tween.shake(btn.holder, 6)
+	local armed = btn.armed
+	task.delay(3, function()
+		if btn.armed == armed then
+			restore()
+		end
+	end)
+	return false
+end
+
 -- Bouton fermer : cercle de 72, dégradé rouge, contour 5, « X » LuckiestGuy 40. Le X tourne au survol.
 function UIKit.closeButton(parent: Instance, onClick)
 	local btn = UIKit.button(parent, { color = "red", size = UDim2.fromOffset(72, 72), radius = 36, stroke = 5, lip = 6, text = "X", textSize = 40,
@@ -558,15 +589,21 @@ function UIKit.fishCard(parent: Instance, opts)
 	else
 		UIKit.icon(view, "Fish", 110, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ImageColor3 = species.color })
 	end
-	UIKit.text(body, species.name, 19, { Position = UDim2.fromOffset(6, 166), Size = UDim2.new(1, -12, 0, 24), TextScaled = true })
-	UIKit.text(body, Format.kg(opts.weight), 17, { Position = UDim2.fromOffset(0, 192), Size = UDim2.new(1, 0, 0, 22),
-		color = Color3.fromRGB(205, 220, 255) })
-	UIKit.slots(body, opts.slots or 1, 15, { Position = UDim2.fromOffset(0, 216) })
-	local price = make("Frame", { Name = "Price", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 244), Size = UDim2.new(1, 0, 0, 32) }, body)
+	-- textes de la carte (lisibles sur téléphone : peu de lignes, assez grosses) : nom, poids · places, revenu, prix
+	local nameLabel = UIKit.text(body, species.name, 24, { Position = UDim2.fromOffset(6, 160), Size = UDim2.new(1, -12, 0, 28), TextScaled = true })
+	make("UITextSizeConstraint", { MaxTextSize = 24 }, nameLabel)
+	local slots = opts.slots or 1
+	UIKit.text(body, string.format("%s · %d place%s", Format.kg(opts.weight), slots, if slots > 1 then "s" else ""), 20,
+		{ Position = UDim2.fromOffset(0, 189), Size = UDim2.new(1, 0, 0, 24), color = Color3.fromRGB(205, 220, 255) })
+	if opts.income then
+		UIKit.text(body, "+" .. Format.rate(opts.income) .. " /s", 24, { Position = UDim2.fromOffset(0, 214), Size = UDim2.new(1, 0, 0, 28),
+			color = UIKit.IncomeGreen })
+	end
+	local price = make("Frame", { Name = "Price", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 244), Size = UDim2.new(1, 0, 0, 34) }, body)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, price)
-	UIKit.coin(price, 28, { LayoutOrder = 1 })
-	UIKit.text(price, Format.thousands(opts.value), 24, { Size = UDim2.new(0, 0, 0, 30), AutomaticSize = Enum.AutomaticSize.X, color = UIKit.Gold, LayoutOrder = 2 })
+	UIKit.coin(price, 30, { LayoutOrder = 1 })
+	UIKit.text(price, Format.thousands(opts.value), 26, { Size = UDim2.new(0, 0, 0, 32), AutomaticSize = Enum.AutomaticSize.X, color = UIKit.Gold, LayoutOrder = 2 })
 	UIKit.rarityTag(holder, species.rarity, 30, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 2), ZIndex = 5 })
 	local self = { holder = holder, body = body, halo = halo, view = view, border = border, selected = false }
 	if opts.onClick then
@@ -686,6 +723,11 @@ function UIKit.window(opts)
 	})
 	local holder = group
 	local scale = make("UIScale", { Scale = 0 }, holder)
+	-- écrans étroits (tablette 4:3) : la fenêtre et ses onglets débordaient à droite ; on la réduit pour qu'elle tienne
+	local function fit(): number
+		local width = workspace.CurrentCamera.ViewportSize.X / UIKit.scale
+		return math.min(1, (width - math.abs(M.r - M.l) - 20) / group.Size.X.Offset)
+	end
 	-- en-tête : haut arrondi, bas droit (complément au même dégradé), ligne encre dessous
 	local headerColors = colorsOf(opts.header or "header")
 	-- un seul cadre arrondi plus haut que l'en-tête, découpé à 104 : haut arrondi, bas droit, sans jointure
@@ -782,11 +824,11 @@ function UIKit.window(opts)
 			if not self.open_ or openId ~= myId then
 				return
 			end
-			Tween.play(scale, 0.22, { Scale = 1.1 }, Tween.Back, Tween.Out)
+			Tween.play(scale, 0.22, { Scale = 1.1 * fit() }, Tween.Back, Tween.Out)
 			Tween.play(holder, 0.34, { Rotation = 0 }, Tween.Back, Tween.Out)
 			task.delay(0.22, function()
 				if self.open_ and openId == myId then
-					Tween.play(scale, 0.12, { Scale = 1 })
+					Tween.play(scale, 0.12, { Scale = fit() })
 				end
 			end)
 		end)
@@ -1002,9 +1044,10 @@ end
 
 ---------------------------------------------------------------- Notifications
 
--- Notification bleue inclinée en haut à droite (icône + texte LuckiestGuy), empilées.
+-- Notification bleue inclinée en haut au centre, sous l'objectif (icône + texte LuckiestGuy), empilées.
+-- (en haut à droite elle couvrait le X des fenêtres et, sur téléphone, le bouton LANCER)
 -- opts facultatif : { icon = "Rod", time = 3, buttons = { { text, color, onClick } } }
-local stack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -64, 0, 170), Size = UDim2.fromOffset(560, 600),
+local stack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 160), Size = UDim2.fromOffset(520, 600),
 	BackgroundTransparency = 1 }, UIKit.top)
 local notes = {}
 local KINDS = { info = "blue", success = "green", warning = "orange", reward = "orange", error = "red" }
@@ -1012,7 +1055,7 @@ local KINDS = { info = "blue", success = "green", warning = "orange", reward = "
 local function layoutNotes()
 	local y = 0
 	for _, note in notes do
-		Tween.play(note, 0.25, { Position = UDim2.new(1, 0, 0, y) }, Tween.Back, Tween.Out)
+		Tween.play(note, 0.25, { Position = UDim2.new(0.5, 0, 0, y) }, Tween.Back, Tween.Out)
 		y += note.Size.Y.Offset + 22
 	end
 end
@@ -1020,8 +1063,8 @@ end
 function UIKit.notify(text: string, kind: string?, opts)
 	opts = opts or {}
 	local height = if opts.buttons then 170 else 92
-	local body, holder = UIKit.panel(stack, { color = KINDS[kind or "info"] or "blue", size = UDim2.fromOffset(500, height), anchor = Vector2.new(1, 0),
-		position = UDim2.new(1, 700, 0, 0), radius = 26, stroke = 5, lip = 8, rotation = 2 })
+	local body, holder = UIKit.panel(stack, { color = KINDS[kind or "info"] or "blue", size = UDim2.fromOffset(500, height), anchor = Vector2.new(0.5, 0),
+		position = UDim2.new(0.5, 0, 0, -260), radius = 26, stroke = 5, lip = 8, rotation = 2 })
 	local iconName = opts.icon or (if kind == "reward" then "Coin" elseif kind == "error" or kind == "warning" then nil else "Fish")
 	if iconName then
 		UIKit.icon(body, iconName, 76, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(50, 46), Rotation = -12 })
@@ -1037,7 +1080,7 @@ function UIKit.notify(text: string, kind: string?, opts)
 		end
 	end
 	table.insert(notes, 1, holder)
-	while #notes > 4 do
+	while #notes > 3 do
 		local old = table.remove(notes)
 		old:Destroy()
 	end
@@ -1045,7 +1088,7 @@ function UIKit.notify(text: string, kind: string?, opts)
 	UIKit.sound(if kind == "error" or kind == "warning" then "error" else "tick")
 	task.delay(opts.time or 3, function()
 		if holder.Parent then
-			Tween.play(holder, 0.3, { Position = holder.Position + UDim2.fromOffset(700, 0) }, Tween.Back, Tween.In)
+			Tween.play(holder, 0.3, { Position = UDim2.new(0.5, 0, 0, -260) }, Tween.Back, Tween.In)
 			task.delay(0.3, function()
 				local index = table.find(notes, holder)
 				if index then

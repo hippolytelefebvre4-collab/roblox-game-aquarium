@@ -67,8 +67,8 @@ local actionBar = make("Frame", { Name = "Actions", AnchorPoint = Vector2.new(0.
 local selected: string? = nil
 local cards = {} -- [uid] = carte (UIKit.fishCard)
 
-local placeButton = UIKit.button(actionBar, { text = "PLACER DANS L'AQUARIUM", textSize = 32, color = "blue", size = UDim2.fromOffset(540, 88), icon = "Aquarium",
-	onClick = function()
+local placeButton = UIKit.button(actionBar, { text = "PLACER DANS L'AQUARIUM", textSize = 32, color = "green", size = UDim2.fromOffset(540, 88), icon = "Aquarium",
+	shine = true, onClick = function()
 		local uid = selected
 		local data = State.data
 		if not uid or not data then
@@ -90,10 +90,16 @@ local placeButton = UIKit.button(actionBar, { text = "PLACER DANS L'AQUARIUM", t
 	end, onDisabled = function()
 		UIKit.notify("Choisis d'abord un poisson.", "warning")
 	end })
-local sellButton = UIKit.button(actionBar, { text = "VENDRE", textSize = 36, color = "green", size = UDim2.fromOffset(380, 88), anchor = Vector2.new(0.5, 0),
-	position = UDim2.new(0.5, 80, 0, 0), icon = "Coin", shine = true, onClick = function()
+local sellButton = UIKit.button(actionBar, { text = "VENDRE", textSize = 36, color = "blue", size = UDim2.fromOffset(380, 88), anchor = Vector2.new(0.5, 0),
+	position = UDim2.new(0.5, 80, 0, 0), icon = "Coin", onClick = function(self)
 		local uid = selected
-		if not uid then
+		local fish = uid and State.data and State.data.Inventory[uid]
+		if not fish then
+			return
+		end
+		-- Épique et plus : confirmation (2e clic), une vente ne se rattrape pas
+		local species = GameConfig.FishById[fish.Species]
+		if GameConfig.RaritiesById[species.rarity].order >= GameConfig.RaritiesById.Epic.order and not UIKit.confirm(self, uid, "SÛR ? VENDRE") then
 			return
 		end
 		local card = cards[uid]
@@ -131,6 +137,9 @@ local function updateActions()
 	end
 	sellCommonsButton:setEnabled(commons)
 	local fish = data and selected and data.Inventory[selected]
+	if sellButton.armed and sellButton.armed.key ~= selected then
+		UIKit.disarm(sellButton) -- confirmation de vente d'un autre poisson
+	end
 	if not fish then
 		selected = nil
 		placeButton:setEnabled(false)
@@ -141,10 +150,12 @@ local function updateActions()
 	end
 	local placed = table.find(data.Aquarium.Fish, selected) ~= nil
 	placeButton:setText(if placed then "RETIRER DE L'AQUARIUM" else "PLACER DANS L'AQUARIUM")
-	placeButton:setColor(if placed then "purple" else "blue")
+	placeButton:setColor(if placed then "purple" else "green")
 	placeButton:setEnabled(true)
 	sellButton:setEnabled(not placed)
-	sellButton:setText(if placed then "VENDRE" else "VENDRE " .. Format.number(Odds.value(fish)))
+	if not sellButton.armed then
+		sellButton:setText(if placed then "VENDRE" else "VENDRE " .. Format.number(Odds.value(fish)))
+	end
 end
 
 local function select(uid: string?)
@@ -160,7 +171,9 @@ end
 
 local function makeCard(uid: string, fish, placed: boolean, order: number)
 	local species = GameConfig.FishById[fish.Species]
+	local level = GameConfig.Aquarium.Levels[State.data.Aquarium.Level] or GameConfig.Aquarium.Levels[1]
 	local card = UIKit.fishCard(scroll, { species = species, weight = fish.Weight, value = Odds.value(fish), slots = GameConfig.slotsOf(species),
+		income = Odds.income(fish) * level.income,
 		view = function(frame)
 			Preview.fish(frame, fish.Species, true)
 		end, onClick = function()
@@ -210,7 +223,7 @@ function refresh(cascade: boolean?)
 		end
 		return a < b
 	end)
-	local keyParts = { sortMode }
+	local keyParts = { sortMode, data.Aquarium.Level } -- le niveau change le revenu affiché
 	for _, uid in uids do
 		table.insert(keyParts, uid .. (if placedSet[uid] then "*" else ""))
 	end

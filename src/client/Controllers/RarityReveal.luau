@@ -379,11 +379,15 @@ local function fishCard(result, autoKeep: number?, x: number, y: number): (strin
 	local buttons = make("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(x, 0, y, 286), Size = UDim2.fromOffset(640, 96),
 		BackgroundTransparency = 1 }, stage)
 	table.insert(items, buttons)
-	UIKit.button(buttons, { text = "GARDER", textSize = 40, color = "blue", size = UDim2.fromOffset(300, 88), icon = "Bag", onClick = function()
+	-- GARDER est le choix mis en avant (un poisson placé rapporte plus que sa vente) ; vendre un Épique ou mieux demande un 2e clic
+	UIKit.button(buttons, { text = "GARDER", textSize = 40, color = "green", size = UDim2.fromOffset(300, 88), icon = "Bag", shine = true, onClick = function()
 		choice = "keep"
 	end })
-	UIKit.button(buttons, { price = result.value, textSize = 40, color = "green", size = UDim2.fromOffset(310, 88), anchor = Vector2.new(1, 0), position = UDim2.fromScale(1, 0),
-		shine = true, onClick = function(btn)
+	UIKit.button(buttons, { price = result.value, textSize = 40, color = "blue", size = UDim2.fromOffset(310, 88), anchor = Vector2.new(1, 0), position = UDim2.fromScale(1, 0),
+		onClick = function(btn)
+			if rarity.order >= GameConfig.RaritiesById.Epic.order and not UIKit.confirm(btn, result.uid, "SÛR ?") then
+				return
+			end
 			local response = Net.request("SellFish", result.uid)
 			if UIKit.check(response) then
 				local h = btn.holder
