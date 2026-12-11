@@ -243,9 +243,9 @@ GameConfig.Map = {
 	LakePortal = Vector3.new(800, 2, 62), -- portail de retour, derrière le ponton
 	LakeZone = { min = Vector3.new(640, 0, -230), max = Vector3.new(960, 0, 130) }, -- terrain et bordure du lac
 	-- Volcan, loin à l'ouest : caverne de basalte (rayon au sol VolcanoRadius), cratère ouvert sur le ciel, lac de magma au centre.
-	-- On y entre par le portail HubVolcano (derrière l'anneau du village, entre le portail du lac et la 1re parcelle),
+	-- On y entre par le portail HubVolcano (en retrait derrière l'anneau du village, entre le portail du lac et la 1re parcelle),
 	-- réservé à la Canne de Lave ou mieux (vérifié par le serveur). Les poissons de lave (pool = "Lava") ne se pêchent que là.
-	HubVolcanoPortal = onRing(14, HUB_RING + 36),
+	HubVolcanoPortal = onRing(22, HUB_RING + 50), -- en retrait, loin du portail du lac (la flèche du tutoriel tombait entre les deux)
 	VolcanoCenter = Vector3.new(-800, 2, 0),
 	VolcanoRadius = 99,
 	VolcanoPortal = Vector3.new(-800, 2, 74), -- portail de retour, au sud du lac

@@ -414,8 +414,8 @@ local function buildHub(map: Instance)
 		local a = math.rad(18 + k * 36)
 		P.lantern(CFrame.new(c.X + math.sin(a) * (Map.PlazaRadius - 2), G, c.Z - math.cos(a) * (Map.PlazaRadius - 2)), 6, hub)
 	end
-	-- panneau indicateur près de l'apparition
-	local postPos = Vector3.new(c.X + 9, G, c.Z + 6)
+	-- panneau indicateur à droite de l'apparition, hors du champ de la caméra au départ (il était planté devant le joueur)
+	local postPos = Vector3.new(Map.Spawn.X + 20, G, Map.Spawn.Z + 4)
 	P.cylinder("SignPost", CFrame.new(postPos), 7, 0.6, WOOD, hub, { Material = Enum.Material.Wood })
 	for k, entry in { { "🌀 Lac de nuit", Map.HubPortal }, { "🌋 Volcan", Map.HubVolcanoPortal }, { "🎣 Cannes", Map.ShopCenter } } do
 		local dir = flatDir(postPos, entry[2])
@@ -495,7 +495,13 @@ local function postLantern(cf: CFrame, height: number, parent: Instance)
 	P.part({ Name = "Post", Size = Vector3.new(1.3, height, 1.3), CFrame = cf * CFrame.new(0, height / 2, 0), Color = DARK_WOOD, Material = Enum.Material.Wood, Parent = parent })
 	P.part({ Name = "PostCap", Size = Vector3.new(1.6, 0.3, 1.6), CFrame = cf * CFrame.new(0, height + 0.15, 0), Color = Color3.fromRGB(80, 56, 38), Material = Enum.Material.Wood,
 		Parent = parent })
-	P.lantern(cf * CFrame.new(0, height + 0.3, 0), 0.2, parent)
+	local lantern = P.lantern(cf * CFrame.new(0, height + 0.3, 0), 0.2, parent)
+	-- lanternes serrées sur le ponton : leurs lumières s'additionnaient et teintaient l'avatar en orange
+	local light = lantern:FindFirstChildWhichIsA("Light", true)
+	if light then
+		light.Brightness = 0.6
+		light.Range = 12
+	end
 end
 
 -- Corde entre deux points (cylindre fin, légèrement affaissé).

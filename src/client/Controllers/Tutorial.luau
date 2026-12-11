@@ -140,7 +140,8 @@ local function intro()
 	end
 	-- retour à la caméra du joueur (0,8 s) pendant que le titre apparaît
 	if not skipped then
-		local title = UIKit.text(UIKit.fx, "PÊCHE & AQUARIUM", 150, { title = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.32),
+		-- même nom que l'écran de chargement
+		local title = UIKit.text(UIKit.fx, "FAIRE POUSSER UN AQUARIUM", 120, { title = true, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.32),
 			Size = UDim2.fromOffset(1600, 170), gradient = { UIKit.hex(0x8AF0FF), UIKit.hex(0x2E8BFF) } })
 		Tween.pop(title, 0, 1.3)
 		UIKit.sound("reveal")

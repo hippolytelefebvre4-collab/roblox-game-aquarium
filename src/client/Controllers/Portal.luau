@@ -92,9 +92,30 @@ task.spawn(function()
 	local portals = workspace:WaitForChild("Map"):WaitForChild("Portals")
 	for id, info in Layout.Portals do
 		if info.rod then
-			local barrier = portals:WaitForChild(id):WaitForChild("Barrier")
+			local model = portals:WaitForChild(id)
+			local barrier = model:WaitForChild("Barrier")
+			-- sans la canne : vortex terne et titre qui dit ce qu'il faut (pas de cadenas, cf. retour joueur)
+			local vortex = model:WaitForChild("Vortex")
+			local label = vortex:WaitForChild("Label"):FindFirstChildOfClass("TextLabel")
+			local openText = label and label.Text
+			local rodName = GameConfig.RodsById[info.rod].name
 			State.watch(function()
-				barrier.CanCollide = not hasRodFor(id)
+				local open = hasRodFor(id)
+				barrier.CanCollide = not open
+				if label then
+					label.Text = if open then openText else openText .. "\n(" .. rodName .. ")"
+				end
+				for _, gui in vortex:GetChildren() do
+					if gui:IsA("SurfaceGui") then
+						for _, img in gui:GetChildren() do
+							if img:IsA("ImageLabel") then
+								local base = img:GetAttribute("BaseTransparency") or img.ImageTransparency
+								img:SetAttribute("BaseTransparency", base)
+								img.ImageTransparency = if open then base else base + (1 - base) * 0.6
+							end
+						end
+					end
+				end
 			end)
 		end
 	end

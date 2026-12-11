@@ -23,10 +23,10 @@ gradient.Color = ColorSequence.new(Color3.fromRGB(40, 60, 130), Color3.fromRGB(8
 gradient.Rotation = 90
 gradient.Parent = background
 
-local function text(content: string, y: number, size: number)
+local function text(content: string, y: number, size: number, dy: number?)
 	local label = Instance.new("TextLabel")
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, y)
+	label.Position = UDim2.new(0.5, 0, y, dy or 0)
 	label.Size = UDim2.new(0.9, 0, 0, size + 10)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
@@ -42,7 +42,7 @@ local function text(content: string, y: number, size: number)
 end
 
 text("Faire pousser un aquarium", 0.38, 64)
-text("Le lac de nuit", 0.48, 30)
+text("Le lac de nuit", 0.38, 30, 64) -- collé sous le titre en pixels : en proportion, il le chevauchait sur téléphone
 local tip = text("Pêche au bout du ponton, puis place tes poissons dans ton aquarium !", 0.75, 20)
 local fish = text("🎣", 0.6, 48)
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
