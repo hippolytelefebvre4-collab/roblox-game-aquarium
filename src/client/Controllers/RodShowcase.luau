@@ -342,7 +342,7 @@ function RodShowcase.present(rodId: string, equipOnly: boolean?)
 	end
 	if not equipOnly then
 		UIKit.confetti(screen, 80)
-		UIKit.sound("reward")
+		UIKit.sound("purchase")
 	end
 
 	local done = false

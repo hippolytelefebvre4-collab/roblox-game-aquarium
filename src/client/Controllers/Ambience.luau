@@ -225,7 +225,11 @@ task.spawn(function()
 	end)
 end)
 
-local music, crickets, water = loop(Audio.Music), loop(Audio.Crickets), loop(Audio.Water)
+local music = {} -- [zone] = Sound : chaque zone a sa musique, fondu enchaîné au changement de zone
+for zone, id in Audio.Music do
+	music[zone] = loop(id)
+end
+local crickets, water = loop(Audio.Crickets), loop(Audio.Water)
 local swell = 0
 RunService.Heartbeat:Connect(function(dt)
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -242,7 +246,18 @@ RunService.Heartbeat:Connect(function(dt)
 			sound.Volume += (target - sound.Volume) * k
 		end
 	end
-	fade(music, Audio.MusicVolume * (1 + swell))
+	for id, sound in music do
+		local target = if id == zone then Audio.MusicVolume * (1 + swell) else 0
+		fade(sound, target)
+		-- éteinte : en pause (reprend où elle en était au retour dans la zone)
+		if target == 0 and sound.Volume < 0.005 then
+			if sound.Playing then
+				sound:Pause()
+			end
+		elseif not sound.Playing then
+			sound:Resume()
+		end
+	end
 	-- pas de grillons dans le volcan (ses propres sons : Controllers/Volcano)
 	fade(crickets, if zone == "Volcano" then 0 else Audio.CricketsVolume[if lake then 2 else 1] * nature)
 	fade(water, (if lake then Audio.WaterVolume else 0) * nature)
