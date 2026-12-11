@@ -50,8 +50,12 @@ function Format.number(n: number): string
 	return text:gsub("%.0$", ""):gsub("%.", ",") .. " " .. SUFFIXES[i]
 end
 
--- Revenu : 0.5 -> "0,5", 12 -> "12"
+-- Revenu : 0.25 -> "0,25", 0.5 -> "0,5", 12 -> "12"
 function Format.rate(n: number): string
+	if n < 1 then
+		local text = string.format("%.2f", n):gsub("0+$", ""):gsub("%.$", "")
+		return (text:gsub("%.", ","))
+	end
 	if n < 100 then
 		return (string.format("%.1f", n):gsub("%.0$", ""):gsub("%.", ","))
 	end

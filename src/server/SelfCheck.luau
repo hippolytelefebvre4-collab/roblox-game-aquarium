@@ -31,6 +31,9 @@ return function()
 		assert(GameConfig.RaritiesById[s.rarity], s.id .. " : rareté inconnue")
 		assert(s.value > 0 and s.income > 0 and s.size > 0, s.id .. " : valeurs > 0")
 		assert(s.weight[1] > 0 and s.weight[2] >= s.weight[1], s.id .. " : poids min <= max")
+		-- économie : un poisson placé met au moins une minute à rapporter son prix de vente (sinon vendre n'a plus de sens
+		-- et la progression s'emballe, cf. simulation de l'audit : toutes les cannes en 40 min)
+		assert(s.value / s.income >= 60, s.id .. " : revenu trop fort par rapport à la valeur")
 		if not s.pool then
 			lake += 1
 			counts[s.rarity] = (counts[s.rarity] or 0) + 1

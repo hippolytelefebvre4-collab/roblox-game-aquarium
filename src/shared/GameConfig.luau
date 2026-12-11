@@ -48,33 +48,33 @@ GameConfig.WeightSkew = 1.6 -- > 1 : les gros spécimens sont plus rares
 
 GameConfig.Fish = {
 	-- Commun
-	{ id = "Guppy", name = "Guppy", rarity = "Common", value = 10, income = 0.5, weight = { 0.05, 0.2 }, size = 1.3, color = c(120, 220, 255), description = "Petit, vif et toujours de bonne humeur." },
-	{ id = "Neon", name = "Néon", rarity = "Common", value = 14, income = 0.6, weight = { 0.05, 0.15 }, size = 1.2, color = c(60, 140, 255), description = "Sa bande bleue brille même la nuit." },
-	{ id = "Goby", name = "Petit Gobie", rarity = "Common", value = 18, income = 0.8, weight = { 0.1, 0.4 }, size = 1.4, color = c(210, 190, 140), description = "Il creuse des terriers dans le sable." },
-	{ id = "Clownfish", name = "Poisson-Clown", rarity = "Common", value = 22, income = 1, weight = { 0.1, 0.3 }, size = 1.6, color = c(255, 120, 30), description = "Orange à bandes blanches." },
-	{ id = "PinkShrimp", name = "Crevette Rose", rarity = "Common", value = 26, income = 1.2, weight = { 0.05, 0.15 }, size = 1.3, color = c(255, 150, 180), description = "Elle nettoie l'aquarium sans qu'on lui demande." },
+	{ id = "Guppy", name = "Guppy", rarity = "Common", value = 10, income = 0.125, weight = { 0.05, 0.2 }, size = 1.3, color = c(120, 220, 255), description = "Petit, vif et toujours de bonne humeur." },
+	{ id = "Neon", name = "Néon", rarity = "Common", value = 14, income = 0.15, weight = { 0.05, 0.15 }, size = 1.2, color = c(60, 140, 255), description = "Sa bande bleue brille même la nuit." },
+	{ id = "Goby", name = "Petit Gobie", rarity = "Common", value = 18, income = 0.2, weight = { 0.1, 0.4 }, size = 1.4, color = c(210, 190, 140), description = "Il creuse des terriers dans le sable." },
+	{ id = "Clownfish", name = "Poisson-Clown", rarity = "Common", value = 22, income = 0.25, weight = { 0.1, 0.3 }, size = 1.6, color = c(255, 120, 30), description = "Orange à bandes blanches." },
+	{ id = "PinkShrimp", name = "Crevette Rose", rarity = "Common", value = 26, income = 0.3, weight = { 0.05, 0.15 }, size = 1.3, color = c(255, 150, 180), description = "Elle nettoie l'aquarium sans qu'on lui demande." },
 	-- Peu commun
-	{ id = "Angelfish", name = "Poisson-Ange", rarity = "Uncommon", value = 70, income = 5, weight = { 0.2, 0.8 }, size = 2.2, color = c(250, 220, 90), description = "Élégant, il nage comme s'il dansait." },
-	{ id = "Seahorse", name = "Hippocampe", rarity = "Uncommon", value = 85, income = 6, weight = { 0.1, 0.3 }, size = 1.9, color = c(255, 180, 80), description = "C'est le papa qui porte les œufs !" },
-	{ id = "BlueTang", name = "Poisson-Chirurgien Bleu", rarity = "Uncommon", value = 100, income = 7, weight = { 0.3, 1 }, size = 2.2, color = c(40, 90, 230), description = "Bleu roi avec une queue jaune soleil." },
-	{ id = "Butterflyfish", name = "Poisson-Papillon", rarity = "Uncommon", value = 120, income = 8, weight = { 0.2, 0.7 }, size = 2, color = c(255, 240, 120), description = "Un faux œil sur la queue trompe ses prédateurs." },
+	{ id = "Angelfish", name = "Poisson-Ange", rarity = "Uncommon", value = 70, income = 1, weight = { 0.2, 0.8 }, size = 2.2, color = c(250, 220, 90), description = "Élégant, il nage comme s'il dansait." },
+	{ id = "Seahorse", name = "Hippocampe", rarity = "Uncommon", value = 85, income = 1.2, weight = { 0.1, 0.3 }, size = 1.9, color = c(255, 180, 80), description = "C'est le papa qui porte les œufs !" },
+	{ id = "BlueTang", name = "Poisson-Chirurgien Bleu", rarity = "Uncommon", value = 100, income = 1.4, weight = { 0.3, 1 }, size = 2.2, color = c(40, 90, 230), description = "Bleu roi avec une queue jaune soleil." },
+	{ id = "Butterflyfish", name = "Poisson-Papillon", rarity = "Uncommon", value = 120, income = 1.6, weight = { 0.2, 0.7 }, size = 2, color = c(255, 240, 120), description = "Un faux œil sur la queue trompe ses prédateurs." },
 	-- Rare
-	{ id = "Lanternfish", name = "Poisson-Lanterne", rarity = "Rare", value = 450, income = 25, weight = { 0.5, 2 }, size = 2.2, color = c(90, 255, 200), description = "Il s'éclaire tout seul dans le lac de nuit." },
-	{ id = "RubyJelly", name = "Méduse Rubis", rarity = "Rare", value = 550, income = 30, weight = { 0.3, 1.5 }, size = 2.4, color = c(230, 40, 80), description = "Elle pulse doucement comme un cœur." },
-	{ id = "Stingray", name = "Raie Pastenague", rarity = "Rare", value = 650, income = 35, weight = { 3, 12 }, size = 3, color = c(150, 130, 110), description = "Elle glisse sur le sable comme un tapis volant." },
+	{ id = "Lanternfish", name = "Poisson-Lanterne", rarity = "Rare", value = 450, income = 3.125, weight = { 0.5, 2 }, size = 2.2, color = c(90, 255, 200), description = "Il s'éclaire tout seul dans le lac de nuit." },
+	{ id = "RubyJelly", name = "Méduse Rubis", rarity = "Rare", value = 550, income = 3.75, weight = { 0.3, 1.5 }, size = 2.4, color = c(230, 40, 80), description = "Elle pulse doucement comme un cœur." },
+	{ id = "Stingray", name = "Raie Pastenague", rarity = "Rare", value = 650, income = 4.375, weight = { 3, 12 }, size = 3, color = c(150, 130, 110), description = "Elle glisse sur le sable comme un tapis volant." },
 	-- Épique
-	{ id = "GhostFish", name = "Poisson-Fantôme", rarity = "Epic", value = 3000, income = 120, weight = { 1, 4 }, size = 2.8, color = c(220, 235, 255), description = "On ne le voit qu'au clair de lune." },
-	{ id = "CoralTurtle", name = "Tortue de Corail", rarity = "Epic", value = 3800, income = 150, weight = { 8, 30 }, size = 3.4, color = c(80, 180, 120), description = "Des coraux poussent sur sa carapace." },
-	{ id = "LeafySeadragon", name = "Dragon de Mer Feuillu", rarity = "Epic", value = 4500, income = 180, weight = { 0.5, 2 }, size = 3, color = c(170, 200, 80), description = "Camouflé en algue, il est presque invisible." },
+	{ id = "GhostFish", name = "Poisson-Fantôme", rarity = "Epic", value = 3000, income = 8, weight = { 1, 4 }, size = 2.8, color = c(220, 235, 255), description = "On ne le voit qu'au clair de lune." },
+	{ id = "CoralTurtle", name = "Tortue de Corail", rarity = "Epic", value = 3800, income = 10, weight = { 8, 30 }, size = 3.4, color = c(80, 180, 120), description = "Des coraux poussent sur sa carapace." },
+	{ id = "LeafySeadragon", name = "Dragon de Mer Feuillu", rarity = "Epic", value = 4500, income = 12, weight = { 0.5, 2 }, size = 3, color = c(170, 200, 80), description = "Camouflé en algue, il est presque invisible." },
 	-- Légendaire
-	{ id = "BabyKraken", name = "Kraken Bébé", rarity = "Legendary", value = 30000, income = 900, weight = { 20, 80 }, size = 4.2, color = c(140, 40, 90), description = "Il deviendra la terreur des lacs… un jour." },
-	{ id = "CelestialManta", name = "Raie Manta Céleste", rarity = "Legendary", value = 40000, income = 1200, weight = { 50, 200 }, size = 4.8, color = c(60, 60, 140), description = "Des étoiles brillent sur son dos." },
+	{ id = "BabyKraken", name = "Kraken Bébé", rarity = "Legendary", value = 30000, income = 36, weight = { 20, 80 }, size = 4.2, color = c(140, 40, 90), description = "Il deviendra la terreur des lacs… un jour." },
+	{ id = "CelestialManta", name = "Raie Manta Céleste", rarity = "Legendary", value = 40000, income = 48, weight = { 50, 200 }, size = 4.8, color = c(60, 60, 140), description = "Des étoiles brillent sur son dos." },
 	-- Bassin de lave (pool = "Lava") : ne se pêchent que là, et remplacent les espèces du lac de leur rareté
-	{ id = "EmberFish", name = "Poisson-Braise", rarity = "Rare", value = 800, income = 40, weight = { 0.5, 2 }, size = 2.2, color = c(255, 110, 30), pool = "Lava", description = "Ses écailles rougeoient comme des charbons." },
-	{ id = "MagmaSalamander", name = "Salamandre de Magma", rarity = "Epic", value = 5500, income = 210, weight = { 2, 8 }, size = 3, color = c(230, 60, 20), pool = "Lava", description = "Elle nage dans la lave comme dans un bain tiède." },
-	{ id = "LavaDragon", name = "Dragon de Lave", rarity = "Legendary", value = 50000, income = 1500, weight = { 40, 160 }, size = 4.6, color = c(200, 40, 10), pool = "Lava", description = "Il dort sous la croûte du bassin depuis mille ans." },
+	{ id = "EmberFish", name = "Poisson-Braise", rarity = "Rare", value = 800, income = 5, weight = { 0.5, 2 }, size = 2.2, color = c(255, 110, 30), pool = "Lava", description = "Ses écailles rougeoient comme des charbons." },
+	{ id = "MagmaSalamander", name = "Salamandre de Magma", rarity = "Epic", value = 5500, income = 14, weight = { 2, 8 }, size = 3, color = c(230, 60, 20), pool = "Lava", description = "Elle nage dans la lave comme dans un bain tiède." },
+	{ id = "LavaDragon", name = "Dragon de Lave", rarity = "Legendary", value = 50000, income = 60, weight = { 40, 160 }, size = 4.6, color = c(200, 40, 10), pool = "Lava", description = "Il dort sous la croûte du bassin depuis mille ans." },
 	-- Mythique
-	{ id = "PearlLeviathan", name = "Léviathan de Nacre", rarity = "Mythic", value = 200000, income = 5000, weight = { 300, 1200 }, size = 6, color = c(240, 230, 255), description = "Ses écailles sont faites de nacre pure." },
+	{ id = "PearlLeviathan", name = "Léviathan de Nacre", rarity = "Mythic", value = 200000, income = 125, weight = { 300, 1200 }, size = 6, color = c(240, 230, 255), description = "Ses écailles sont faites de nacre pure." },
 }
 GameConfig.FishById = {}
 for _, species in GameConfig.Fish do
@@ -89,12 +89,12 @@ end
 -- Couleurs des maquettes (references/figma/01-systeme-composants.png).
 GameConfig.Rods = {
 	{ id = "Bamboo", name = "Canne en Bambou", short = "Bambou", price = 0, luck = 1, speed = 1, color = c(0xE9, 0xC4, 0x6A), color2 = c(0x8A, 0x5A, 0x2B), glow = c(255, 255, 255) },
-	{ id = "Willow", name = "Canne de Saule", short = "Saule", price = 750, luck = 1.3, speed = 0.9, color = c(0xB9, 0xE0, 0x7A), color2 = c(0x5F, 0xAE, 0x3A), glow = c(0xB8, 0xFF, 0x7A) },
+	{ id = "Willow", name = "Canne de Saule", short = "Saule", price = 500, luck = 1.3, speed = 0.9, color = c(0xB9, 0xE0, 0x7A), color2 = c(0x5F, 0xAE, 0x3A), glow = c(0xB8, 0xFF, 0x7A) },
 	{ id = "Ocean", name = "Canne Océan", short = "Océan", price = 6000, luck = 1.8, speed = 0.8, color = c(0x2F, 0xE0, 0xD0), color2 = c(0xFF, 0x9E, 0xC4), glow = c(0x39, 0xF2, 0xE5) },
-	{ id = "Neon", name = "Canne Néon", short = "Néon", price = 40000, luck = 2.5, speed = 0.7, color = c(0x7A, 0x2B, 0xE0), color2 = c(0x2F, 0xF3, 0xFF), glow = c(0xC8, 0x6B, 0xFF) },
-	{ id = "Lava", name = "Canne de Lave", short = "Lave", price = 250000, luck = 3.5, speed = 0.6, color = c(0x2B, 0x1A, 0x1A), color2 = c(0xFF, 0x7A, 0x1A), glow = c(0xFF, 0x9A, 0x20) },
-	{ id = "Aurora", name = "Canne Aurore", short = "Aurore", price = 1500000, luck = 5, speed = 0.5, color = c(0xBF, 0xF7, 0xFF), color2 = c(0x6C, 0xFF, 0xB0), glow = c(0x7C, 0xFF, 0xE0) },
-	{ id = "Celestial", name = "Canne Céleste", short = "Céleste", price = 10000000, luck = 8, speed = 0.4, color = c(255, 255, 255), color2 = c(0xFF, 0x9A, 0xD5), glow = c(0xFF, 0x8F, 0xD8) },
+	{ id = "Neon", name = "Canne Néon", short = "Néon", price = 60000, luck = 2.5, speed = 0.7, color = c(0x7A, 0x2B, 0xE0), color2 = c(0x2F, 0xF3, 0xFF), glow = c(0xC8, 0x6B, 0xFF) },
+	{ id = "Lava", name = "Canne de Lave", short = "Lave", price = 600000, luck = 3.5, speed = 0.6, color = c(0x2B, 0x1A, 0x1A), color2 = c(0xFF, 0x7A, 0x1A), glow = c(0xFF, 0x9A, 0x20) },
+	{ id = "Aurora", name = "Canne Aurore", short = "Aurore", price = 6000000, luck = 5, speed = 0.5, color = c(0xBF, 0xF7, 0xFF), color2 = c(0x6C, 0xFF, 0xB0), glow = c(0x7C, 0xFF, 0xE0) },
+	{ id = "Celestial", name = "Canne Céleste", short = "Céleste", price = 60000000, luck = 8, speed = 0.4, color = c(255, 255, 255), color2 = c(0xFF, 0x9A, 0xD5), glow = c(0xFF, 0x8F, 0xD8) },
 }
 GameConfig.RodsById = {}
 for order, rod in GameConfig.Rods do
@@ -158,13 +158,13 @@ GameConfig.Aquarium = {
 	SlotScale = { Common = 1, Uncommon = 1.1, Rare = 1.35, Epic = 1.5, Legendary = 1.8, Mythic = 2.2 },
 	Levels = {
 		{ capacity = 10, income = 1, price = 0, tank = Vector3.new(14, 8, 8), decor = { "Sand", "Rocks", "Weeds" } },
-		{ capacity = 15, income = 1.25, price = 500, tank = Vector3.new(17, 8.5, 9), decor = { "Pebbles", "MoreWeeds" } },
+		{ capacity = 15, income = 1.25, price = 300, tank = Vector3.new(17, 8.5, 9), decor = { "Pebbles", "MoreWeeds" } },
 		{ capacity = 20, income = 1.5, price = 3000, tank = Vector3.new(20, 9, 10), decor = { "Corals" } },
-		{ capacity = 26, income = 2, price = 15000, tank = Vector3.new(23, 9.5, 11), decor = { "Arch" } },
-		{ capacity = 34, income = 2.5, price = 75000, tank = Vector3.new(26, 10, 12), decor = { "Wreck" } },
-		{ capacity = 44, income = 3, price = 300000, tank = Vector3.new(29, 11, 13), decor = { "GlowCorals" } },
-		{ capacity = 56, income = 4, price = 1500000, tank = Vector3.new(32, 12, 14), decor = { "Crystals" } },
-		{ capacity = 70, income = 5, price = 6000000, tank = Vector3.new(35, 13, 15), decor = { "Treasure" } },
+		{ capacity = 26, income = 2, price = 25000, tank = Vector3.new(23, 9.5, 11), decor = { "Arch" } },
+		{ capacity = 34, income = 2.5, price = 200000, tank = Vector3.new(26, 10, 12), decor = { "Wreck" } },
+		{ capacity = 44, income = 3, price = 1500000, tank = Vector3.new(29, 11, 13), decor = { "GlowCorals" } },
+		{ capacity = 56, income = 4, price = 10000000, tank = Vector3.new(32, 12, 14), decor = { "Crystals" } },
+		{ capacity = 70, income = 5, price = 50000000, tank = Vector3.new(35, 13, 15), decor = { "Treasure" } },
 	},
 }
 
