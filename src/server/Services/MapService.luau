@@ -164,46 +164,26 @@ local BASALT = Color3.fromRGB(52, 42, 42)
 local DARK_BASALT = Color3.fromRGB(28, 22, 24)
 local MAGMA = Color3.fromRGB(255, 95, 20)
 
--- Verrou du portail du volcan, vu par tous : grille de barreaux, voile sombre, cadenas, panneau « Canne de Lave requise »
--- et une paroi invisible. Le client d'un joueur qui a la canne le masque et rend la paroi traversable (Controllers/Portal) ;
--- la téléportation reste vérifiée par le serveur.
-local function buildLock(model: Model, center: CFrame, rodName: string)
-	local lock = Instance.new("Model")
-	lock.Name = "Lock"
-	local R = Map.PortalRadius
-	local iron = Color3.fromRGB(45, 42, 48)
-	P.part({ Name = "Veil", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, R * 2, R * 2), CFrame = center * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, math.rad(90), 0),
-		Color = Color3.fromRGB(40, 12, 8), Transparency = 0.35, CanCollide = false, CanQuery = false, CastShadow = false, Parent = lock })
-	for x = -R + 1.2, R - 1.2, 1.7 do
-		local h = 2 * math.sqrt(R * R - x * x) - 0.6
-		P.part({ Name = "Bar", Size = Vector3.new(0.45, h, 0.45), CFrame = center * CFrame.new(x, 0, -0.7), Color = iron, Material = Enum.Material.Metal,
-			CanCollide = false, Parent = lock })
+-- Tube arrondi en anneau (tore) : segments cylindriques le long du cercle, une boule à chaque jointure pour un tube lisse.
+local function torus(name: string, center: CFrame, radius: number, thickness: number, n: number, props, parent: Instance)
+	local length = 2 * radius * math.sin(math.pi / n)
+	for k = 0, n - 1 do
+		local cf = center * CFrame.Angles(0, 0, k / n * math.pi * 2) * CFrame.new(0, radius, 0)
+		local seg = P.part({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(length, thickness, thickness), CFrame = cf * CFrame.Angles(0, 0, math.pi / n) })
+		local joint = P.part({ Name = name, Shape = Enum.PartType.Ball, Size = Vector3.new(thickness, thickness, thickness), CFrame = cf })
+		for _, part in { seg, joint } do
+			for key, value in props do
+				(part :: any)[key] = value
+			end
+			part.Parent = parent
+		end
 	end
-	for _, y in { -R * 0.45, R * 0.45 } do
-		local w = 2 * math.sqrt(R * R - y * y) - 0.6
-		P.part({ Name = "Bar", Size = Vector3.new(w, 0.45, 0.45), CFrame = center * CFrame.new(0, y, -0.9), Color = iron, Material = Enum.Material.Metal,
-			CanCollide = false, Parent = lock })
-	end
-	-- cadenas : corps doré et anse
-	local body = P.part({ Name = "Padlock", Size = Vector3.new(2.4, 2, 0.9), CFrame = center * CFrame.new(0, -0.6, -1.4), Color = Color3.fromRGB(255, 196, 60),
-		Material = Enum.Material.Metal, Reflectance = 0.2, CanCollide = false, Parent = lock })
-	for _, x in { -0.75, 0.75 } do
-		P.part({ Name = "Shackle", Size = Vector3.new(0.35, 1.4, 0.35), CFrame = center * CFrame.new(x, 0.9, -1.4), Color = Color3.fromRGB(200, 200, 210),
-			Material = Enum.Material.Metal, CanCollide = false, Parent = lock })
-	end
-	P.part({ Name = "Shackle", Size = Vector3.new(1.85, 0.35, 0.35), CFrame = center * CFrame.new(0, 1.6, -1.4), Color = Color3.fromRGB(200, 200, 210),
-		Material = Enum.Material.Metal, CanCollide = false, Parent = lock })
-	P.part({ Name = "Keyhole", Size = Vector3.new(0.4, 0.7, 0.1), CFrame = center * CFrame.new(0, -0.7, -1.88), Color = Color3.fromRGB(30, 20, 10), CanCollide = false,
-		Parent = lock })
-	P.label(body, "🔒 " .. rodName .. " requise", R + 7.5, 200, Color3.fromRGB(255, 160, 60), UDim2.new(22, 40, 1.6, 12)) -- au-dessus du nom du portail
-	-- paroi invisible : sans la canne on bute contre le portail (le client affiche alors le message)
-	P.part({ Name = "Barrier", Size = Vector3.new(R * 2, R * 2 + 2, 1), CFrame = center, Transparency = 1, CanQuery = false, Parent = lock })
-	lock.Parent = model
 end
 
--- Anneau de pierres levées, vortex (tourné par le client), particules aspirées vers le centre, lumière qui pulse,
--- son d'ambiance. Trigger = volume que le client surveille ; le serveur vérifie la distance au moment de traverser.
--- Portails du volcan : basalte, runes et vortex de magma, braises ; celui du village a un verrou (Canne de Lave).
+-- Portail : arche (pierres levées au lac et au village, tube de basalte lisse cerclé de magma pour le volcan), vortex
+-- (tourné par le client), particules aspirées vers le centre, lumière qui pulse, son d'ambiance. Trigger = volume que le
+-- client surveille ; le serveur vérifie la distance au moment de traverser. Portail à canne exigée (volcan, depuis le
+-- village) : une paroi invisible le ferme, le client l'ouvre pour lui seul s'il a la canne ; le serveur vérifie la canne.
 local function buildPortal(id: string, parent: Instance)
 	local info = Layout.Portals[id]
 	local model = Instance.new("Model")
@@ -214,7 +194,7 @@ local function buildPortal(id: string, parent: Instance)
 	local dest = info.dest
 	local volcanic = dest == "Volcano" or id == "Volcano"
 	local stone, darkStone = if volcanic then BASALT else STONE, if volcanic then DARK_BASALT else DARK_STONE
-	local stoneMaterial = if volcanic then Enum.Material.Basalt else Enum.Material.Slate
+	local stoneMaterial = if volcanic then Enum.Material.SmoothPlastic else Enum.Material.Slate
 	local tint = if volcanic then Color3.fromRGB(255, 120, 30) elseif id == "Hub" then Color3.fromRGB(60, 220, 255) else Color3.fromRGB(255, 170, 80)
 	local tint2 = if volcanic then Color3.fromRGB(255, 50, 10) elseif id == "Hub" then Color3.fromRGB(170, 90, 255) else Color3.fromRGB(80, 220, 255)
 	model:SetAttribute("Zone", info.zone)
@@ -222,34 +202,61 @@ local function buildPortal(id: string, parent: Instance)
 	-- socle à deux marches
 	P.cylinder("Step", base, 0.6, R * 3.4, darkStone, model, { Material = stoneMaterial })
 	P.cylinder("Step", base * CFrame.new(0, 0.6, 0), 0.6, R * 2.8, stone, model, { Material = stoneMaterial })
-	-- anneau de pierres, runes lumineuses une pierre sur trois
 	local rng = Random.new(#id * 7)
-	local n = 18
-	for k = 0, n - 1 do
-		local cf = center * CFrame.Angles(0, 0, k / n * math.pi * 2) * CFrame.new(0, R + 1.3, 0)
-		P.part({ Name = "Stone", Size = Vector3.new(2 * math.pi * (R + 1.3) / n + 0.5, 2.6 + rng:NextNumber(-0.2, 0.5), 3 + rng:NextNumber(-0.3, 0.3)),
-			CFrame = cf * CFrame.Angles(rng:NextNumber(-0.05, 0.05), 0, rng:NextNumber(-0.06, 0.06)),
-			Color = stone:Lerp(darkStone, rng:NextNumber()), Material = stoneMaterial, Parent = model })
-		if k % 3 == 0 then
-			for _, z in { -1.6, 1.6 } do
-				local rune = P.part({ Name = "Rune", Size = Vector3.new(0.9, 0.9, 0.1), CFrame = cf * CFrame.new(0, 0, z) * CFrame.Angles(0, 0, math.rad(45)),
-					Color = tint, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
-				rune:SetAttribute("Pulse", true)
+	if volcanic then
+		-- arche lisse : gros tube de basalte, liseré de magma à l'intérieur et sur les deux faces
+		local glow = { Material = Enum.Material.Neon, Color = MAGMA, CanCollide = false, CastShadow = false }
+		local rock = Color3.fromRGB(92, 58, 52)
+		torus("Arch", center, R + 1.6, 3.2, 48, { Color = rock, Material = Enum.Material.SmoothPlastic }, model)
+		torus("Rim", center, R + 0.1, 0.7, 48, glow, model)
+		for _, z in { -1.62, 1.62 } do -- posé sur les faces du tube, pas enfoncé dedans
+			torus("Rim", center * CFrame.new(0, 0, z), R + 1.6, 0.5, 48, glow, model)
+		end
+		for _, part in model:GetChildren() do
+			if part.Name == "Rim" then
+				part:SetAttribute("Pulse", true)
 			end
 		end
-	end
-	-- pierres dressées de part et d'autre
-	for _, x in { -1, 1 } do
-		P.part({ Name = "Menhir", Size = Vector3.new(2.2, 7 + rng:NextNumber(0, 2), 2), CFrame = base * CFrame.new(x * (R + 5.5), 4, 1) * CFrame.Angles(0, 0, x * -0.08),
-			Color = darkStone, Material = stoneMaterial, Parent = model })
-		-- grappe de cristaux lumineux au pied de la pierre
-		local crystals = P.placeMesh("Crystals", base * CFrame.new(x * (R + 3.4), 0, -1.5) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), 1.5, {}, model)
-		if crystals then
-			for _, d in crystals:GetDescendants() do
-				if d:IsA("BasePart") then
-					d.Color = tint
-					d.Material = Enum.Material.Neon
-					d.CanCollide = false
+		-- deux rochers arrondis au pied de l'arche, coiffés d'une braise qui pulse
+		for _, x in { -1, 1 } do
+			local foot = base * CFrame.new(x * (R + 3.6), 1.2, 0.5)
+			P.part({ Name = "Boulder", Shape = Enum.PartType.Ball, Size = Vector3.new(4.4, 4.4, 4.4), CFrame = foot, Color = rock:Lerp(DARK_BASALT, 0.3),
+				Material = Enum.Material.SmoothPlastic, Parent = model })
+			P.part({ Name = "Boulder", Shape = Enum.PartType.Ball, Size = Vector3.new(2.6, 2.6, 2.6), CFrame = foot * CFrame.new(x * 1.9, -0.6, -1.2),
+				Color = rock, Material = Enum.Material.SmoothPlastic, Parent = model })
+			local ember = P.part({ Name = "Ember", Shape = Enum.PartType.Ball, Size = Vector3.new(1.3, 1.3, 1.3), CFrame = foot * CFrame.new(0, 2.3, 0),
+				Color = MAGMA, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+			ember:SetAttribute("Pulse", true)
+		end
+	else
+		-- anneau de pierres, runes lumineuses une pierre sur trois
+		local n = 18
+		for k = 0, n - 1 do
+			local cf = center * CFrame.Angles(0, 0, k / n * math.pi * 2) * CFrame.new(0, R + 1.3, 0)
+			P.part({ Name = "Stone", Size = Vector3.new(2 * math.pi * (R + 1.3) / n + 0.5, 2.6 + rng:NextNumber(-0.2, 0.5), 3 + rng:NextNumber(-0.3, 0.3)),
+				CFrame = cf * CFrame.Angles(rng:NextNumber(-0.05, 0.05), 0, rng:NextNumber(-0.06, 0.06)),
+				Color = stone:Lerp(darkStone, rng:NextNumber()), Material = stoneMaterial, Parent = model })
+			if k % 3 == 0 then
+				for _, z in { -1.6, 1.6 } do
+					local rune = P.part({ Name = "Rune", Size = Vector3.new(0.9, 0.9, 0.1), CFrame = cf * CFrame.new(0, 0, z) * CFrame.Angles(0, 0, math.rad(45)),
+						Color = tint, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+					rune:SetAttribute("Pulse", true)
+				end
+			end
+		end
+		-- pierres dressées de part et d'autre
+		for _, x in { -1, 1 } do
+			P.part({ Name = "Menhir", Size = Vector3.new(2.2, 7 + rng:NextNumber(0, 2), 2), CFrame = base * CFrame.new(x * (R + 5.5), 4, 1) * CFrame.Angles(0, 0, x * -0.08),
+				Color = darkStone, Material = stoneMaterial, Parent = model })
+			-- grappe de cristaux lumineux au pied de la pierre
+			local crystals = P.placeMesh("Crystals", base * CFrame.new(x * (R + 3.4), 0, -1.5) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), 1.5, {}, model)
+			if crystals then
+				for _, d in crystals:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.Color = tint
+						d.Material = Enum.Material.Neon
+						d.CanCollide = false
+					end
 				end
 			end
 		end
@@ -351,7 +358,8 @@ local function buildPortal(id: string, parent: Instance)
 		embers.Parent = vortex
 	end
 	if info.rod then
-		buildLock(model, center, GameConfig.RodsById[info.rod].name)
+		-- paroi invisible : sans la canne on bute contre le portail (le client affiche le message et l'ouvre pour qui a la canne)
+		P.part({ Name = "Barrier", Size = Vector3.new(R * 2 + 1, R * 2 + 2, 1), CFrame = center, Transparency = 1, CanQuery = false, Parent = model })
 	end
 	model.Parent = parent
 	return model

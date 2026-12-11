@@ -1,7 +1,7 @@
 -- Portails côté client : animation (vortex qui tourne, runes et lumière qui pulsent) et traversée.
 -- Traversée : le joueur entre dans le vortex -> FOV 70 → 100 + souffle, flash, fondu au noir, le serveur téléporte
 -- (remote Portal : distance, canne exigée et délai vérifiés), puis fondu de retour, FOV normal, éclaboussure et son à l'arrivée.
--- Portail du volcan : verrouillé (grille, cadenas) pour qui n'a pas la Canne de Lave ; le toucher affiche un message.
+-- Portail du volcan : fermé pour qui n'a pas la Canne de Lave ; le toucher affiche un message.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -81,39 +81,20 @@ end)
 
 ---------------------------------------------------------------- Verrou du volcan
 
--- Portail à canne exigée (HubVolcano) : sans la canne, grille, cadenas et paroi restent (construits par le serveur) ;
--- avec, le client les masque et rend la paroi traversable pour lui seul. La téléportation reste vérifiée par le serveur.
+-- Portail à canne exigée (HubVolcano) : une paroi invisible le ferme (MapService) ; le client la rend traversable pour
+-- lui seul s'il a la canne, sinon toucher le portail affiche un message. La téléportation reste vérifiée par le serveur.
 local function hasRodFor(id: string): boolean
 	local rod = Layout.Portals[id].rod
 	return rod == nil or (State.data ~= nil and GameConfig.hasRodAtLeast(State.data.Rods, rod))
-end
-
-local function applyLock(id: string)
-	local model = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("Portals") and workspace.Map.Portals:FindFirstChild(id)
-	local lock = model and model:FindFirstChild("Lock")
-	if not lock then
-		return
-	end
-	local open = hasRodFor(id)
-	for _, d in lock:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.LocalTransparencyModifier = if open then 1 else 0
-			if d.Name == "Barrier" then
-				d.CanCollide = not open
-			end
-		elseif d:IsA("BillboardGui") then
-			d.Enabled = not open
-		end
-	end
 end
 
 task.spawn(function()
 	local portals = workspace:WaitForChild("Map"):WaitForChild("Portals")
 	for id, info in Layout.Portals do
 		if info.rod then
-			portals:WaitForChild(id):WaitForChild("Lock")
+			local barrier = portals:WaitForChild(id):WaitForChild("Barrier")
 			State.watch(function()
-				applyLock(id)
+				barrier.CanCollide = not hasRodFor(id)
 			end)
 		end
 	end
