@@ -515,6 +515,23 @@ function FishModel.tint(rig, color: Color3)
 	end
 end
 
+-- Change la taille d'un rig déjà construit (factor : par rapport à sa taille actuelle).
+function FishModel.rescale(rig, factor: number)
+	rig.model:ScaleTo(rig.model:GetScale() * factor)
+	for i, rest in rig.rest do
+		rig.rest[i] = CFrame.new(rest.Position * factor) * rest.Rotation
+	end
+	for i, joint in rig.joints or {} do
+		rig.joints[i] = joint * factor
+	end
+	for _, b in rig.bones or {} do
+		for _, w in b.move do
+			w.amp *= factor
+		end
+	end
+	rig.length *= factor
+end
+
 -- Les méduses avancent dôme vers le haut ; les autres nez en avant.
 function FishModel.upright(rig): boolean
 	return rig.kind == "jelly" or rig.kind == "seahorse"

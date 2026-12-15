@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local AssetIds = require(Shared.AssetIds)
 local Creatures = require(Shared.Creatures)
+local FishSpacing = require(Shared.FishSpacing)
 local GameConfig = require(Shared.GameConfig)
 local NetConfig = require(Shared.Config.Net)
 local Format = require(Shared.Format)
@@ -51,6 +52,19 @@ return function()
 		assert(GameConfig.FishById[species], species .. " : créature 3D sans espèce")
 		assert(AssetIds.Models[name], name .. " : modèle absent d'AssetIds")
 	end
+
+	-- Espacement : un petit et un gros au même endroit finissent côte à côte, dans l'eau
+	local big, small = FishSpacing.body(Vector3.new(7, 6.5, 7)), FishSpacing.body(Vector3.new(1, 1.2, 2))
+	for _ = 1, 120 do
+		FishSpacing.separate({ big, small }, Vector3.new(7, 4, 4), 0.1)
+	end
+	local flat, tall = FishSpacing.overlap(big, small)
+	assert(flat < 0.05 or tall < 0.05, "deux poissons superposés doivent s'écarter")
+	local half = Vector3.new(5, 5, 5) -- 1 000 studs³ d'eau
+	assert(FishSpacing.fit({ 10, 20, 100 }, half) == math.huge, "bassin peu rempli : personne ne rétrécit")
+	local largest = FishSpacing.fit({ 10, 600, 600 }, half)
+	assert(largest > 10 and largest < 600, "bassin trop plein : seuls les gros rétrécissent")
+	assert(math.abs(small.pos.X) <= 6.5 and math.abs(small.pos.Z) <= 3.5, "un poisson écarté reste dans le bassin")
 
 	-- Cannes : prix, chance et vitesse croissants
 	for i = 2, #GameConfig.Rods do

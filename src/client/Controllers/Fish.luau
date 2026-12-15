@@ -1,6 +1,7 @@
 -- Poissons des aquariums, dessinés et animés côté client à partir de l'état publié (ReplicatedStorage.Plots) :
 --   - modèles de Shared.FishModel (une silhouette par famille), queue et nageoires qui ondulent ;
 --   - nage douce (bruit de Perlin) dans le volume du bassin, qui suit sa taille quand il grandit ;
+--   - ils se contournent au lieu de se traverser (Shared.FishSpacing) ; bassin trop plein : les plus gros rétrécissent ;
 --   - traînée légère pour les raretés Rare et plus ;
 --   - au plus MAX_ANIMATED poissons animés, les plus proches de la caméra.
 -- Agrandissement du bassin : le verre s'étire (Model:ScaleTo), éclaboussures, lumière et son.
@@ -12,12 +13,18 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local GameConfig = require(Shared.GameConfig)
 local FishModel = require(Shared.FishModel)
+local FishSpacing = require(Shared.FishSpacing)
 local Layout = require(Shared.Layout)
 local Tween = require(script.Parent.Tween)
 local VFX = require(script.Parent.VFX)
 
 local MAX_ANIMATED = 80
 local ANIMATE_DISTANCE = 200
+local RETURN_SPEED = 1.5 -- studs/s : retour vers sa trajectoire après avoir contourné un voisin
+local PUSH_SPEED = 5 -- studs/s : écart maximal devant un voisin
+local TURN_SPEED = 2.5 -- radians/s
+local MAX_PITCH = 0.35
+local SCALE_SPEED = 0.4 -- par seconde : rétrécit ou regrandit quand le bassin se remplit ou se vide
 
 local plotStates = ReplicatedStorage:WaitForChild("Plots", math.huge) -- créé après la construction de la carte (> 5 s) : pas d'alerte « Infinite yield »
 
@@ -64,12 +71,19 @@ local function addTrail(rig, rarity)
 	trail.Parent = rig.parts[1]
 end
 
--- Position de nage à l'instant t : bruit de Perlin dans le volume du bassin, loin des bords.
+-- Volume d'eau où nage le poisson : dimensions et centre du bassin.
+local function waterOf(plotIndex: number): (Vector3, CFrame)
+	local volume = Fish.volume[plotIndex]
+	if volume then
+		return volume.size, volume.center
+	end
+	local level = plotLevel[plotIndex] or 1
+	return GameConfig.Aquarium.Levels[level].tank, Layout.tank(plotIndex, level)
+end
+
+-- Position de nage souhaitée à l'instant t (repère du bassin) : bruit de Perlin dans le volume du bassin, loin des bords.
 local function swimPosition(info, t: number): Vector3
-	local level = plotLevel[info.plotIndex] or 1
-	local volume = Fish.volume[info.plotIndex]
-	local tank = if volume then volume.size else GameConfig.Aquarium.Levels[level].tank
-	local center = if volume then volume.center else Layout.tank(info.plotIndex, level)
+	local tank = waterOf(info.plotIndex)
 	local margin = info.length * 0.6 + 0.6
 	local hx, hy, hz = tank.X / 2 - margin, tank.Y / 2 - margin, tank.Z / 2 - margin
 	local s = info.seed
@@ -86,7 +100,7 @@ local function swimPosition(info, t: number): Vector3
 		x = x + (side - x) * aside
 		z = z + (-1 - z) * aside * 0.5 -- et un peu vers la vitre avant, pour dégager le fond
 	end
-	return (center * CFrame.new(x * math.max(hx, 0), y * math.max(hy, 0) * 0.8, z * math.max(hz, 0))).Position
+	return Vector3.new(x * math.max(hx, 0), y * math.max(hy, 0) * 0.8, z * math.max(hz, 0))
 end
 
 -- Trajet du plongeon : du dessus du bassin jusqu'à la position de nage, en accélérant, avec une petite cloche.
@@ -94,8 +108,63 @@ local function divePosition(info, k: number): Vector3
 	local level = plotLevel[info.plotIndex] or 1
 	local center = Layout.tank(info.plotIndex, level)
 	local from = (center * CFrame.new(0, GameConfig.Aquarium.Levels[level].tank.Y / 2 + 3.5, 0)).Position
-	local to = swimPosition(info, info.dive + DIVE_TIME)
+	local to = center * swimPosition(info, info.dive + DIVE_TIME)
 	return from:Lerp(to, k * k) + Vector3.new(0, math.sin(k * math.pi) * 1, 0)
+end
+
+local function diving(info, t: number): boolean
+	return info.dive ~= nil and (t - info.dive) / DIVE_TIME < 1
+end
+
+-- Nage des poissons d'un bassin : chacun suit sa trajectoire, puis ceux qui se touchent s'écartent.
+local function swim(list, t: number, dt: number)
+	local tank = waterOf(list[1].plotIndex)
+	local half = tank / 2 - Vector3.new(0.2, 0.6, 0.2)
+	local bodies, volumes = {}, {}
+	for i, info in list do
+		volumes[i] = info.size.X * info.size.Y * info.size.Z
+	end
+	local largest = FishSpacing.fit(volumes, half)
+	for i, info in list do
+		local scale = math.min((largest / volumes[i]) ^ (1 / 3), 1)
+		if math.abs(scale - info.scale) > 0.01 then
+			scale = info.scale + math.clamp(scale - info.scale, -SCALE_SPEED * dt, SCALE_SPEED * dt)
+			FishModel.rescale(info.rig, scale / info.scale)
+			FishSpacing.resize(info.body, info.size * scale)
+			info.length *= scale / info.scale
+			info.scale = scale
+		end
+		if diving(info, t) then
+			continue -- en plein plongeon (place)
+		end
+		local body = info.body
+		local target = swimPosition(info, t)
+		if not info.target then
+			local ahead = swimPosition(info, t + 0.3) - target
+			body.pos, body.yaw, info.velocity, info.target = target, math.atan2(-ahead.X, -ahead.Z), ahead / 0.3, target
+			info.shown = target
+		end
+		local drift, gap = target - info.target, info.target - body.pos -- avance de la trajectoire, écart à la trajectoire
+		body.pos += drift + (if gap.Magnitude > RETURN_SPEED * dt then gap.Unit * RETURN_SPEED * dt else gap)
+		info.target = target
+		table.insert(bodies, body)
+	end
+	FishSpacing.separate(bodies, half, PUSH_SPEED * dt)
+	for _, info in list do
+		if diving(info, t) then
+			continue
+		end
+		-- position affichée et nez : le vrai déplacement (écarts compris), lissé pour ne pas trembler contre un voisin
+		local body = info.body
+		local last = info.shown
+		info.shown = last:Lerp(body.pos, math.min(dt * 5, 1))
+		info.velocity = info.velocity:Lerp((info.shown - last) / dt, math.min(dt * 1.5, 1))
+		local v = info.velocity
+		if Vector2.new(v.X, v.Z).Magnitude > 0.1 then
+			local turn = (math.atan2(-v.X, -v.Z) - body.yaw + math.pi) % (2 * math.pi) - math.pi
+			body.yaw += math.clamp(turn * 2, -TURN_SPEED, TURN_SPEED) * dt -- de moins en moins vite en approchant du cap
+		end
+	end
 end
 
 local function place(info, t: number)
@@ -121,14 +190,12 @@ local function place(info, t: number)
 		end
 		info.dive = nil
 	end
-	local here = swimPosition(info, t)
-	local ahead = swimPosition(info, t + 0.3)
-	local dir = ahead - here
-	if info.upright then
-		dir = Vector3.new(dir.X, 0, dir.Z) -- méduses et hippocampes restent debout
-	end
-	local cf = if dir.Magnitude > 1e-3 then CFrame.lookAt(here, here + dir) else CFrame.new(here)
-	FishModel.pose(info.rig, cf, t + info.seed, 0.7 + math.min(dir.Magnitude / math.max(info.length, 0.5), 1.5))
+	local _, center = waterOf(info.plotIndex)
+	local v = info.velocity
+	-- méduses et hippocampes restent debout
+	local pitch = if info.upright then 0 else math.clamp(v.Y / math.max(Vector2.new(v.X, v.Z).Magnitude, 0.5), -MAX_PITCH, MAX_PITCH)
+	FishModel.pose(info.rig, center * CFrame.new(info.shown) * CFrame.Angles(0, info.body.yaw, 0) * CFrame.Angles(pitch, 0, 0), t + info.seed,
+		0.7 + math.min(v.Magnitude * 0.3 / math.max(info.length, 0.5), 1.5))
 end
 
 local function addFish(entry: Folder, plotIndex: number)
@@ -150,16 +217,20 @@ local function addFish(entry: Folder, plotIndex: number)
 	addTrail(rig, rarity)
 	local info = { rig = rig, plotIndex = plotIndex, seed = seed % 1000, length = length, upright = FishModel.upright(rig),
 		rainbow = rarity.rainbow, color = rarity.color, order = rarity.order }
+	FishModel.pose(rig, CFrame.identity, 0)
+	info.size, info.scale = rig.model:GetExtentsSize(), 1 -- vraie taille, et réduction due au bassin trop plein
+	info.body = FishSpacing.body(info.size)
 	local state = entry.Parent and entry.Parent.Parent
-	local diving = os.clock() < Fish.diveUntil and state and state:GetAttribute("OwnerUserId") == Players.LocalPlayer.UserId
-	if diving then
+	local dives = os.clock() < Fish.diveUntil and state and state:GetAttribute("OwnerUserId") == Players.LocalPlayer.UserId
+	if dives then
 		Fish.diveUntil = 0
 		info.dive = os.clock() + Fish.diveDelay
 	end
+	swim({ info }, os.clock(), 1 / 60)
 	place(info, os.clock())
 	rig.model.Parent = folder
 	fishes[entry] = info
-	if diving then
+	if dives then
 		Fish.arrived:Fire(info, plotIndex, species, entry)
 	else
 		-- arrivée : bulles
@@ -253,7 +324,8 @@ for _, state in plotStates:GetChildren() do
 end
 plotStates.ChildAdded:Connect(watchPlot)
 
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt)
+	dt = math.clamp(dt, 1 / 240, 0.1)
 	local camera = workspace.CurrentCamera.CFrame.Position
 	local t = os.clock()
 	local candidates = {}
@@ -267,10 +339,17 @@ RunService.RenderStepped:Connect(function()
 	table.sort(candidates, function(a, b)
 		return a.distance < b.distance
 	end)
-	for i, info in candidates do
-		if i > MAX_ANIMATED then
-			break
-		end
+	local tanks = {}
+	for i = 1, math.min(#candidates, MAX_ANIMATED) do
+		local info = candidates[i]
+		tanks[info.plotIndex] = tanks[info.plotIndex] or {}
+		table.insert(tanks[info.plotIndex], info)
+	end
+	for _, list in tanks do
+		swim(list, t, dt)
+	end
+	for i = 1, math.min(#candidates, MAX_ANIMATED) do
+		local info = candidates[i]
 		place(info, t)
 		if info.rainbow then
 			FishModel.tint(info.rig, Color3.fromHSV((t * 0.25 + info.seed / 1000) % 1, 0.6, 1))
