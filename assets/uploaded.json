@@ -113,5 +113,37 @@
 		"id": 74289322578482,
 		"section": "Animations",
 		"sha256": "dc1e1abae97bd1afd0641033e551b1e5710a59473463bfd5df296c656db1b1b9"
+	},
+	"PoissonClown": {
+		"id": 133931315606969,
+		"section": "Models"
+	},
+	"ChirurgienBleu": {
+		"id": 72817657268344,
+		"section": "Models"
+	},
+	"LanterneAbyssale": {
+		"id": 106914474729240,
+		"section": "Models"
+	},
+	"TortueVerte": {
+		"id": 122293263107941,
+		"section": "Models"
+	},
+	"RaieCristal": {
+		"id": 94386914929731,
+		"section": "Models"
+	},
+	"PoulpeVolcanique": {
+		"id": 132841658998330,
+		"section": "Models"
+	},
+	"MeduseAurore": {
+		"id": 129051116167166,
+		"section": "Models"
+	},
+	"DragonRecifs": {
+		"id": 90702987107303,
+		"section": "Models"
 	}
 }

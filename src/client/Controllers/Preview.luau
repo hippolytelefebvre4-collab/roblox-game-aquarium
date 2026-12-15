@@ -25,7 +25,8 @@ end
 
 -- Poisson de profil.
 -- spin : true = nage sur place (cartes), "turn" = tour complet (grande vue de la révélation).
-function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "turn")?, props)
+-- large : créature 3D cadrée en plus grand (affichage après la pêche) ; les menus gardent le cadrage normal.
+function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "turn")?, props, large: boolean?)
 	local species = GameConfig.FishById[speciesId]
 	local vp, camera = viewport(parent, props)
 	local rig = FishModel.build(species, 4)
@@ -39,6 +40,21 @@ function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "tur
 	local dist = fit / 2 / math.tan(math.rad(15)) / 0.75
 	local dir = if flat then Vector3.new(1, 1.1, 0).Unit else Vector3.new(1, 0.15, 0).Unit
 	camera.CFrame = CFrame.lookAt(dir * dist, Vector3.zero)
+	if large and rig.bones then
+		-- cadrage sur la forme réelle du cadre (les cartes sont plus larges que hautes), remplie à ~85 %
+		-- d'une vue qui déborde un peu du cadre prévu pour les anciens poissons
+		vp.AnchorPoint, vp.Position, vp.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1.2, 1.2)
+		local width = if spin == "turn" then math.max(extents.X, extents.Z) else extents.Z
+		local height = if flat then extents.X * 0.75 else extents.Y
+		local function frame()
+			local s = vp.AbsoluteSize
+			local aspect = if s.Y > 0 then s.X / s.Y else 1
+			local d = math.max(height, width / aspect) / 2 / math.tan(math.rad(15)) / 0.85 + extents.X / 2
+			camera.CFrame = CFrame.lookAt(dir * d, Vector3.zero)
+		end
+		frame()
+		vp:GetPropertyChangedSignal("AbsoluteSize"):Connect(frame)
+	end
 	if spin == "turn" then
 		Tween.every(vp, function(t)
 			FishModel.pose(rig, CFrame.Angles(0, angle + t * 1.4, math.sin(t * 1.5) * 0.1), t, 0.8)

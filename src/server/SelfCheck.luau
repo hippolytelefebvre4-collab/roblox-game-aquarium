@@ -4,6 +4,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local AssetIds = require(Shared.AssetIds)
+local Creatures = require(Shared.Creatures)
 local GameConfig = require(Shared.GameConfig)
 local NetConfig = require(Shared.Config.Net)
 local Format = require(Shared.Format)
@@ -42,6 +44,12 @@ return function()
 	assert(lake == 18, "18 espèces du lac prévues")
 	for id, n in expected do
 		assert(counts[id] == n, `{id} : {n} espèces prévues, {counts[id] or 0} trouvées`)
+	end
+
+	-- Créatures 3D : espèce connue et modèle téléversé
+	for species, name in Creatures.MODELS do
+		assert(GameConfig.FishById[species], species .. " : créature 3D sans espèce")
+		assert(AssetIds.Models[name], name .. " : modèle absent d'AssetIds")
 	end
 
 	-- Cannes : prix, chance et vitesse croissants

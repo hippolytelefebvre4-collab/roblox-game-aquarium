@@ -15,6 +15,7 @@ local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
 local Net = require(Shared.Net)
 local AssetIds = require(Shared.AssetIds)
+local Creatures = require(Shared.Creatures)
 local FishModel = require(Shared.FishModel)
 local RodModel = require(Shared.RodModel)
 local Hud = require(script.Parent.Hud)
@@ -646,7 +647,8 @@ end
 -- un tonneau, la queue qui bat fort, des gouttes qui tombent derrière lui.
 local function fishJump(speciesId: string, from: Vector3)
 	local species = GameConfig.FishById[speciesId]
-	local rig = FishModel.build(species, math.clamp(species.size, 1.5, 4))
+	-- créatures 3D : sautent en plus grand, les petites espèces (1,6 à 2,4 studs) ne se voyaient pas de loin
+	local rig = FishModel.build(species, if Creatures.MODELS[speciesId] then math.clamp(species.size * 2, 3.5, 5.5) else math.clamp(species.size, 1.5, 4))
 	rig.model.Parent = workspace
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local to = if hrp then hrp.Position + Vector3.new(0, 2.5, 0) + hrp.CFrame.LookVector * 3 else from + Vector3.new(0, 6, 0)

@@ -273,10 +273,7 @@ RunService.RenderStepped:Connect(function()
 		end
 		place(info, t)
 		if info.rainbow then
-			local color = Color3.fromHSV((t * 0.25 + info.seed / 1000) % 1, 0.6, 1)
-			for _, part in info.rig.skin do
-				part.Color = color
-			end
+			FishModel.tint(info.rig, Color3.fromHSV((t * 0.25 + info.seed / 1000) % 1, 0.6, 1))
 		end
 	end
 end)

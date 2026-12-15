@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Creatures = require(Shared.Creatures)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
 local Layout = require(Shared.Layout)
@@ -54,10 +55,10 @@ local function buildTank(i: number, level: number): Model
 		P.part({ Name = "Frame", Size = Vector3.new(rim[3], 0.4, rim[4]), Color = FRAME, Material = Enum.Material.Metal, CFrame = cf * CFrame.new(rim[1], half.Y, rim[2]), Parent = tank })
 	end
 	-- lumière bleutée qui sort du bassin + bande lumineuse sous le rebord
-	P.light(water, WATER_LIGHT, 18 + level * 2, 1.2) -- plus fort, le sable clair virait au blanc sous la lumière
+	P.light(water, WATER_LIGHT, 18 + level * 2, 0.15) -- discrète : plus fort, le bleu délavait les couleurs des créatures
 	local strip = P.part({ Name = "LightStrip", Size = Vector3.new(size.X - 0.6, 0.15, 0.3), Color = WATER_LIGHT, Material = Enum.Material.Neon,
 		CFrame = cf * CFrame.new(0, half.Y - 0.35, -half.Z + 0.35), CanCollide = false, Parent = tank })
-	P.light(strip, WATER_LIGHT, 10, 1, "SurfaceLight").Face = Enum.NormalId.Bottom
+	P.light(strip, WATER_LIGHT, 10, 0.3, "SurfaceLight").Face = Enum.NormalId.Bottom
 	-- quelques rochers au fond
 	local rng = Random.new(i)
 	for k = 1, 2 + level // 2 do
@@ -260,7 +261,48 @@ local function setFree(plot)
 	setTank(plot, 1)
 end
 
+-- Créatures 3D (Shared.Creatures) : chargées ensemble et rangées dans ReplicatedStorage, une par espèce, prêtes à cloner.
+-- Rend la main quand tout est chargé ou refusé : les clients dessinent leurs premiers poissons dès que Plots apparaît.
+local function loadCreatures()
+	local models = {}
+	local pending = 0
+	for species, name in Creatures.MODELS do
+		pending += 1
+		task.spawn(function()
+			models[species] = P.mesh(name)
+			pending -= 1
+		end)
+	end
+	while pending > 0 do
+		task.wait()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = Creatures.FOLDER
+	for species, model in models do
+		model.Name = species
+		for _, d in model:GetDescendants() do
+			if d:IsA("PackageLink") or d:IsA("AnimationController") or d.Name == "InitialPoses" then
+				d:Destroy()
+			elseif d:IsA("MeshPart") then
+				d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = false, false, false, false
+				if string.find(d.Name, "_Corps_") then
+					model.PrimaryPart = d -- poulpe : deux maillages, le corps passe avant les tentacules
+				end
+			elseif d:IsA("BasePart") then
+				-- poulpe : pièce invisible qui porte le squelette commun ; minuscule pour ne pas fausser la taille du modèle
+				d.Size = Vector3.one * 0.05
+				d.Transparency = 1
+				d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow = false, false, false, false
+			end
+		end
+		model.PrimaryPart.CanQuery = true -- le clic/survol ne vise que le corps
+		model.Parent = folder
+	end
+	folder.Parent = ReplicatedStorage
+end
+
 function AquariumService.build()
+	loadCreatures()
 	local folder = Instance.new("Folder")
 	folder.Name = "Plots"
 	local statesRoot = Instance.new("Folder")

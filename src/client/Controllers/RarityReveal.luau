@@ -266,7 +266,7 @@ local function presentation(result, rarity, fx, time: number): Frame
 	Tween.pop(ring, 0, 1.2)
 	local view = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(FX, FY), Size = UDim2.fromOffset(640, 430), BackgroundTransparency = 1 },
 		screen)
-	local vp = Preview.fish(view, result.species, "turn")
+	local vp = Preview.fish(view, result.species, "turn", nil, true)
 	if fx.orbit then
 		-- la caméra fait un tour complet autour du poisson (au centre du ViewportFrame)
 		local camera = vp.CurrentCamera :: Camera
@@ -360,7 +360,7 @@ local function fishCard(result, autoKeep: number?, x: number, y: number): (strin
 	table.insert(items, holder)
 	UIKit.fishCard(holder, { species = species, weight = result.weight, value = result.value, slots = GameConfig.slotsOf(species),
 		view = function(frame)
-			Preview.fish(frame, result.species, true)
+			Preview.fish(frame, result.species, true, nil, true)
 		end })
 	Tween.pop(holder, 0, 1.15)
 	UIKit.sound("reveal", 1, 0.7)

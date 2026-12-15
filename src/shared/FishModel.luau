@@ -4,7 +4,9 @@
 -- Un « rig » = des pièces ancrées et leur position de repos par rapport à un repère (nez vers -Z, dos vers +Y),
 -- pour une longueur donnée. FishModel.pose place tout le poisson en un seul BulkMoveTo et fait onduler queue,
 -- nageoires, tentacules ou bras. 8 à 16 pièces par poisson.
+-- Espèces de Shared.Creatures : maillage animé par un squelette à la place des pièces (gardées en repli).
 
+local Creatures = require(script.Parent.Creatures)
 local GameConfig = require(script.Parent.GameConfig)
 
 local FishModel = {}
@@ -453,16 +455,18 @@ end
 -- Construit le rig d'une espèce (table de GameConfig.Fish) pour une longueur donnée.
 function FishModel.build(species, length: number, name: string?)
 	local spec = SPECS[species.id] or { kind = "fish", w = 0.38, h = 0.5 }
-	local b = newBuilder(length, species.color)
-	KINDS[spec.kind](b, spec)
-	local rig = b.rig
-	local model = Instance.new("Model")
-	model.Name = name or species.id
-	for _, p in rig.parts do
-		p.Parent = model
+	local rig = Creatures.build(species.id, length)
+	if not rig then
+		local b = newBuilder(length, species.color)
+		KINDS[spec.kind](b, spec)
+		rig = b.rig
+		rig.model = Instance.new("Model")
+		for _, p in rig.parts do
+			p.Parent = rig.model
+		end
+		rig.model.PrimaryPart = rig.parts[1]
 	end
-	model.PrimaryPart = rig.parts[1]
-	rig.model = model
+	rig.model.Name = name or species.id
 	rig.kind = spec.kind
 
 	-- Rareté visible : brillance dès Rare, aura lumineuse et nageoires lumineuses dès Légendaire.
@@ -473,7 +477,7 @@ function FishModel.build(species, length: number, name: string?)
 			p.Reflectance = math.max(p.Reflectance, 0.08)
 		end
 	end
-	if order >= 5 then
+	if order >= 5 and not rig.bones then -- sur un maillage, l'aura délave la texture
 		local aura = Instance.new("PointLight")
 		aura.Name = "Aura"
 		aura.Color = rarity.color
@@ -488,6 +492,27 @@ function FishModel.build(species, length: number, name: string?)
 		end
 	end
 	return rig
+end
+
+-- Couleur de mutation (arc-en-ciel des Mythiques). La texture d'un maillage masque Color, et un script ne peut pas
+-- créer de SurfaceAppearance : Highlight translucide. shortcut: un Highlight ne se voit pas dans un ViewportFrame,
+-- passer à des textures par mutation le jour où une créature 3D en a une.
+function FishModel.tint(rig, color: Color3)
+	if rig.bones then
+		local highlight = rig.model:FindFirstChildOfClass("Highlight")
+		if not highlight then
+			highlight = Instance.new("Highlight")
+			highlight.FillTransparency = 0.55
+			highlight.OutlineTransparency = 1
+			highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+			highlight.Parent = rig.model
+		end
+		highlight.FillColor = color
+		return
+	end
+	for _, part in rig.skin do
+		part.Color = color
+	end
 end
 
 -- Les méduses avancent dôme vers le haut ; les autres nez en avant.
@@ -529,6 +554,9 @@ function FishModel.pose(rig, root: CFrame, t: number, speed: number?)
 		for i, p in rig.parts do
 			p.CFrame = cfBuffer[i]
 		end
+	end
+	if rig.bones then
+		Creatures.swim(rig, t)
 	end
 end
 
