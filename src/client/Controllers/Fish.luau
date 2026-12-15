@@ -1,7 +1,7 @@
 -- Poissons des aquariums, dessinés et animés côté client à partir de l'état publié (ReplicatedStorage.Plots) :
 --   - modèles de Shared.FishModel (une silhouette par famille), queue et nageoires qui ondulent ;
 --   - nage douce (bruit de Perlin) dans le volume du bassin, qui suit sa taille quand il grandit ;
---   - ils se contournent au lieu de se traverser (Shared.FishSpacing) ; bassin trop plein : les plus gros rétrécissent ;
+--   - ils se contournent, et contournent le décor, au lieu de se traverser (Shared.FishSpacing) ; bassin trop plein : les plus gros rétrécissent ;
 --   - traînée légère pour les raretés Rare et plus ;
 --   - au plus MAX_ANIMATED poissons animés, les plus proches de la caméra.
 -- Agrandissement du bassin : le verre s'étire (Model:ScaleTo), éclaboussures, lumière et son.
@@ -81,10 +81,35 @@ local function waterOf(plotIndex: number): (Vector3, CFrame)
 	return GameConfig.Aquarium.Levels[level].tank, Layout.tank(plotIndex, level)
 end
 
+-- Décor du bassin vu comme des obstacles. Relu chaque seconde : il change avec le niveau, s'étire et apparaît pièce par pièce.
+local decor = {} -- [plotIndex] = { at = os.clock(), list = obstacles }
+local function obstaclesOf(plotIndex: number)
+	local known = decor[plotIndex]
+	if known and os.clock() - known.at < 1 then
+		return known.list
+	end
+	local list = {}
+	local plots = workspace:FindFirstChild("Plots")
+	local plot = plots and plots:FindFirstChild("Plot" .. plotIndex)
+	local tank = plot and plot:FindFirstChild("Tank")
+	local _, center = waterOf(plotIndex)
+	for _, model in if tank then tank:GetChildren() else {} do
+		if model:IsA("Model") and model.Name ~= "Sand" then
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") then
+					table.insert(list, FishSpacing.obstacle(center:ToObjectSpace(part.CFrame), part.Size))
+				end
+			end
+		end
+	end
+	decor[plotIndex] = { at = os.clock(), list = list }
+	return list
+end
+
 -- Position de nage souhaitée à l'instant t (repère du bassin) : bruit de Perlin dans le volume du bassin, loin des bords.
 local function swimPosition(info, t: number): Vector3
 	local tank = waterOf(info.plotIndex)
-	local margin = info.length * 0.6 + 0.6
+	local margin = math.max(info.length * 0.6, info.body.a + info.body.w) + 0.6 -- les longs dépassent leur length
 	local hx, hy, hz = tank.X / 2 - margin, tank.Y / 2 - margin, tank.Z / 2 - margin
 	local s = info.seed
 	-- chaque poisson a son coin du bassin (suite à faible discrépance) autour duquel il erre : sans ça ils se regroupaient ;
@@ -124,7 +149,8 @@ local function swim(list, t: number, dt: number)
 	for i, info in list do
 		volumes[i] = info.size.X * info.size.Y * info.size.Z
 	end
-	local largest = FishSpacing.fit(volumes, half)
+	local obstacles = obstaclesOf(list[1].plotIndex)
+	local largest = FishSpacing.fit(volumes, half, obstacles)
 	for i, info in list do
 		local scale = math.min((largest / volumes[i]) ^ (1 / 3), 1)
 		if math.abs(scale - info.scale) > 0.01 then
@@ -149,7 +175,7 @@ local function swim(list, t: number, dt: number)
 		info.target = target
 		table.insert(bodies, body)
 	end
-	FishSpacing.separate(bodies, half, PUSH_SPEED * dt)
+	FishSpacing.separate(bodies, obstacles, half, PUSH_SPEED * dt)
 	for _, info in list do
 		if diving(info, t) then
 			continue
@@ -162,7 +188,8 @@ local function swim(list, t: number, dt: number)
 		local v = info.velocity
 		if Vector2.new(v.X, v.Z).Magnitude > 0.1 then
 			local turn = (math.atan2(-v.X, -v.Z) - body.yaw + math.pi) % (2 * math.pi) - math.pi
-			body.yaw += math.clamp(turn * 2, -TURN_SPEED, TURN_SPEED) * dt -- de moins en moins vite en approchant du cap
+			local limit = math.min(TURN_SPEED, PUSH_SPEED * 0.4 / math.max(body.a, 0.1)) -- un long tourne lentement : ses bouts balaieraient ses voisins
+			body.yaw += math.clamp(turn * 2, -limit, limit) * dt -- de moins en moins vite en approchant du cap
 		end
 	end
 end
@@ -218,6 +245,14 @@ local function addFish(entry: Folder, plotIndex: number)
 	local info = { rig = rig, plotIndex = plotIndex, seed = seed % 1000, length = length, upright = FishModel.upright(rig),
 		rainbow = rarity.rainbow, color = rarity.color, order = rarity.order }
 	FishModel.pose(rig, CFrame.identity, 0)
+	-- le repère des poissons en pièces est près de la tête : on le met au milieu, là où FishSpacing place le corps
+	local middle = rig.model:GetBoundingBox().Position
+	for i, rest in rig.rest do
+		rig.rest[i] = rest - middle
+	end
+	for i, joint in rig.joints or {} do
+		rig.joints[i] = joint - middle
+	end
 	info.size, info.scale = rig.model:GetExtentsSize(), 1 -- vraie taille, et réduction due au bassin trop plein
 	info.body = FishSpacing.body(info.size)
 	local state = entry.Parent and entry.Parent.Parent

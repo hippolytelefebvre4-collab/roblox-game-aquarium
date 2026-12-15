@@ -56,15 +56,22 @@ return function()
 	-- Espacement : un petit et un gros au même endroit finissent côte à côte, dans l'eau
 	local big, small = FishSpacing.body(Vector3.new(7, 6.5, 7)), FishSpacing.body(Vector3.new(1, 1.2, 2))
 	for _ = 1, 120 do
-		FishSpacing.separate({ big, small }, Vector3.new(7, 4, 4), 0.1)
+		FishSpacing.separate({ big, small }, {}, Vector3.new(7, 4, 4), 0.1)
 	end
 	local flat, tall = FishSpacing.overlap(big, small)
 	assert(flat < 0.05 or tall < 0.05, "deux poissons superposés doivent s'écarter")
-	local half = Vector3.new(5, 5, 5) -- 1 000 studs³ d'eau
-	assert(FishSpacing.fit({ 10, 20, 100 }, half) == math.huge, "bassin peu rempli : personne ne rétrécit")
-	local largest = FishSpacing.fit({ 10, 600, 600 }, half)
-	assert(largest > 10 and largest < 600, "bassin trop plein : seuls les gros rétrécissent")
 	assert(math.abs(small.pos.X) <= 6.5 and math.abs(small.pos.Z) <= 3.5, "un poisson écarté reste dans le bassin")
+	local coral = FishSpacing.obstacle(CFrame.new(0, -1, 3), Vector3.new(4, 6, 1.5)) -- contre la vitre du fond
+	small.pos = Vector3.new(0, -1, 3.4)
+	for _ = 1, 120 do
+		FishSpacing.separate({ small }, { coral }, Vector3.new(7, 4, 4), 0.1)
+	end
+	flat, tall = FishSpacing.overlap(small, coral)
+	assert(flat < 0.05 or tall < 0.05, "un poisson dans le décor doit en sortir")
+	local half = Vector3.new(5, 5, 5) -- 1 000 studs³ d'eau
+	assert(FishSpacing.fit({ 10, 20, 100 }, half, {}) == math.huge, "bassin peu rempli : personne ne rétrécit")
+	local largest = FishSpacing.fit({ 10, 600, 600 }, half, {})
+	assert(largest > 10 and largest < 600, "bassin trop plein : seuls les gros rétrécissent")
 
 	-- Cannes : prix, chance et vitesse croissants
 	for i = 2, #GameConfig.Rods do
