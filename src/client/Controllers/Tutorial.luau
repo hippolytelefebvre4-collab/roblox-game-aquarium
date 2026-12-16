@@ -56,10 +56,11 @@ local function waitUntil(fn: () -> boolean): boolean
 end
 
 local function advance(from: number)
-	Net.request("Tutorial", "next", from)
-	waitUntil(function()
-		return step() > from
-	end)
+	-- redemande tant que l'étape n'a pas avancé : un refus (deux étapes enchaînées trop vite) bloquait le tutoriel
+	while not skipped and step() <= from do
+		Net.request("Tutorial", "next", from)
+		task.wait(0.5)
+	end
 end
 
 ---------------------------------------------------------------- Flèche dans le monde
@@ -112,8 +113,9 @@ end
 
 ---------------------------------------------------------------- Bouton PASSER
 
-local skipButton = UIKit.button(UIKit.fx, { text = "PASSER", textSize = 28, color = "blue", size = UDim2.fromOffset(170, 60), anchor = Vector2.new(0, 1),
-	position = UDim2.new(0, 24, 1, -24), name = "SkipTutorial", onClick = function()
+-- à droite de l'objectif : en bas à gauche il était sous le joystick des téléphones
+local skipButton = UIKit.button(UIKit.hud, { text = "PASSER", textSize = 28, color = "blue", size = UDim2.fromOffset(170, 60), anchor = Vector2.new(0, 0),
+	position = UDim2.new(0.5, 420, 0, 60), name = "SkipTutorial", onClick = function()
 		skipped = true
 		pointAt(nil)
 		Net.request("Tutorial", "skip")
@@ -204,21 +206,24 @@ local function run()
 		end
 	end
 	if step() == 3 and not skipped then
-		fishingGuide("Lance ta ligne au bout du ponton", 4)
+		fishingGuide("Lance ta ligne au ponton", 4)
 	end
 	if step() == 4 and not skipped then
-		fishingGuide("Encore un ! Un gros poisson rôde…", 5)
+		fishingGuide("Encore un ! Un gros rôde…", 5)
 	end
 	if step() == 5 and not skipped then
 		local plot = ownPlot()
 		if waitUntil(function()
 			-- les deux prises du tutoriel (moins si l'une a été vendue)
 			local goal = math.clamp(Util.count(State.data.Inventory), 1, 2)
-			if zone() == "Lake" then
-				Hud.setObjective("Retourne au village par le portail", 0, 1)
+			if next(State.data.Inventory) == nil then -- les deux prises ont été vendues
+				Hud.setObjective("Pêche un poisson au lac", 0, 1)
+				pointAt(if zone() == "Lake" then Layout.dockEnd() + Vector3.new(0, 7, 0) else portalTop("Hub"))
+			elseif zone() == "Lake" then
+				Hud.setObjective("Rentre au village (portail)", 0, 1)
 				pointAt(portalTop("Lake"))
 			else
-				Hud.setObjective("Place tes poissons dans l'aquarium (Inventaire)", #State.data.Aquarium.Fish, goal)
+				Hud.setObjective("Place tes poissons (Inventaire)", #State.data.Aquarium.Fish, goal)
 				plot = plot or ownPlot()
 				pointAt(if plot then Layout.plotEntrance(plot).Position else nil)
 			end
@@ -235,10 +240,10 @@ local function run()
 		waitUntil(function()
 			local coins = State.data.Coins
 			if coins < rod.price then
-				Hud.setObjective("Gagne de quoi acheter la " .. rod.name, math.floor(coins), rod.price)
+				Hud.setObjective("Économise : " .. rod.name, math.floor(coins), rod.price)
 				pointAt(nil)
 			else
-				Hud.setObjective("Achète la " .. rod.name .. " (Cannes)", rod.price, rod.price)
+				Hud.setObjective("Achète la " .. rod.name, rod.price, rod.price)
 				pointAt(if zone() == "Hub" then pedestal else nil)
 			end
 			return Util.count(State.data.Rods) >= 2 and not RodShowcase.busy()

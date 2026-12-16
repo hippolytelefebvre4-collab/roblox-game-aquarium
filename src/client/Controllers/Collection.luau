@@ -24,7 +24,7 @@ UIKit.icon(progress.holder, "Fish", 76, { AnchorPoint = Vector2.new(0.5, 0.5), P
 local scroll = make("ScrollingFrame", { Name = "Grid", Position = UDim2.fromOffset(16, 96), Size = UDim2.new(1, -32, 1, -112), BackgroundTransparency = 1,
 	ScrollBarThickness = 12, ScrollBarImageColor3 = UIKit.hex(0xFFD84A), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	BorderSizePixel = 0, ScrollingDirection = Enum.ScrollingDirection.Y }, content)
-make("UIGridLayout", { CellSize = UDim2.fromOffset(220, 290), CellPadding = UDim2.fromOffset(28, 40), SortOrder = Enum.SortOrder.LayoutOrder,
+make("UIGridLayout", { CellSize = UDim2.fromOffset(220, 290), CellPadding = UDim2.fromOffset(24, 40), SortOrder = Enum.SortOrder.LayoutOrder,
 	HorizontalAlignment = Enum.HorizontalAlignment.Left }, scroll)
 make("UIPadding", { PaddingTop = UDim.new(0, 30), PaddingBottom = UDim.new(0, 20), PaddingLeft = UDim.new(0, 12) }, scroll)
 

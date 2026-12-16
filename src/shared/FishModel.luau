@@ -532,6 +532,18 @@ function FishModel.rescale(rig, factor: number)
 	rig.length *= factor
 end
 
+-- Met le repère du poisson (près de la tête pour ceux en pièces) au milieu de son corps.
+function FishModel.center(rig)
+	FishModel.pose(rig, CFrame.identity, 0)
+	local middle = rig.model:GetBoundingBox().Position
+	for i, rest in rig.rest do
+		rig.rest[i] = rest - middle
+	end
+	for i, joint in rig.joints or {} do
+		rig.joints[i] = joint - middle
+	end
+end
+
 -- Les méduses avancent dôme vers le haut ; les autres nez en avant.
 function FishModel.upright(rig): boolean
 	return rig.kind == "jelly" or rig.kind == "seahorse"

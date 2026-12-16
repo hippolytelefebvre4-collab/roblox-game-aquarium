@@ -19,6 +19,12 @@ jobs:
           curl -sSL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip
           unzip -q rojo.zip && rm rojo.zip
       - name: Construire et publier
-        run: ./rojo upload --api_key "$ROBLOX_API_KEY" --universe_id "${{ vars.UNIVERSE_ID }}" --asset_id "${{ vars.PLACE_ID }}"
+        # en cas d'échec, le message de Rojo est affiché sur la page du run
+        run: |
+          if ! ./rojo upload --api_key "$ROBLOX_API_KEY" --universe_id "${{ vars.UNIVERSE_ID }}" --asset_id "${{ vars.PLACE_ID }}" > upload.log 2>&1; then
+            cat upload.log
+            echo "::error::$(tail -n 5 upload.log | tr '\n' ' ')"
+            exit 1
+          fi
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}

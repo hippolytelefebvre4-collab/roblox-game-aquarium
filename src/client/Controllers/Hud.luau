@@ -54,7 +54,8 @@ local function markSeen(id: string)
 			end
 		end
 	end
-	if id == "Shop" or id == "Aquarium" then
+	local nextLevel = GameConfig.Aquarium.Levels[data.Aquarium.Level + 1]
+	if (id == "Shop" or id == "Aquarium") and nextLevel and nextLevel.price <= data.Coins then
 		seen.level = data.Aquarium.Level
 	end
 	refresh()
@@ -209,7 +210,8 @@ Tween.every(objIcon, function(t)
 end)
 UIKit.text(objBody, "OBJECTIF", 22, { title = true, Position = UDim2.fromOffset(136, 10), Size = UDim2.fromOffset(200, 24), TextXAlignment = Enum.TextXAlignment.Left,
 	gradient = { UIKit.hex(0xFFF08A), UIKit.hex(0xFFB22E) } })
-local objText = UIKit.text(objBody, "", 44, { title = true, Position = UDim2.fromOffset(136, 36), Size = UDim2.new(1, -330, 0, 50), TextXAlignment = Enum.TextXAlignment.Left,
+-- hauteur d'une seule ligne : plus haut, les longs objectifs passaient sur deux
+local objText = UIKit.text(objBody, "", 44, { title = true, Position = UDim2.fromOffset(136, 41), Size = UDim2.new(1, -330, 0, 38), TextXAlignment = Enum.TextXAlignment.Left,
 	TextScaled = true })
 make("UITextSizeConstraint", { MaxTextSize = 44 }, objText)
 local objPillBody = UIKit.pill(objBody, { size = UDim2.fromOffset(150, 56), position = UDim2.new(1, -172, 0, 22), radius = 28, stroke = 4, lip = 0 })
@@ -228,8 +230,11 @@ UIKit.corner(objGlint, FILL_H / 2)
 local objGlintGradient = make("UIGradient", { Rotation = 20, Offset = Vector2.new(-1.2, 0), Transparency = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.5, 0.2),
 	NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1) }) }, objGlint)
-local objCount = UIKit.text(objPillBody, "", 34, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+local objCount = UIKit.text(objPillBody, "", 34, { Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 1, -16), ZIndex = 3, TextScaled = true })
+make("UITextSizeConstraint", { MaxTextSize = 34 }, objCount) -- « 3 000 / 3 000 » débordait de la pastille
 local objFraction = 0
+
+local shown = true -- HUD affiché (Hud.setVisible)
 
 -- Affiche (ou masque avec nil) l'objectif : texte, avancement, total.
 local lastObjective = nil
@@ -250,7 +255,9 @@ function Hud.setObjective(text: string?, done: number?, total: number?)
 	lastObjective = text
 	objText.Text = Format.upper(text)
 	done, total = done or 0, total or 1
-	objCount.Text = Format.number(done) .. " / " .. Format.number(total) -- pièces : « 120 k / 250 k »
+	local countText = Format.number(done) .. " / " .. Format.number(total) -- pièces : « 120 k / 250 k »
+	local moved = countText ~= objCount.Text
+	objCount.Text = countText
 	local fraction = math.clamp(done / total, 0, 1)
 	Tween.play(objFill, 0.4, { Size = UDim2.fromOffset(math.max(fraction * FILL_W, FILL_H), FILL_H) }, Tween.Quad, Tween.Out)
 	objFill.Visible = done > 0
@@ -262,16 +269,21 @@ function Hud.setObjective(text: string?, done: number?, total: number?)
 	if isNew then
 		objective.Visible = true
 		objective.Position = UDim2.new(0.5, 0, 0, -160)
-		Tween.play(objective, 0.45, { Position = UDim2.new(0.5, 0, 0, 40) }, Tween.Back, Tween.Out)
-		UIKit.sound("tick", 1.2)
-	else
+		if shown then
+			Tween.play(objective, 0.45, { Position = UDim2.new(0.5, 0, 0, 40) }, Tween.Back, Tween.Out)
+			UIKit.sound("tick", 1.2)
+		end
+	elseif moved then
 		Tween.punch(objCount, 1.3, 0.3)
 	end
 end
 
 ---------------------------------------------------------------- Visibilité (mini-jeu, cinématiques)
 
-local shown = true
+function Hud.isVisible(): boolean
+	return shown
+end
+
 function Hud.setVisible(on: boolean)
 	if on == shown then
 		return

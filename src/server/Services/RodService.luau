@@ -80,11 +80,15 @@ Net.handle("EquipRod", function(player, rodId)
 	return { ok = true }
 end)
 
-Players.PlayerAdded:Connect(function(player)
+local function onPlayer(player: Player)
 	player.CharacterAdded:Connect(function()
 		task.wait(0.3) -- le sac est recréé après le personnage
 		RodService.giveRod(player)
 	end)
-end)
+end
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do -- arrivé avant le démarrage du service : il perdait sa canne en réapparaissant
+	onPlayer(player)
+end
 
 return RodService

@@ -25,12 +25,15 @@ end
 
 -- Poisson de profil.
 -- spin : true = nage sur place (cartes), "turn" = tour complet (grande vue de la révélation).
--- large : créature 3D cadrée en plus grand (affichage après la pêche) ; les menus gardent le cadrage normal.
+-- large : cadre qui déborde un peu (affichage après la pêche).
 function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "turn")?, props, large: boolean?)
 	local species = GameConfig.FishById[speciesId]
 	local vp, camera = viewport(parent, props)
 	local rig = FishModel.build(species, 4)
 	rig.model.Parent = vp
+	if not rig.bones then
+		FishModel.center(rig)
+	end
 	local angle = 0 -- de profil (le poisson est le long de Z, la caméra sur X)
 	FishModel.pose(rig, CFrame.Angles(0, angle, 0), 0)
 	-- cadrage sur la vraie taille (les serpents sont bien plus longs que hauts) : le plus grand côté remplit ~80 %
@@ -40,9 +43,9 @@ function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "tur
 	local dist = fit / 2 / math.tan(math.rad(15)) / 0.75
 	local dir = if flat then Vector3.new(1, 1.1, 0).Unit else Vector3.new(1, 0.15, 0).Unit
 	camera.CFrame = CFrame.lookAt(dir * dist, Vector3.zero)
-	if large and rig.bones then
-		-- cadrage sur la forme réelle du cadre (les cartes sont plus larges que hautes), remplie à ~85 %
-		-- d'une vue qui déborde un peu du cadre prévu pour les anciens poissons
+	if large or not rig.bones then
+		-- cadrage sur la forme réelle du cadre (les cartes sont plus larges que hautes), remplie à ~85 % ;
+		-- dans les menus, les créatures 3D gardent le cadrage ci-dessus
 		vp.AnchorPoint, vp.Position, vp.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1.2, 1.2)
 		local width = if spin == "turn" then math.max(extents.X, extents.Z) else extents.Z
 		local height = if flat then extents.X * 0.75 else extents.Y
@@ -79,6 +82,26 @@ function Preview.fish(parent: Instance, speciesId: string, spin: (boolean | "tur
 		end)
 	end
 	return vp, rig
+end
+
+-- Vrai bassin d'un niveau (modèles préparés par le serveur), vu de devant. Cadré pour le niveau frameLevel :
+-- deux vues au même cadrage montrent la différence de taille.
+function Preview.tank(parent: Instance, level: number, frameLevel: number)
+	local models = ReplicatedStorage:FindFirstChild("TankPreviews")
+	local source = models and models:FindFirstChild(tostring(level))
+	if not source then
+		return
+	end
+	local vp, camera = viewport(parent)
+	local tank = source:Clone()
+	tank:PivotTo(CFrame.identity) -- pivot : centre du dessous de l'eau, face avant vers -Z
+	tank.Parent = vp
+	local size = GameConfig.Aquarium.Levels[frameLevel].tank
+	local focus = Vector3.new(0, size.Y * 0.45, 0)
+	local dist = (size.Y / 2 + 1) / math.tan(math.rad(camera.FieldOfView / 2)) + size.Z / 2
+	Tween.every(vp, function(t)
+		camera.CFrame = CFrame.new(focus) * CFrame.Angles(0, math.pi + math.sin(t * 0.6) * 0.25, 0) * CFrame.Angles(math.rad(-8), 0, 0) * CFrame.new(0, 0, dist)
+	end)
 end
 
 -- Canne en diagonale (35°), centrée, cadrée sur sa vraie taille (boîte englobante + marge) : entière quelle que soit

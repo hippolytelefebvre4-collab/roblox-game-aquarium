@@ -2,14 +2,14 @@
 -- Chaque corps est une capsule couchée (vue de dessus) avec une hauteur, dans le repère du bassin :
 --   pos : position, yaw : cap (0 = nez vers -Z), w : demi-largeur, a : demi-longueur du segment central, h : demi-hauteur,
 --   mass : les légers s'écartent devant les lourds.
--- Un bassin rempli de géants n'a pas la place pour tous (2 krakens remplissent le niveau 1) : les plus gros rétrécissent (fit).
+-- Un géant trop grand pour son bassin est réduit (cap), et si tous n'ont pas la place, les plus gros rétrécissent (fit).
 
 local FishSpacing = {}
 
 local ITERATIONS = 4
 local MAX_TURN = 0.01 -- radians par itération
 local GAP = 0.1 -- eau laissée entre deux corps
-local FILL = 0.35 -- part de l'eau occupée par les corps au-delà de laquelle ils ne peuvent plus se contourner
+local FILL = 0.25 -- part de l'eau occupée par les corps au-delà de laquelle ils ne peuvent plus se contourner
 
 -- Change les dimensions d'un corps (largeur X, hauteur Y, longueur Z).
 function FishSpacing.resize(body, size: Vector3)
@@ -42,8 +42,14 @@ function FishSpacing.obstacle(cf: CFrame, size: Vector3)
 	return body
 end
 
+-- Échelle (1 au plus) à laquelle un poisson de dimensions size peut faire demi-tour et contourner le décor dans ce bassin :
+-- plus long que la profondeur (Z), il restait coincé en travers. Il grandit donc avec l'aquarium.
+function FishSpacing.cap(size: Vector3, tank: Vector3): number
+	return math.min(1, 0.55 * tank.Z / size.X, 0.7 * tank.Z / size.Z, 0.55 * tank.Y / size.Y)
+end
+
 -- Volume maximal d'un corps pour que tous tiennent dans l'eau (half : demi-dimensions) : seuls les plus gros sont touchés.
--- volumes : celui de chaque corps à sa vraie taille ; obstacles : décor, qui prend aussi de la place. math.huge si tout tient.
+-- volumes : celui de chaque corps (après cap) ; obstacles : décor, qui prend aussi de la place. math.huge si tout tient.
 function FishSpacing.fit(volumes: { number }, half: Vector3, obstacles): number
 	local water = half.X * half.Y * half.Z * 8
 	for _, o in obstacles do

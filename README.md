@@ -21,8 +21,6 @@ En jeu, **Maj + 1 à 6** force la rareté du prochain poisson (1 = Commun … 6 
 Dans la barre de commande : `workspace:SetAttribute("DevAutoFish", true)` ferre et tire tout seul.
 Vérifier les effets de prise et de canne, rareté par rareté : `docs/TEST-EFFETS.md`.
 
-ignoré en jeu publié). Remettre `1` avant de publier.
-
 ## Mise à jour automatique de la place
 
 Chaque push sur `main` ou sur une branche `claude/…` reconstruit le jeu et le **publie directement** sur ta place Roblox

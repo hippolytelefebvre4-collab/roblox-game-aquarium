@@ -54,7 +54,7 @@ end
 local scroll = make("ScrollingFrame", { Name = "Grid", Position = UDim2.fromOffset(16, 96), Size = UDim2.new(1, -32, 1, -228), BackgroundTransparency = 1,
 	ScrollBarThickness = 12, ScrollBarImageColor3 = UIKit.hex(0xFFD84A), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	BorderSizePixel = 0, ScrollingDirection = Enum.ScrollingDirection.Y }, content)
-make("UIGridLayout", { CellSize = UDim2.fromOffset(220, 290), CellPadding = UDim2.fromOffset(28, 40), SortOrder = Enum.SortOrder.LayoutOrder,
+make("UIGridLayout", { CellSize = UDim2.fromOffset(220, 290), CellPadding = UDim2.fromOffset(24, 40), SortOrder = Enum.SortOrder.LayoutOrder,
 	HorizontalAlignment = Enum.HorizontalAlignment.Left }, scroll)
 make("UIPadding", { PaddingTop = UDim.new(0, 30), PaddingBottom = UDim.new(0, 20), PaddingLeft = UDim.new(0, 6) }, scroll) -- la carte choisie grossit : sans marge son bord gauche était rogné
 local emptyLabel = UIKit.text(content, "Pas encore de poisson : va pêcher !", 44, { title = true, Position = UDim2.fromOffset(0, 300), Size = UDim2.new(1, 0, 0, 60),
@@ -169,7 +169,7 @@ local function select(uid: string?)
 	updateActions()
 end
 
-local function makeCard(uid: string, fish, placed: boolean, order: number)
+local function makeCard(uid: string, fish, placed: boolean, key: string)
 	local species = GameConfig.FishById[fish.Species]
 	local level = GameConfig.Aquarium.Levels[State.data.Aquarium.Level] or GameConfig.Aquarium.Levels[1]
 	local card = UIKit.fishCard(scroll, { species = species, weight = fish.Weight, value = Odds.value(fish), slots = GameConfig.slotsOf(species),
@@ -179,7 +179,7 @@ local function makeCard(uid: string, fish, placed: boolean, order: number)
 		end, onClick = function()
 			select(if selected == uid then nil else uid)
 		end })
-	card.holder.LayoutOrder = order
+	card.key = key
 	card.holder.Name = uid
 	if placed then
 		local tag = UIKit.panel(card.holder, { color = "blue", size = UDim2.fromOffset(150, 34), anchor = Vector2.new(0.5, 0.5), position = UDim2.new(0.5, 0, 1, -2),
@@ -188,10 +188,10 @@ local function makeCard(uid: string, fish, placed: boolean, order: number)
 		card.body.BackgroundTransparency = 0.25
 	end
 	cards[uid] = card
-	return card.holder
 end
 
--- Reconstruit la grille (à l'ouverture et quand l'inventaire change). cascade : cartes en pop une par une (0,04 s).
+-- Met la grille à jour (à l'ouverture et quand l'inventaire change) : seules les cartes nouvelles ou changées sont refaites
+-- (tout refaire figeait le jeu 0,7 s à chaque vente, sac plein). cascade : cartes en pop une par une (0,04 s).
 local lastKey = ""
 function refresh(cascade: boolean?)
 	local data = State.data
@@ -237,20 +237,31 @@ function refresh(cascade: boolean?)
 		return
 	end
 	lastKey = key
-	for _, card in cards do
-		card.holder:Destroy()
+	local function cardKey(uid: string): string
+		return data.Aquarium.Level .. (if placedSet[uid] then "*" else "") -- revenu affiché et étiquette AQUARIUM
 	end
-	table.clear(cards)
+	for uid, card in cards do
+		if not data.Inventory[uid] or card.key ~= cardKey(uid) then
+			card.holder:Destroy()
+			cards[uid] = nil
+		end
+	end
 	local list = {}
 	for i, uid in uids do
-		table.insert(list, makeCard(uid, data.Inventory[uid], placedSet[uid] == true, i))
+		if not cards[uid] then
+			makeCard(uid, data.Inventory[uid], placedSet[uid] == true, cardKey(uid))
+		end
+		cards[uid].holder.LayoutOrder = i
+		list[i] = cards[uid].holder
 	end
 	emptyLabel.Visible = #uids == 0
 	if cascade then
 		UIKit.cascade(list, 0.04)
 	end
-	if selected and cards[selected] then
-		cards[selected]:setSelected(true)
+	for uid, card in cards do
+		if card.selected ~= (uid == selected) then
+			card:setSelected(uid == selected)
+		end
 	end
 	updateActions()
 end

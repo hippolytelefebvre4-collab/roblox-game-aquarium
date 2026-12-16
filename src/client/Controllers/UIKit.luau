@@ -4,6 +4,7 @@
 -- Texte : blanc, contour encre (taille / 11), ombre dure décalée vers le bas (taille / 14).
 -- Relief : dégradé vertical, contour encre, rebord inférieur dur, reflet blanc 50 % en haut, ombre interne noire 22 % en bas.
 
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -593,8 +594,9 @@ function UIKit.fishCard(parent: Instance, opts)
 	local nameLabel = UIKit.text(body, species.name, 24, { Position = UDim2.fromOffset(6, 160), Size = UDim2.new(1, -12, 0, 28), TextScaled = true })
 	make("UITextSizeConstraint", { MaxTextSize = 24 }, nameLabel)
 	local slots = opts.slots or 1
-	UIKit.text(body, string.format("%s · %d place%s", Format.kg(opts.weight), slots, if slots > 1 then "s" else ""), 20,
-		{ Position = UDim2.fromOffset(0, 189), Size = UDim2.new(1, 0, 0, 24), color = Color3.fromRGB(205, 220, 255) })
+	local sizeLabel = UIKit.text(body, string.format("%s · %d place%s", Format.kg(opts.weight), slots, if slots > 1 then "s" else ""), 24,
+		{ Position = UDim2.fromOffset(6, 187), Size = UDim2.new(1, -12, 0, 28), color = Color3.fromRGB(205, 220, 255), TextScaled = true })
+	make("UITextSizeConstraint", { MaxTextSize = 24 }, sizeLabel)
 	if opts.income then
 		UIKit.text(body, "+" .. Format.rate(opts.income) .. " /s", 24, { Position = UDim2.fromOffset(0, 214), Size = UDim2.new(1, 0, 0, 28),
 			color = UIKit.IncomeGreen })
@@ -744,13 +746,25 @@ function UIKit.window(opts)
 	make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.5, 1) }, headerShine)
 	make("Frame", { Name = "Line", Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = UIKit.Ink, BorderSizePixel = 0, ZIndex = 3 }, body)
 	local icon = UIKit.icon(inner, opts.icon or "Shop", 180, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(60, 22), Rotation = -10, ZIndex = 30 })
+	local shift = 0
+	local layoutTitle
 	Tween.every(icon, function(t)
 		icon.Rotation = -10 + math.sin(t * 1.8) * 4
-		icon.Position = UDim2.fromOffset(60, 22 + math.sin(t * 2.4) * 4)
+		icon.Position = UDim2.fromOffset(60 + shift, 22 + math.sin(t * 2.4) * 4)
 	end)
 	local title = UIKit.text(header, opts.title, 68, { title = true, Position = UDim2.fromOffset(165, 14), Size = UDim2.new(1, -380, 0, 80),
 		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 })
 	local self = { holder = holder, body = body, scale = scale, header = header, title = title, icon = icon }
+	-- petits écrans : les boutons Roblox (en haut à gauche) recouvrent l'en-tête ; icône et titre passent à leur droite
+	function layoutTitle()
+		local free = GuiService.TopbarInset
+		local s = UIKit.scale * fit()
+		local at = holder.Position
+		local corner = UIKit.windows.AbsoluteSize * Vector2.new(at.X.Scale, at.Y.Scale) + Vector2.new(at.X.Offset, at.Y.Offset) * UIKit.scale
+			+ (Vector2.new(M.l, M.t) - Vector2.new(holder.Size.X.Offset, holder.Size.Y.Offset) / 2) * s
+		shift = if corner.Y < free.Max.Y and corner.X < free.Min.X then (free.Min.X - corner.X) / s + 40 else 0
+		title.Position = UDim2.fromOffset(165 + shift, 14)
+	end
 	-- change l'en-tête (couleur, titre, icône) : un onglet peut avoir sa propre couleur
 	function self:setHeader(color, text: string?, iconName: string?)
 		local cs = colorsOf(color)
@@ -818,6 +832,7 @@ function UIKit.window(opts)
 		Tween.play(dim, 0.2, { BackgroundTransparency = 0.45 })
 		Tween.play(blur, 0.2, { Size = 16 })
 		holder.Visible = true
+		layoutTitle()
 		holder.Rotation = -6
 		scale.Scale = 0
 		task.delay(if dim.BackgroundTransparency < 0.6 then 0 else 0.2, function()
@@ -885,7 +900,7 @@ end
 -- Fait apparaître une liste d'éléments en cascade (un toutes les 0,04 s, chacun en pop).
 function UIKit.cascade(items: { GuiObject }, step: number?)
 	for i, item in items do
-		Tween.pop(item, (i - 1) * (step or 0.04))
+		Tween.pop(item, math.min(i - 1, 15) * (step or 0.04)) -- plafonné : la 100e carte arrivait 4 s après
 	end
 end
 
@@ -921,11 +936,11 @@ function UIKit.beforeAfter(parent: Instance, opts)
 	local function box(color, x: number, bright: boolean)
 		local body, holder = UIKit.panel(frame, { color = color, size = UDim2.new(0, W, 1, 0), position = UDim2.new(0.5, x, 0, 0), anchor = Vector2.new(0.5, 0),
 			radius = 32, stroke = 6, lip = 10 })
-		local head = UIKit.text(body, "", 40, { title = true, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 46) })
-		local scene = make("Frame", { Name = "Scene", BackgroundColor3 = hex(0x0A1D5C), BackgroundTransparency = 0.35, Position = UDim2.fromOffset(24, 70),
-			Size = UDim2.new(1, -48, 0, 120), ClipsDescendants = true }, body)
+		local head = UIKit.text(body, "", 40, { title = true, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 46) })
+		local scene = make("Frame", { Name = "Scene", BackgroundColor3 = hex(0x0A1D5C), BackgroundTransparency = 0.35, Position = UDim2.fromOffset(24, 56),
+			Size = UDim2.new(1, -48, 0, 166), ClipsDescendants = true }, body)
 		UIKit.corner(scene, 20)
-		local list = make("Frame", { Name = "Lines", BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 204), Size = UDim2.new(1, -48, 1, -220) }, body)
+		local list = make("Frame", { Name = "Lines", BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 232), Size = UDim2.new(1, -48, 1, -240) }, body)
 		make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, list)
 		return { holder = holder, body = body, head = head, scene = scene, list = list, x = x, bright = bright }
 	end
@@ -1049,6 +1064,18 @@ end
 -- opts facultatif : { icon = "Rod", time = 3, buttons = { { text, color, onClick } } }
 local stack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 160), Size = UDim2.fromOffset(520, 600),
 	BackgroundTransparency = 1 }, UIKit.top)
+-- sous le bandeau d'événement s'il est là ; fenêtre ouverte : dans la partie libre de son en-tête
+local bannerOn = false
+local function placeStack()
+	stack.Position = UDim2.new(0.5, 0, 0, if current then 138 elseif bannerOn then 232 else 160)
+end
+UIKit.windowChanged.Event:Connect(placeStack)
+function UIKit.setBanner(on: boolean)
+	if on ~= bannerOn then
+		bannerOn = on
+		placeStack()
+	end
+end
 local notes = {}
 local KINDS = { info = "blue", success = "green", warning = "orange", reward = "orange", error = "red" }
 
@@ -1073,7 +1100,7 @@ function UIKit.notify(text: string, kind: string?, opts)
 		TextWrapped = true, TextScaled = true, TextXAlignment = Enum.TextXAlignment.Left })
 	if opts.buttons then
 		for i, b in opts.buttons do
-			UIKit.button(body, { text = b.text, color = b.color or "green", textSize = 24, size = UDim2.fromOffset(224, 56),
+			UIKit.button(body, { text = b.text, color = b.color or "green", textSize = 20, size = UDim2.fromOffset(224, 56),
 				position = UDim2.fromOffset(16 + (i - 1) * 238, 96), onClick = function()
 					b.onClick()
 				end })

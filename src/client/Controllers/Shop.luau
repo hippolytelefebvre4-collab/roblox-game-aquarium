@@ -70,7 +70,7 @@ local selectedRod = Rods[2]
 
 -- Panneau de gauche
 local left = make("Frame", { Name = "Detail", Position = UDim2.fromOffset(22, 20), Size = UDim2.new(0, 500, 1, -40), BackgroundTransparency = 1 }, rodsPage)
-local stage = make("Frame", { Name = "Stage", Size = UDim2.new(1, 0, 0, 300), BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 0.35, ClipsDescendants = true }, left)
+local stage = make("Frame", { Name = "Stage", Size = UDim2.new(1, 0, 0, 240), BackgroundColor3 = UIKit.Ink, BackgroundTransparency = 0.35, ClipsDescendants = true }, left)
 UIKit.corner(stage, 28)
 local stageView = make("Frame", { Name = "View", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, stage)
 -- Canne de Lave et mieux : elles ouvrent le volcan (portail du village) et ses poissons de lave
@@ -84,23 +84,23 @@ end
 local volcanoBadge, volcanoHolder = UIKit.panel(left, { color = "orange", size = UDim2.fromOffset(330, 48), anchor = Vector2.new(0, 0), position = UDim2.fromOffset(-10, -8),
 	radius = 18, stroke = 4, lip = 5, rotation = -4 })
 UIKit.text(volcanoBadge, string.format("🌋 OUVRE LE VOLCAN · %d ESPÈCES", lavaSpecies), 24, { title = true, Size = UDim2.fromScale(1, 1) })
-local nameLabel = UIKit.text(left, "", 54, { title = true, Position = UDim2.fromOffset(0, 312), Size = UDim2.new(1, 0, 0, 62), TextScaled = true })
+local nameLabel = UIKit.text(left, "", 54, { title = true, Position = UDim2.fromOffset(0, 252), Size = UDim2.new(1, 0, 0, 62), TextScaled = true })
 make("UITextSizeConstraint", { MaxTextSize = 54 }, nameLabel)
-local statRow = make("Frame", { Name = "Stats", Position = UDim2.fromOffset(0, 384), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1 }, left)
+local statRow = make("Frame", { Name = "Stats", Position = UDim2.fromOffset(0, 324), Size = UDim2.new(1, 0, 0, 62), BackgroundTransparency = 1 }, left)
 local luckBody = UIKit.panel(statRow, { color = "orange", size = UDim2.fromOffset(240, 56), radius = 22, stroke = 4, lip = 6 })
 local luckLabel = UIKit.text(luckBody, "", 28, { title = true, Size = UDim2.fromScale(1, 1) })
 local speedBody = UIKit.panel(statRow, { color = "blue", size = UDim2.fromOffset(240, 56), position = UDim2.fromOffset(260, 0), radius = 22, stroke = 4, lip = 6 })
 local speedLabel = UIKit.text(speedBody, "", 28, { title = true, Size = UDim2.fromScale(1, 1) })
-local oddsGrid = make("Frame", { Name = "Odds", Position = UDim2.fromOffset(0, 456), Size = UDim2.new(1, 0, 0, 132), BackgroundTransparency = 1 }, left)
-make("UIGridLayout", { CellSize = UDim2.fromOffset(245, 40), CellPadding = UDim2.fromOffset(10, 6), SortOrder = Enum.SortOrder.LayoutOrder }, oddsGrid)
+local oddsGrid = make("Frame", { Name = "Odds", Position = UDim2.fromOffset(0, 400), Size = UDim2.new(1, 0, 0, 180), BackgroundTransparency = 1 }, left)
+make("UIGridLayout", { CellSize = UDim2.fromOffset(160, 84), CellPadding = UDim2.fromOffset(10, 8), SortOrder = Enum.SortOrder.LayoutOrder }, oddsGrid)
 local oddsLabels = {}
 for i = 1, #GameConfig.Rarities do
 	local rarity = GameConfig.Rarities[i]
 	local cell = make("Frame", { BackgroundTransparency = 1, LayoutOrder = i }, oddsGrid)
-	UIKit.rarityTag(cell, rarity.id, 26, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5) })
-	oddsLabels[rarity.id] = UIKit.text(cell, "", 26, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(92, 32),
-		TextXAlignment = Enum.TextXAlignment.Right, TextScaled = true })
-	make("UITextSizeConstraint", { MaxTextSize = 26 }, oddsLabels[rarity.id])
+	-- étiquette au-dessus, chance dessous sur toute la largeur : côte à côte, les grands nombres étaient illisibles sur téléphone
+	UIKit.rarityTag(cell, rarity.id, 28, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0) })
+	oddsLabels[rarity.id] = UIKit.text(cell, "", 34, { Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 42), TextScaled = true })
+	make("UITextSizeConstraint", { MaxTextSize = 34 }, oddsLabels[rarity.id])
 end
 local mainButton
 
@@ -184,10 +184,10 @@ mainButton = UIKit.button(left, { text = "", textSize = 40, color = "green", siz
 	end })
 mainButton.icon = UIKit.icon(mainButton.body.Row, "Coin", 52, { LayoutOrder = 1, Visible = false })
 
-local currentStage = nil
+local currentStage, stageRod = nil, nil -- socle affiché et sa canne (Shop.open change selectedRod avant de passer ici)
 function selectRod(rod)
-	local changed = rod ~= selectedRod or currentStage == nil
-	selectedRod = rod
+	local changed = rod ~= stageRod
+	selectedRod, stageRod = rod, rod
 	for id, card in rodCards do
 		local on = id == rod.id
 		card.body.UIStroke.Color = if on then rod.glow else UIKit.Ink
@@ -244,7 +244,7 @@ end
 ---------------------------------------------------------------- Onglet AQUARIUM
 
 local aquaPage = page("Aquarium")
-local aquaCompare = UIKit.beforeAfter(aquaPage, { size = UDim2.new(1, -120, 0, 440), position = UDim2.fromOffset(60, 34), boxWidth = 470 })
+local aquaCompare = UIKit.beforeAfter(aquaPage, { size = UDim2.new(1, -120, 0, 460), position = UDim2.fromOffset(60, 20), boxWidth = 470 })
 local placesBar = UIKit.bar(aquaPage, { size = UDim2.fromOffset(760, 46), anchor = Vector2.new(0.5, 0), position = UDim2.new(0.5, 0, 0, 506), color = "aqua", radius = 23,
 	stroke = 5, textSize = 28 })
 local aquaBuy = UIKit.button(aquaPage, { text = "AMÉLIORER", textSize = 44, color = "green", size = UDim2.fromOffset(520, 96), anchor = Vector2.new(0.5, 1),
@@ -271,36 +271,10 @@ local buyPrice = UIKit.pill(aquaBuy.body, { size = UDim2.fromOffset(180, 50), an
 UIKit.coin(buyPrice, 52, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(10, 25) })
 local buyPriceLabel = UIKit.text(buyPrice, "", 30, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0) })
 
--- Petit bassin dessiné en 2D (taille selon le niveau) avec ses éléments.
-local function tankScene(level: number)
-	local def = Levels[level]
+-- Le vrai bassin de ce niveau, cadré comme le niveau frameLevel.
+local function tankScene(level: number, frameLevel: number)
 	return function(scene: Frame)
-		local w = 200 + (def.tank.X - 14) * 9
-		local tank = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(w, 84 + (def.tank.Y - 8) * 5),
-			BackgroundColor3 = UIKit.White }, scene)
-		UIKit.corner(tank, 8)
-		UIKit.stroke(tank, 4)
-		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(hex(0x7FD8FF), hex(0x1C6BE0)) }, tank)
-		local sand = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 14), BackgroundColor3 = hex(0xF2D28B),
-			BorderSizePixel = 0 }, tank)
-		UIKit.corner(sand, 6)
-		-- un élément par décor acquis jusqu'à ce niveau
-		local n = 0
-		for l = 1, level do
-			for _, d in Levels[l].decor do
-				n += 1
-				local color = ({ hex(0x5BE36B), hex(0x8A93A6), hex(0xFF6FA8), hex(0xB45CFF), hex(0x4DC9FF), hex(0xFFC93C) })[n % 6 + 1]
-				local blob = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new((n * 0.137) % 0.84 + 0.08, 0, 1, -8),
-					Size = UDim2.fromOffset(12 + (n % 3) * 4, 18 + (n % 4) * 8), BackgroundColor3 = color }, tank)
-				UIKit.corner(blob, 6)
-				make("UIStroke", { Thickness = 2, Color = UIKit.Ink }, blob)
-			end
-		end
-		local fish = UIKit.icon(tank, "Fish", 34, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.4, 0.4) })
-		Tween.every(fish, function(t)
-			fish.Position = UDim2.fromScale(0.5 + math.sin(t * 0.9) * 0.3, 0.4 + math.sin(t * 2) * 0.05)
-			fish.Rotation = math.cos(t * 0.9) * -6
-		end)
+		Preview.tank(scene, level, frameLevel)
 	end
 end
 
@@ -323,13 +297,13 @@ local function levelBox(level: number, isNext: boolean?)
 		end
 		table.insert(lines, { "Nouveau", "NOUVEAU : " .. Format.upper(table.concat(names, ", ")), true, wide = true })
 	end
-	return { title = if isNext then "APRÈS" else "AVANT", lines = lines, scene = tankScene(level) }
+	return { title = if isNext then "APRÈS" else "AVANT", lines = lines, scene = tankScene(level, if isNext then level else math.min(level + 1, #Levels)) }
 end
 
 -- Niveau maximum : la case APRÈS l'annonce au lieu de rester vide.
 local function maxBox(level: number)
 	return { title = "MAX", lines = { { "", "NIVEAU MAXIMUM ATTEINT !", true, wide = true }, { "", "TON AQUARIUM EST AU PLUS GRAND", false, wide = true } },
-		scene = tankScene(level) }
+		scene = tankScene(level, level) }
 end
 
 local function refreshAquarium(opening: boolean?)

@@ -345,7 +345,7 @@ make("UIStroke", { Thickness = 5, Color = UIKit.Ink }, diamond)
 -- bouton rond TIRER ! de 250 (#FFB15A -> #E5292F, contour 9) avec anneau qui pulse
 local fireRing = make("Frame", { Name = "FireRing", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -590, 1, -230), Size = UDim2.fromOffset(300, 300),
 	BackgroundTransparency = 1 }, gameRoot)
-UIKit.corner(fireRing, 150)
+UIKit.corner(fireRing, 200)
 local fireRingStroke = make("UIStroke", { Thickness = 7, Color = hex(0xFFB15A) }, fireRing)
 local fire = UIKit.button(gameRoot, { color = "fire", size = UDim2.fromOffset(250, 250), radius = 125, stroke = 9, lip = 12, text = "TIRER !", textSize = 72,
 	anchor = Vector2.new(0.5, 0.5), position = UDim2.new(1, -590, 1, -236), name = "Fire", onClick = function()
@@ -725,7 +725,7 @@ local function cast()
 		return
 	end
 	if not (Layout.onDock(hrp.Position) or Layout.onLava(hrp.Position)) then
-		UIKit.notify("Va au bout du ponton pour pêcher ! (Boutique > Aquarium > Ponton)", "warning")
+		UIKit.notify("Va sur le ponton du lac pour pêcher !", "warning")
 		return
 	end
 	state = "casting"

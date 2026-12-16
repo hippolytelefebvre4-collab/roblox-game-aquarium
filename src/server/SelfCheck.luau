@@ -72,6 +72,11 @@ return function()
 	assert(FishSpacing.fit({ 10, 20, 100 }, half, {}) == math.huge, "bassin peu rempli : personne ne rétrécit")
 	local largest = FishSpacing.fit({ 10, 600, 600 }, half, {})
 	assert(largest > 10 and largest < 600, "bassin trop plein : seuls les gros rétrécissent")
+	local first, last = GameConfig.Aquarium.Levels[1].tank, GameConfig.Aquarium.Levels[8].tank
+	local giant = Vector3.new(3.8, 4, 12.4)
+	assert(giant.Z * FishSpacing.cap(giant, first) < first.Z, "un géant doit pouvoir se retourner dans le plus petit bassin")
+	assert(FishSpacing.cap(giant, last) > FishSpacing.cap(giant, first), "un géant grandit avec l'aquarium")
+	assert(FishSpacing.cap(Vector3.new(1, 1.2, 2), first) == 1, "un petit poisson garde sa taille")
 
 	-- Cannes : prix, chance et vitesse croissants
 	for i = 2, #GameConfig.Rods do

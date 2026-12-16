@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage.Shared
 local Event = require(Shared.Event)
 local Format = require(Shared.Format)
 local GameConfig = require(Shared.GameConfig)
+local Hud = require(script.Parent.Hud)
 local Tween = require(script.Parent.Tween)
 local UIKit = require(script.Parent.UIKit)
 
@@ -72,7 +73,8 @@ RunService.Heartbeat:Connect(function(dt)
 		warned = true
 		UIKit.notify(E.Name .. " dans 1 minute ! Va au lac.", "warning")
 	end
-	banner.Visible = active
+	UIKit.setBanner(active and Hud.isVisible())
+	banner.Visible = active and Hud.isVisible() -- il recouvrait les tirs du mini-jeu et la carte de prise
 	if active then
 		label.Text = string.format("★ %s · CHANCE ×%d · %s", Format.upper(E.Name), E.Luck, clock(Event.remaining()))
 		if os.clock() >= nextStar then

@@ -313,6 +313,27 @@ function AquariumService.build()
 		setFree(plots[i])
 	end
 	folder.Parent = workspace
+	-- un bassin de chaque niveau pour la fenêtre AVANT > APRÈS de la boutique (Preview.tank)
+	local previews = Instance.new("Folder")
+	previews.Name = "TankPreviews"
+	for level in Levels do
+		local tank = buildTank(1, level)
+		tank.Name = tostring(level)
+		for _, d in tank:GetDescendants() do
+			if d:IsA("Light") or d:IsA("ParticleEmitter") or d.Name == "Glass" then
+				d:Destroy() -- invisibles dans un ViewportFrame ; les vitres y sont grises
+			else
+				if d.Name == "Water" then
+					d.Transparency = 0.75 -- deux faces vues l'une derrière l'autre
+				end
+				for _, tag in CollectionService:GetTags(d) do
+					CollectionService:RemoveTag(d, tag) -- le client animerait ces copies
+				end
+			end
+		end
+		tank.Parent = previews
+	end
+	previews.Parent = ReplicatedStorage
 end
 
 function AquariumService.get(player: Player)

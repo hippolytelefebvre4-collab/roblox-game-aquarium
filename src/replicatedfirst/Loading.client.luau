@@ -44,7 +44,7 @@ end
 text("Faire pousser un aquarium", 0.38, 64)
 text("Le lac de nuit", 0.38, 30, 64) -- collé sous le titre en pixels : en proportion, il le chevauchait sur téléphone
 local tip = text("Pêche au bout du ponton, puis place tes poissons dans ton aquarium !", 0.75, 20)
-local fish = text("🎣", 0.6, 48)
+local fish = text("🎣", 0.38, 48, -66) -- au-dessus du titre : à 0.6 elle recouvrait le sous-titre sur téléphone
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local tips = {

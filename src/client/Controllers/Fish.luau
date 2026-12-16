@@ -145,14 +145,15 @@ end
 local function swim(list, t: number, dt: number)
 	local tank = waterOf(list[1].plotIndex)
 	local half = tank / 2 - Vector3.new(0.2, 0.6, 0.2)
-	local bodies, volumes = {}, {}
+	local bodies, volumes, caps = {}, {}, {}
 	for i, info in list do
-		volumes[i] = info.size.X * info.size.Y * info.size.Z
+		caps[i] = FishSpacing.cap(info.size, tank)
+		volumes[i] = info.size.X * info.size.Y * info.size.Z * caps[i] ^ 3
 	end
 	local obstacles = obstaclesOf(list[1].plotIndex)
 	local largest = FishSpacing.fit(volumes, half, obstacles)
 	for i, info in list do
-		local scale = math.min((largest / volumes[i]) ^ (1 / 3), 1)
+		local scale = caps[i] * math.min((largest / volumes[i]) ^ (1 / 3), 1)
 		if math.abs(scale - info.scale) > 0.01 then
 			scale = info.scale + math.clamp(scale - info.scale, -SCALE_SPEED * dt, SCALE_SPEED * dt)
 			FishModel.rescale(info.rig, scale / info.scale)
@@ -244,15 +245,7 @@ local function addFish(entry: Folder, plotIndex: number)
 	addTrail(rig, rarity)
 	local info = { rig = rig, plotIndex = plotIndex, seed = seed % 1000, length = length, upright = FishModel.upright(rig),
 		rainbow = rarity.rainbow, color = rarity.color, order = rarity.order }
-	FishModel.pose(rig, CFrame.identity, 0)
-	-- le repère des poissons en pièces est près de la tête : on le met au milieu, là où FishSpacing place le corps
-	local middle = rig.model:GetBoundingBox().Position
-	for i, rest in rig.rest do
-		rig.rest[i] = rest - middle
-	end
-	for i, joint in rig.joints or {} do
-		rig.joints[i] = joint - middle
-	end
+	FishModel.center(rig) -- là où FishSpacing place le corps
 	info.size, info.scale = rig.model:GetExtentsSize(), 1 -- vraie taille, et réduction due au bassin trop plein
 	info.body = FishSpacing.body(info.size)
 	local state = entry.Parent and entry.Parent.Parent
